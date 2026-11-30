@@ -34,7 +34,9 @@ import {
  * their queues, are processed one at a time by the stations, wait in the
  * buffers and leave at the sinks or the scraps (RN-SIM-013, RN-SIM-014).
  * Each part chooses where to go by its element's routing rule when it is
- * ready to leave (RN-SIM-019). The events of
+ * ready to leave (RN-SIM-019); at the end of processing, a station draws
+ * whether the part is defective, and a defective part goes to rework while
+ * it has reworks left, then to scrap (RN-SIM-006). The events of
  * one instant all run first, by kind, then by scheduling order; then the
  * elements with room pull, in document order, until a whole pass moves
  * nothing, and a source queue left above its capacity loses its newest
@@ -52,7 +54,7 @@ import {
  *   moves than the limit.
  * @throws {RangeError} When `replication` is outside 0 to 2^51 − 1.
  * @throws {Error} Without a code, until the engine runs them: a plant with a
- *   conveyor, defects or failures.
+ *   conveyor or failures.
  *
  * @example
  * const result = simulateReplication(compilePlant(plant, 'base', options), 0, options);
@@ -99,8 +101,7 @@ function refuseUnsupported(plant: CompiledPlant): void {
   for (const element of plant.elements) {
     const unsupported =
       element.kind === 'conveyor' ||
-      (element.kind === 'station' &&
-        (element.defectRate > 0 || element.failure !== null));
+      (element.kind === 'station' && element.failure !== null);
 
     if (unsupported) {
       throw new Error(
@@ -138,8 +139,10 @@ function createRun(
     arrivalSecByPart: [],
     entrySecByPart: [],
     destinationByPart: [],
+    reworkCountByPart: [],
     decidedPartByElement: plant.elements.map(() => 0),
     routingStreams: createRoutingStreams(plant, replication),
+    defectStreams: createDefectStreams(plant, replication),
     shortestQueueTargetsByElement: plant.elements.map((element) =>
       'routing' in element && element.routing.rule === 'shortestQueue'
         ? element.routing.toIndices
@@ -151,11 +154,18 @@ function createRun(
           acceptsHead(run, fromIndex, index),
     ),
     hasRoomAt: (index) => hasRoom(run, itemAt(plant.elements, index)),
+    headReworkedAt: (index) => {
+      const head = itemAt(itemAt(run.partsByElement, index), 0);
+
+      return itemAt(run.reworkCountByPart, head - 1) > 0;
+    },
     stepLimit: options.limits.eventCount,
     wip: createTimeWeightedValue(0),
     series: createSeries(plant.durationSec),
     arrivalCountByElement: plant.elements.map(() => 0),
     lostCountByElement: plant.elements.map(() => 0),
+    finishCountByElement: plant.elements.map(() => 0),
+    defectCountByElement: plant.elements.map(() => 0),
     statusClockByElement: plant.elements.map(() => ({
       busy: createTimeWeightedValue(0),
       blocked: createTimeWeightedValue(0),
@@ -185,6 +195,24 @@ function createRoutingStreams(
       streams.set(
         element.index,
         createRandomStream(element.routing.streamStart, replication),
+      );
+    }
+  }
+
+  return streams;
+}
+
+function createDefectStreams(
+  plant: CompiledPlant,
+  replication: number,
+): Map<number, RandomStream> {
+  const streams = new Map<number, RandomStream>();
+
+  for (const element of plant.elements) {
+    if (element.kind === 'station') {
+      streams.set(
+        element.index,
+        createRandomStream(element.defectStreamStart, replication),
       );
     }
   }
@@ -222,6 +250,7 @@ function arrive(run: Run, source: Source, slot: number, tSec: number): void {
   run.arrivalSecByPart.push(tSec);
   run.entrySecByPart.push(tSec);
   run.destinationByPart.push(UNDECIDED);
+  run.reworkCountByPart.push(0);
 
   const partId = run.arrivalSecByPart.length;
 

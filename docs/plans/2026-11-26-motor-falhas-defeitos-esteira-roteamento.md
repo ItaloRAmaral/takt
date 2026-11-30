@@ -350,7 +350,7 @@ Nenhuma.
   - `PartInLine` ganha `reworkCount: number`;
   - `reworkCount` dos indicadores: total de envios ao retrabalho.
 
-- [ ] **Passo 1: testes que falham** (nomes no "Plano de testes", tarefa 5; todos com `defectRate` 0 ou 1, então sem sorteio a conferir, exceto o estatístico).
+- [x] **Passo 1: testes que falham** (nomes no "Plano de testes", tarefa 5; todos com `defectRate` 0 ou 1, então sem sorteio a conferir, exceto o estatístico).
   - **Limite entre estações:**
     - planta: fonte fixa de 1.000 s; `m1`, `m2` e `m3` com ciclo de 10 s e `defectRate` 1; `m4` com ciclo de 10 s, taxa 0, para `snk1`;
     - regras: `m1` com boa `snk1`, retrabalho `m2` e refugo `scr1`; `m2` com boa `snk1`, retrabalho `m3` e refugo `scr1`; `m3` com boa `snk1`, retrabalho `m4` e refugo `scr1`;
@@ -373,13 +373,23 @@ Nenhuma.
     - `passesPerLeftPart(indicators, 'm1')` fica em 1,75 ± 0,017 (E[N] = (1 − 0,5³)/(1 − 0,5); σ = 0,829; 1,96·σ/√10 079 = 0,0162, mais 0,0003 de censura das peças ainda dentro);
     - `scrapShare(indicators)` fica em 0,125 ± 0,0066 (1,96·√(0,125·0,875/10 079)).
     - **Estimativa:** derivação própria da [pesquisa](../research/modelo-de-fluxo-da-planta.md), com p constante por passagem.
-- [ ] **Passo 2:** rodar `pnpm nx test sim-engine` · Esperado: FALHA.
-- [ ] **Passo 3:** implementar.
+- [x] **Passo 2:** rodar `pnpm nx test sim-engine` · Esperado: FALHA.
+- [x] **Passo 3:** implementar.
   - **No fim do processamento:** um uniforme da sequência de defeito; `defective = u < defectRate`.
   - **Regra por qualidade:** decide o destino; no envio ao retrabalho, o contador da peça sobe.
   - **Destino:** as outras regras ignoram `defective`, que só pode ser verdadeiro com `byQuality` (RN-SIM-004, garantido pelo esquema).
   - **Recusa temporária:** tirar as linhas de defeito e de `byQuality`.
-- [ ] **Passo 4:** rodar `pnpm nx test sim-engine --coverage` · Esperado: PASSA.
+- [x] **Passo 4:** rodar `pnpm nx test sim-engine --coverage` · Esperado: PASSA.
+
+**Diferenças na execução (30/11/2026):**
+- `chooseInput` recebe `headReworked` como predicado `(fromIndex) => boolean`, criado uma vez por replicação (`run.headReworkedAt`), como o `acceptsFrom`. Um vetor exigiria atualizar a marca a cada troca de peça na frente de cada fila.
+- O sorteio do defeito usa `streamOf`, em `replication/stream-of.ts`, que lê a sequência de um elemento num mapa e lança defeito se ela não existir. O roteamento por percentual passou a usar a mesma função. Ela ficou num arquivo próprio porque, em `run-state.ts`, criaria um ciclo de importação com `routing.ts`.
+- O teste da taxa 0 virou `RN-SIM-004: a quality rule with a defect rate of 0 sends every part to the good exit`. O sorteio consumido não se observa (restrições globais).
+- Os auxiliares `passesPerLeftPart` e `scrapShare` ficaram em `src/tests/helpers/indicator-ratios.ts`.
+- **Testes antigos:** os quatro com o log exato ganharam `defective: false` nos eventos `finish`. Os dois de frações passaram de `toEqual` para `toMatchObject`, porque as estações ganharam `finishCount` e `defectCount`, que têm testes próprios.
+- **TDD:** os testes do `chooseInput` falharam pelo comportamento. O spec da replicação e o do auxiliar falharam ao carregar, porque o auxiliar ainda não existia. Pelo comportamento, todos os testes novos da replicação falhariam: os de defeito porque a replicação ainda recusava `defectRate` acima de 0, e o da taxa 0 porque as estações ainda não tinham `finishCount`.
+- O teste estatístico roda em menos de 0,5 s.
+- **Revisão de código (30/11/2026):** `makeQualityStation` saiu do spec da replicação para `make-plant.ts`, com teste (guia, seção 10: auxiliares de teste em `src/tests/helpers/`); o JSDoc do `chooseInput` volta a garantir que os dois predicados só são consultados para entradas com peça disponível; o de `simulateReplication` fala do defeito e do retrabalho.
 
 **Commit sugerido:** `feat(sim-engine): draw defects and send parts to rework up to the limit, then to scrap` · arquivos: os listados.
 

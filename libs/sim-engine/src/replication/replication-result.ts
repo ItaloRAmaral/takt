@@ -8,7 +8,8 @@ import type { SeriesSlice } from '../stats/series.js';
  * - `lose`: the source queue was full, so the arrived part is lost.
  * - `move`: a part moves from one element to the next.
  * - `start`: a station starts processing a part.
- * - `finish`: a station finishes a part, which waits there until it moves.
+ * - `finish`: a station finishes a part, defective or not, which waits there
+ *   until it moves.
  */
 export type LogEvent =
   | {
@@ -26,9 +27,17 @@ export type LogEvent =
     }
   | {
       readonly tSec: number;
-      readonly type: 'start' | 'finish';
+      readonly type: 'start';
       readonly stationId: string;
       readonly partId: number;
+    }
+  | {
+      readonly tSec: number;
+      readonly type: 'finish';
+      readonly stationId: string;
+      readonly partId: number;
+      /** Whether the part came out defective (RN-SIM-006). */
+      readonly defective: boolean;
     };
 
 /**
@@ -45,6 +54,8 @@ export interface PartInLine {
   readonly elementId: string;
   /** When it arrived at its source, in seconds. */
   readonly arrivalSec: number;
+  /** How many times it was sent to rework (RN-SIM-006). */
+  readonly reworkCount: number;
 }
 
 /** A station at the end of the replication. */
@@ -88,6 +99,10 @@ export interface StationIndicators {
   readonly blockedRatio: number;
   /** Waiting for a part. */
   readonly starvedRatio: number;
+  /** The parts it finished, defective ones and rework passes included. */
+  readonly finishCount: number;
+  /** The finished parts that came out defective. */
+  readonly defectCount: number;
 }
 
 /** The arrivals of one source. */

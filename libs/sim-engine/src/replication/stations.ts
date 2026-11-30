@@ -1,8 +1,10 @@
 import { itemAt } from '../collections/item-at.js';
 import { drawTimeSec } from '../distributions/variability.js';
 import { scheduleSlot } from '../events/event-queue.js';
+import { nextUniform } from '../rng/mrg32k3a.js';
 import { decideDestination } from './routing.js';
 import { changeStatus, record, type Run, type Station } from './run-state.js';
+import { streamOf } from './stream-of.js';
 
 /**
  * Starts processing a part that has just entered a station, and schedules
@@ -34,8 +36,10 @@ export function startProcessing(
 }
 
 /**
- * Ends the processing of a station's part: the part decides its destination
- * (RN-SIM-019), it can move from `tSec` on, and the station is blocked until
+ * Ends the processing of a station's part: one uniform of the station's
+ * defect stream says whether the part is defective, drawn at every end even
+ * with a defect rate of 0; the part decides its destination (RN-SIM-006,
+ * RN-SIM-019); it can move from `tSec` on, and the station is blocked until
  * it does (RN-SIM-014).
  *
  * @param run - The replication; it changes.
@@ -51,9 +55,25 @@ export function finishProcessing(
   tSec: number,
 ): void {
   const partId = itemAt(itemAt(run.partsByElement, station.index), 0);
+  const defective =
+    nextUniform(streamOf(run.defectStreams, station)) < station.defectRate;
 
   run.availableSinceSec[station.index] = tSec;
+  run.finishCountByElement[station.index] =
+    itemAt(run.finishCountByElement, station.index) + 1;
+
+  if (defective) {
+    run.defectCountByElement[station.index] =
+      itemAt(run.defectCountByElement, station.index) + 1;
+  }
+
   changeStatus(run, station, 'blocked', tSec);
-  record(run, { tSec, type: 'finish', stationId: station.id, partId });
-  decideDestination(run, station, partId);
+  record(run, {
+    tSec,
+    type: 'finish',
+    stationId: station.id,
+    partId,
+    defective,
+  });
+  decideDestination(run, station, partId, defective);
 }

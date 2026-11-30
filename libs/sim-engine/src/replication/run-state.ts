@@ -71,16 +71,22 @@ export interface Run {
    * leave: an element index, `SHORTEST_QUEUE`, or `UNDECIDED` before that.
    */
   readonly destinationByPart: number[];
+  /** How many times each part was sent to rework (RN-SIM-006). */
+  readonly reworkCountByPart: number[];
   /** The part whose destination each element decided last; 0 for none. */
   readonly decidedPartByElement: number[];
   /** The routing stream of each element that routes by percentage. */
   readonly routingStreams: ReadonlyMap<number, RandomStream>;
+  /** The defect stream of each station. */
+  readonly defectStreams: ReadonlyMap<number, RandomStream>;
   /** For each element, the destinations of its shortest-queue rule; empty without one. */
   readonly shortestQueueTargetsByElement: readonly (readonly number[])[];
   /** For each element, whether the available part of an input goes to it. */
   readonly acceptsFromByElement: readonly ((fromIndex: number) => boolean)[];
   /** Whether an element has room for one more part now. */
   readonly hasRoomAt: (index: number) => boolean;
+  /** Whether the available part of an element was sent to rework before. */
+  readonly headReworkedAt: (index: number) => boolean;
   /** The most events and moves the replication may take. */
   readonly stepLimit: number;
   /** The parts in the line. */
@@ -91,6 +97,10 @@ export interface Run {
   readonly arrivalCountByElement: number[];
   /** The lost arrivals of each element; only sources count. */
   readonly lostCountByElement: number[];
+  /** The parts each element finished; only stations count. */
+  readonly finishCountByElement: number[];
+  /** The defective parts each element finished; only stations count. */
+  readonly defectCountByElement: number[];
   /** The state clock of each element; only stations change theirs. */
   readonly statusClockByElement: readonly StatusClock[];
   /** The counters. */
@@ -177,7 +187,7 @@ export function refreshHeadAvailability(run: Run, element: QueueElement): void {
 
   if (itemAt(run.decidedPartByElement, element.index) !== head) {
     run.decidedPartByElement[element.index] = head;
-    decideDestination(run, element, head);
+    decideDestination(run, element, head, false);
   }
 }
 

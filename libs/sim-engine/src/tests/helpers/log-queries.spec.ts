@@ -14,7 +14,7 @@ const log: LogEvent[] = [
   { tSec: 10, type: 'start', stationId: 'm1', partId: 1 },
   { tSec: 20, type: 'arrive', sourceId: 'src1', partId: 2 },
   { tSec: 20, type: 'lose', sourceId: 'src1', partId: 2 },
-  { tSec: 30, type: 'finish', stationId: 'm1', partId: 1 },
+  { tSec: 30, type: 'finish', stationId: 'm1', partId: 1, defective: false },
   { tSec: 30, type: 'move', partId: 1, fromId: 'm1', toId: 'b1' },
   { tSec: 30, type: 'move', partId: 1, fromId: 'b1', toId: 'snk1' },
   { tSec: 40, type: 'arrive', sourceId: 'src1', partId: 3 },

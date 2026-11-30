@@ -27,6 +27,7 @@ export function describeFinalState(run: Run): FinalState {
         partId,
         elementId: element.id,
         arrivalSec: itemAt(run.arrivalSecByPart, partId - 1),
+        reworkCount: itemAt(run.reworkCountByPart, partId - 1),
       })),
     ),
     stations: run.slotElements
@@ -111,6 +112,8 @@ export function summarizeIndicators(run: Run): ReplicationIndicators {
           busyRatio: timeWeightedAverage(clock.busy, durationSec),
           blockedRatio: timeWeightedAverage(clock.blocked, durationSec),
           starvedRatio: timeWeightedAverage(clock.starved, durationSec),
+          finishCount: itemAt(run.finishCountByElement, station.index),
+          defectCount: itemAt(run.defectCountByElement, station.index),
         };
       }),
     sources,

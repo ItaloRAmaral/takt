@@ -114,6 +114,7 @@ function pullInto(run: Run, element: CompiledElement, tSec: number): boolean {
   const fromIndex = chooseInput(
     element.inputIndices,
     run.availableSinceSec,
+    run.headReworkedAt,
     itemAt(run.acceptsFromByElement, element.index),
   );
 

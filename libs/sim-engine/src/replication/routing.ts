@@ -1,7 +1,11 @@
 import { itemAt } from '../collections/item-at.js';
-import type { CompiledElement } from '../model/compiled-plant.js';
+import type {
+  CompiledElement,
+  CompiledRouting,
+} from '../model/compiled-plant.js';
 import { nextUniform } from '../rng/mrg32k3a.js';
 import type { Run } from './run-state.js';
+import { streamOf } from './stream-of.js';
 
 /**
  * The destination a part holds while its element routes by shortest queue:
@@ -70,28 +74,43 @@ export function chooseShortestQueue(
 
 /**
  * Decides where a part that is ready to leave an element goes: the only
- * output, the good exit of a quality rule, the destination it draws by
- * percentage, or {@link SHORTEST_QUEUE} (RN-SIM-019).
+ * output; by quality, the good exit, or for a defective part the rework exit
+ * while it has reworks left and then the scrap (RN-SIM-006); the
+ * destination it draws by percentage; or {@link SHORTEST_QUEUE}
+ * (RN-SIM-019). Sending a part to rework counts the rework.
  *
- * @param run - The replication; the part's destination changes, and a
- *   percentage rule draws from the element's routing stream.
+ * @param run - The replication; the part's destination changes, a
+ *   percentage rule draws from the element's routing stream, and a rework
+ *   counts.
  * @param element - The element the part leaves.
  * @param partId - The part.
+ * @param defective - Whether the part came out of a station defective.
  * @throws {Error} Without a code, a defect: a percentage rule without its
  *   routing stream.
  *
  * @example
- * decideDestination(run, buffer, partId);
+ * decideDestination(run, buffer, partId, false);
  */
 export function decideDestination(
   run: Run,
   element: RoutedElement,
   partId: number,
+  defective: boolean,
 ): void {
-  run.destinationByPart[partId - 1] = destinationOf(run, element);
+  run.destinationByPart[partId - 1] = destinationOf(
+    run,
+    element,
+    partId,
+    defective,
+  );
 }
 
-function destinationOf(run: Run, element: RoutedElement): number {
+function destinationOf(
+  run: Run,
+  element: RoutedElement,
+  partId: number,
+  defective: boolean,
+): number {
   const { routing } = element;
 
   switch (routing.rule) {
@@ -99,22 +118,40 @@ function destinationOf(run: Run, element: RoutedElement): number {
       return routing.toIndex;
 
     case 'byQuality':
-      return routing.goodIndex;
+      return qualityDestination(run, routing, partId, defective);
 
-    case 'byPercentage': {
-      const stream = run.routingStreams.get(element.index);
-
-      if (stream === undefined) {
-        throw new Error(`The element ${element.id} has no routing stream.`);
-      }
-
+    case 'byPercentage':
       return itemAt(
         routing.toIndices,
-        pickShare(routing.cumulativePct, nextUniform(stream)),
+        pickShare(
+          routing.cumulativePct,
+          nextUniform(streamOf(run.routingStreams, element)),
+        ),
       );
-    }
 
     case 'shortestQueue':
       return SHORTEST_QUEUE;
   }
+}
+
+function qualityDestination(
+  run: Run,
+  routing: Extract<CompiledRouting, { rule: 'byQuality' }>,
+  partId: number,
+  defective: boolean,
+): number {
+  if (!defective) {
+    return routing.goodIndex;
+  }
+
+  const reworkCount = itemAt(run.reworkCountByPart, partId - 1);
+
+  if (routing.reworkIndex === -1 || reworkCount >= run.plant.reworkLimit) {
+    return routing.scrapIndex;
+  }
+
+  run.reworkCountByPart[partId - 1] = reworkCount + 1;
+  run.counts.reworkCount += 1;
+
+  return routing.reworkIndex;
 }

@@ -378,6 +378,42 @@ export function makeFailingStation(fields: {
 }
 
 /**
+ * A station with a fixed cycle, an ideal cycle equal to it, a defect rate
+ * and a quality rule (RN-SIM-004, RN-SIM-006), with no failures.
+ *
+ * @param fields - The id, the cycle in seconds, the defect rate and the
+ *   rule's exits (`rework` is `null` for no rework exit).
+ * @returns The station.
+ *
+ * @example
+ * const station = makeQualityStation({ id: 'm1', cycleSec: 10, defectRate: 1, good: 'snk1', rework: null, scrap: 'scr1' });
+ */
+export function makeQualityStation(fields: {
+  readonly id: string;
+  readonly cycleSec: number;
+  readonly defectRate: number;
+  readonly good: string;
+  readonly rework: string | null;
+  readonly scrap: string;
+}): StationElement {
+  return makeStation({
+    id: fields.id,
+    params: {
+      cycle: { dist: 'fixed', valueSec: fields.cycleSec },
+      idealCycleSec: fields.cycleSec,
+      defectRate: fields.defectRate,
+      failure: null,
+    },
+    routing: {
+      rule: 'byQuality',
+      good: fields.good,
+      rework: fields.rework,
+      scrap: fields.scrap,
+    },
+  });
+}
+
+/**
  * A source, a station and a sink in a line, built only from the editor
  * defaults of the plant schema (`createDefaultElement`,
  * `createDefaultScenario`).

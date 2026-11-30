@@ -1,6 +1,10 @@
 import type { PlantElement } from '@takt/plant-schema';
 import { compilePlant } from '../model/compile-plant.js';
 import { catchError } from '../tests/helpers/catch-error.js';
+import {
+  passesPerLeftPart,
+  scrapShare,
+} from '../tests/helpers/indicator-ratios.js';
 import { relativeError } from '../tests/helpers/relative-error.js';
 import { sumTimeInWindowSec } from '../tests/helpers/time-in-window.js';
 import {
@@ -18,6 +22,7 @@ import {
   makeFixedStation,
   makeGraphPlant,
   makeLinePlant,
+  makeQualityStation,
   makePlant,
   makeScenario,
   makeScrap,
@@ -72,6 +77,35 @@ const joinElements: PlantElement[] = [
   { ...makeSink(), pos: [4, 0] },
 ];
 
+const reworkTiePlant = makeGraphPlant(
+  [
+    makeFixedSource({ id: 'src1', intervalSec: 100, queueCapacity: 20 }),
+    makeFixedSource({ id: 'src2', intervalSec: 110, queueCapacity: 20 }),
+    makeQualityStation({
+      id: 'm1',
+      cycleSec: 10,
+      defectRate: 1,
+      good: 'snk1',
+      rework: 'b1',
+      scrap: 'scr1',
+    }),
+    makeBuffer({ params: { capacity: 10 } }),
+    makeFixedStation({ id: 'm2', cycleSec: 10 }),
+    makeSink(),
+    makeScrap(),
+  ],
+  [
+    ['src1', 'm1'],
+    ['m1', 'snk1'],
+    ['m1', 'b1'],
+    ['m1', 'scr1'],
+    ['src2', 'm2'],
+    ['b1', 'm2'],
+    ['m2', 'snk1'],
+  ],
+  makeScenario({ durationSec: 125 }),
+);
+
 describe('simulateReplication', () => {
   it('RN-SIM-013: a full source queue loses arrivals until the station frees a place', () => {
     const plant = plantA;
@@ -116,7 +150,13 @@ describe('simulateReplication', () => {
 
     expect(result.log).toEqual(
       expect.arrayContaining([
-        { tSec: 30, type: 'finish', stationId: 'm1', partId: 2 },
+        {
+          tSec: 30,
+          type: 'finish',
+          stationId: 'm1',
+          partId: 2,
+          defective: false,
+        },
         { tSec: 50, type: 'move', partId: 2, fromId: 'm1', toId: 'm2' },
       ]),
     );
@@ -145,7 +185,13 @@ describe('simulateReplication', () => {
 
     expect(result.log).toEqual(
       expect.arrayContaining([
-        { tSec: 40, type: 'finish', stationId: 'm1', partId: 3 },
+        {
+          tSec: 40,
+          type: 'finish',
+          stationId: 'm1',
+          partId: 3,
+          defective: false,
+        },
         { tSec: 50, type: 'move', partId: 3, fromId: 'm1', toId: 'b1' },
       ]),
     );
@@ -282,7 +328,13 @@ describe('simulateReplication', () => {
       { tSec: 30, type: 'arrive', sourceId: 'src1', partId: 1 },
       { tSec: 30, type: 'move', partId: 1, fromId: 'src1', toId: 'm1' },
       { tSec: 30, type: 'start', stationId: 'm1', partId: 1 },
-      { tSec: 60, type: 'finish', stationId: 'm1', partId: 1 },
+      {
+        tSec: 60,
+        type: 'finish',
+        stationId: 'm1',
+        partId: 1,
+        defective: false,
+      },
       { tSec: 60, type: 'arrive', sourceId: 'src1', partId: 2 },
       { tSec: 60, type: 'move', partId: 1, fromId: 'm1', toId: 'snk1' },
       { tSec: 60, type: 'move', partId: 2, fromId: 'src1', toId: 'm1' },
@@ -346,7 +398,13 @@ describe('simulateReplication', () => {
       { tSec: 10, type: 'arrive', sourceId: 'src1', partId: 1 },
       { tSec: 10, type: 'move', partId: 1, fromId: 'src1', toId: 'm1' },
       { tSec: 10, type: 'start', stationId: 'm1', partId: 1 },
-      { tSec: 10, type: 'finish', stationId: 'm1', partId: 1 },
+      {
+        tSec: 10,
+        type: 'finish',
+        stationId: 'm1',
+        partId: 1,
+        defective: false,
+      },
       { tSec: 10, type: 'move', partId: 1, fromId: 'm1', toId: 'snk1' },
     ]);
   });
@@ -635,7 +693,7 @@ describe('simulateReplication', () => {
       logged,
     );
 
-    expect(result.indicators.stations).toEqual([
+    expect(result.indicators.stations).toMatchObject([
       {
         elementId: 'm1',
         busyRatio: 110 / 300,
@@ -660,7 +718,7 @@ describe('simulateReplication', () => {
       logged,
     );
 
-    expect(result.indicators.stations).toEqual([
+    expect(result.indicators.stations).toMatchObject([
       {
         elementId: 'm1',
         busyRatio: 70 / 100,
@@ -1004,25 +1062,247 @@ describe('simulateReplication', () => {
     });
   });
 
+  it('RN-SIM-006: a part goes to scrap at the defect after its last allowed rework, counting reworks across stations', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 1000, queueCapacity: 20 }),
+        makeQualityStation({
+          id: 'm1',
+          cycleSec: 10,
+          defectRate: 1,
+          good: 'snk1',
+          rework: 'm2',
+          scrap: 'scr1',
+        }),
+        makeQualityStation({
+          id: 'm2',
+          cycleSec: 10,
+          defectRate: 1,
+          good: 'snk1',
+          rework: 'm3',
+          scrap: 'scr1',
+        }),
+        makeQualityStation({
+          id: 'm3',
+          cycleSec: 10,
+          defectRate: 1,
+          good: 'snk1',
+          rework: 'm4',
+          scrap: 'scr1',
+        }),
+        makeFixedStation({ id: 'm4', cycleSec: 10 }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'm2'],
+        ['m1', 'scr1'],
+        ['m2', 'snk1'],
+        ['m2', 'm3'],
+        ['m2', 'scr1'],
+        ['m3', 'snk1'],
+        ['m3', 'm4'],
+        ['m3', 'scr1'],
+        ['m4', 'snk1'],
+      ],
+      makeScenario({ durationSec: 1500 }),
+    );
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(selectLogEvents(result.log, 'move')).toEqual([
+      { tSec: 1000, type: 'move', partId: 1, fromId: 'src1', toId: 'm1' },
+      { tSec: 1010, type: 'move', partId: 1, fromId: 'm1', toId: 'm2' },
+      { tSec: 1020, type: 'move', partId: 1, fromId: 'm2', toId: 'm3' },
+      { tSec: 1030, type: 'move', partId: 1, fromId: 'm3', toId: 'scr1' },
+    ]);
+    expect(result.indicators).toMatchObject({
+      reworkCount: 2,
+      scrapCount: 1,
+      exitCount: 0,
+    });
+  });
+
+  it('RN-SIM-006: a defective part goes to scrap at once without a rework exit', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 100, queueCapacity: 20 }),
+        makeQualityStation({
+          id: 'm1',
+          cycleSec: 10,
+          defectRate: 1,
+          good: 'snk1',
+          rework: null,
+          scrap: 'scr1',
+        }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'scr1'],
+      ],
+      makeScenario({ durationSec: 150 }),
+    );
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(exitTimesSec(result.log, ['scr1'])).toEqual([110]);
+  });
+
+  it('RN-SIM-006: a defective part goes to scrap at once with a rework limit of 0', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 100, queueCapacity: 20 }),
+        makeQualityStation({
+          id: 'm1',
+          cycleSec: 10,
+          defectRate: 1,
+          good: 'snk1',
+          rework: 'm2',
+          scrap: 'scr1',
+        }),
+        makeFixedStation({ id: 'm2', cycleSec: 10 }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'm2'],
+        ['m1', 'scr1'],
+        ['m2', 'snk1'],
+      ],
+      makeScenario({
+        durationSec: 150,
+        overrides: [{ param: 'reworkLimit', value: 0 }],
+      }),
+    );
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(exitTimesSec(result.log, ['scr1'])).toEqual([110]);
+  });
+
+  it('RN-SIM-004: a quality rule with a defect rate of 0 sends every part to the good exit', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 20 }),
+        makeQualityStation({
+          id: 'm1',
+          cycleSec: 5,
+          defectRate: 0,
+          good: 'snk1',
+          rework: null,
+          scrap: 'scr1',
+        }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'scr1'],
+      ],
+      makeScenario({ durationSec: 3600 }),
+    );
+    const options: RunOptions = { limits: testLimits, recordLog: false };
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', options),
+      0,
+      options,
+    );
+
+    expect(result.indicators).toMatchObject({
+      exitCount: 359,
+      scrapCount: 0,
+      stations: [{ elementId: 'm1', finishCount: 359, defectCount: 0 }],
+    });
+  });
+
+  it('RN-SIM-018: on a tie, a part that was reworked is pulled first', () => {
+    const result = simulateReplication(
+      compilePlant(reworkTiePlant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(selectLogEvents(result.log, 'start')).toEqual([
+      { tSec: 100, type: 'start', stationId: 'm1', partId: 1 },
+      { tSec: 110, type: 'start', stationId: 'm2', partId: 1 },
+      { tSec: 120, type: 'start', stationId: 'm2', partId: 2 },
+    ]);
+  });
+
+  it('RN-SIM-006: a rework exit through a buffer counts the rework', () => {
+    const result = simulateReplication(
+      compilePlant(reworkTiePlant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(result.indicators.reworkCount).toBe(1);
+  });
+
+  it('RN-SIM-006: passes per part follow (1 − p^(n+1))/(1 − p) and scrap p^(n+1)', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 100, queueCapacity: 20 }),
+        makeQualityStation({
+          id: 'm1',
+          cycleSec: 10,
+          defectRate: 0.5,
+          good: 'snk1',
+          rework: 'brw1',
+          scrap: 'scr1',
+        }),
+        makeBuffer({ id: 'brw1', params: { capacity: 10_000 } }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'brw1'],
+        ['m1', 'scr1'],
+        ['brw1', 'm1'],
+      ],
+      makeScenario({ durationSec: 1_008_000 }),
+    );
+    const options: RunOptions = { limits: testLimits, recordLog: false };
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', options),
+      0,
+      options,
+    );
+
+    expect(passesPerLeftPart(result.indicators, 'm1')).toBeGreaterThan(1.733);
+    expect(passesPerLeftPart(result.indicators, 'm1')).toBeLessThan(1.767);
+    expect(scrapShare(result.indicators)).toBeGreaterThan(0.1184);
+    expect(scrapShare(result.indicators)).toBeLessThan(0.1316);
+  });
+
   it.each([
     {
       feature: 'a conveyor',
       plant: makeLinePlant([makeSource(), makeConveyor(), makeSink()]),
-    },
-    {
-      feature: 'defects',
-      plant: makeLinePlant([
-        makeSource(),
-        makeStation({
-          params: {
-            cycle: { dist: 'fixed', valueSec: 50 },
-            idealCycleSec: 50,
-            defectRate: 0.02,
-            failure: null,
-          },
-        }),
-        makeSink(),
-      ]),
     },
     {
       feature: 'failures',
