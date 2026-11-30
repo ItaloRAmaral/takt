@@ -47,4 +47,37 @@ describe('scheduled slots', () => {
 
     expect(slots).toEqual([3, 2, 0, 1]);
   });
+
+  it('scheduleSlots cancels the events marked cancelled', () => {
+    const queue = scheduleSlots([
+      { kind: 'arrival', tSec: 2, cancelled: true },
+      { kind: 'arrival', tSec: 1 },
+    ]);
+
+    const slots = takeAllSlots(queue);
+
+    expect(slots).toEqual([1]);
+  });
+
+  it('sortSlotsByEventOrder orders the kinds as finish, repair, failure, conveyor exit, conveyor space, arrival', () => {
+    const slots = sortSlotsByEventOrder([
+      { kind: 'arrival', tSec: 4 },
+      { kind: 'conveyorSpace', tSec: 4 },
+      { kind: 'conveyorExit', tSec: 4 },
+      { kind: 'failure', tSec: 4 },
+      { kind: 'repair', tSec: 4 },
+      { kind: 'finishProcessing', tSec: 4 },
+    ]);
+
+    expect(slots).toEqual([5, 4, 3, 2, 1, 0]);
+  });
+
+  it('sortSlotsByEventOrder leaves out the cancelled events', () => {
+    const slots = sortSlotsByEventOrder([
+      { kind: 'arrival', tSec: 4, cancelled: true },
+      { kind: 'arrival', tSec: 1 },
+    ]);
+
+    expect(slots).toEqual([1]);
+  });
 });

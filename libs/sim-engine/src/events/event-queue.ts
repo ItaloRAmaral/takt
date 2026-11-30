@@ -1,14 +1,27 @@
 import { itemAt } from '../collections/item-at.js';
 
 /**
- * The kinds of event of a replication. At the same instant an end of
- * processing comes before an arrival (RN-SIM-018).
+ * The kinds of event of a replication, in the order they run at the same
+ * instant: the end of processing, the end of a repair, a failure, a part
+ * reaching the end of a conveyor, room opening at a conveyor's entry, and
+ * last the arrival (RN-SIM-018). The end of processing must come before a
+ * failure at the same instant, so the part counts as finished then.
  */
-export type EventKind = 'finishProcessing' | 'arrival';
+export type EventKind =
+  | 'finishProcessing'
+  | 'repair'
+  | 'failure'
+  | 'conveyorExit'
+  | 'conveyorSpace'
+  | 'arrival';
 
 const KIND_PRIORITY: Readonly<Record<EventKind, number>> = {
   finishProcessing: 0,
-  arrival: 1,
+  repair: 1,
+  failure: 2,
+  conveyorExit: 3,
+  conveyorSpace: 4,
+  arrival: 5,
 };
 
 /**
@@ -16,7 +29,7 @@ const KIND_PRIORITY: Readonly<Record<EventKind, number>> = {
  * per possible event (the next arrival of each source, the end of
  * processing of each station), over typed arrays, so no object is created
  * per event. Mutable and internal to a replication; change it only through
- * {@link scheduleSlot} and {@link takeNextSlot}.
+ * {@link scheduleSlot}, {@link takeNextSlot} and {@link cancelSlot}.
  */
 export interface EventQueue {
   /** The priority of each slot's kind; a lower one comes first. */
@@ -119,6 +132,38 @@ export function takeNextSlot(queue: EventQueue): number {
   }
 
   return first;
+}
+
+/**
+ * Takes a scheduled slot out of the queue before its time. The slot becomes
+ * free and keeps its time for {@link slotTimeSec}.
+ *
+ * @param queue - The queue; it changes.
+ * @param slot - The slot to cancel.
+ * @throws {Error} Without a code, a defect of the engine: a slot outside the
+ *   queue or a slot that is not scheduled.
+ *
+ * @example
+ * cancelSlot(queue, finishSlot);
+ */
+export function cancelSlot(queue: EventQueue, slot: number): void {
+  const position = itemAt(queue.positions, slot);
+
+  if (position === -1) {
+    throw new Error(`Slot ${String(slot)} is not scheduled.`);
+  }
+
+  queue.positions[slot] = -1;
+  queue.size -= 1;
+
+  if (position === queue.size) {
+    return;
+  }
+
+  const last = itemAt(queue.heap, queue.size);
+
+  siftDown(queue, last, position);
+  siftUp(queue, last, itemAt(queue.positions, last));
 }
 
 /**

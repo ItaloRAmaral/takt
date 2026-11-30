@@ -6,6 +6,7 @@ import {
   takeAllSlots,
 } from '../tests/helpers/scheduled-slots.js';
 import {
+  cancelSlot,
   createEventQueue,
   nextEventTimeSec,
   scheduleSlot,
@@ -26,6 +27,46 @@ describe('event queue', () => {
     const slots = takeAllSlots(queue);
 
     expect(slots).toEqual([2, 1, 3, 0]);
+  });
+
+  it('takes events by time, then kind (finish, repair, failure, conveyor exit, conveyor space, arrival), then scheduling order', () => {
+    const queue = scheduleSlots([
+      { kind: 'arrival', tSec: 10 },
+      { kind: 'conveyorSpace', tSec: 10 },
+      { kind: 'conveyorExit', tSec: 10 },
+      { kind: 'failure', tSec: 10 },
+      { kind: 'repair', tSec: 10 },
+      { kind: 'finishProcessing', tSec: 10 },
+    ]);
+
+    const slots = takeAllSlots(queue);
+
+    expect(slots).toEqual([5, 4, 3, 2, 1, 0]);
+  });
+
+  it('a cancelled slot no longer comes out and can be scheduled again', () => {
+    const queue = scheduleSlots([
+      { kind: 'arrival', tSec: 10 },
+      { kind: 'arrival', tSec: 20 },
+      { kind: 'arrival', tSec: 30 },
+    ]);
+    cancelSlot(queue, 1);
+    scheduleSlot(queue, 1, 40);
+
+    const slots = takeAllSlots(queue);
+
+    expect(slots).toEqual([0, 2, 1]);
+  });
+
+  it('refuses to cancel a slot that is not scheduled with a defect', () => {
+    const queue = createEventQueue(['arrival']);
+
+    const error = catchError(() => {
+      cancelSlot(queue, 0);
+    });
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toHaveProperty('code');
   });
 
   it('takes no slot from an empty queue', () => {
@@ -122,11 +163,19 @@ describe('event queue', () => {
     expect(error).not.toHaveProperty('code');
   });
 
-  it('takes every scheduled event once, in (time, kind, sequence) order', () => {
+  it('takes every scheduled and not cancelled event once, in (time, kind, sequence) order', () => {
     const events = fc.array(
       fc.record({
-        kind: fc.constantFrom<EventKind>('finishProcessing', 'arrival'),
+        kind: fc.constantFrom<EventKind>(
+          'finishProcessing',
+          'repair',
+          'failure',
+          'conveyorExit',
+          'conveyorSpace',
+          'arrival',
+        ),
         tSec: fc.integer({ min: 0, max: 100 }),
+        cancelled: fc.boolean(),
       }),
       { maxLength: 60 },
     );
