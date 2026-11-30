@@ -4,6 +4,8 @@ import { catchError } from '../tests/helpers/catch-error.js';
 import {
   makeBuffer,
   makeConveyor,
+  makeFailingStation,
+  makeGraphPlant,
   makeLinePlant,
   makePlant,
   makeScenario,
@@ -36,7 +38,7 @@ describe('compilePlant', () => {
           streamStart: findStreamStart(
             findStreamIndex(42, 'src1:interarrival'),
           ),
-          outputIndex: 1,
+          routing: { rule: 'single', toIndex: 1 },
         },
         {
           kind: 'station',
@@ -44,11 +46,16 @@ describe('compilePlant', () => {
           index: 1,
           cycle: { kind: 'fixed', valueSec: 50 },
           streamStart: findStreamStart(findStreamIndex(42, 'm1:cycle')),
+          idealCycleSec: 50,
+          defectRate: 0,
+          defectStreamStart: findStreamStart(findStreamIndex(42, 'm1:defect')),
+          failure: null,
           inputIndices: [0],
-          outputIndex: 2,
+          routing: { rule: 'single', toIndex: 2 },
         },
         { kind: 'sink', id: 'snk1', index: 2, inputIndices: [1] },
       ],
+      reworkLimit: 2,
     });
   });
 
@@ -195,7 +202,317 @@ describe('compilePlant', () => {
       index: 2,
       capacity: 3,
       inputIndices: [1],
-      outputIndex: 3,
+      routing: { rule: 'single', toIndex: 3 },
+    });
+  });
+
+  it('UC-SIM-002: compiles a byQuality rule with a rework exit into destination indices', () => {
+    const plant = makeGraphPlant(
+      [
+        makeSource(),
+        makeStation({
+          params: { ...makeStation().params, defectRate: 0.1 },
+          routing: {
+            rule: 'byQuality',
+            good: 'snk1',
+            rework: 'm2',
+            scrap: 'scr1',
+          },
+        }),
+        makeStation({ id: 'm2' }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'm2'],
+        ['m1', 'scr1'],
+        ['m2', 'snk1'],
+      ],
+    );
+
+    const compiled = compilePlant(plant, 'base', options);
+
+    expect(compiled.elements[1]).toMatchObject({
+      routing: {
+        rule: 'byQuality',
+        goodIndex: 3,
+        reworkIndex: 2,
+        scrapIndex: 4,
+      },
+    });
+  });
+
+  it('UC-SIM-002: compiles a byQuality rule without a rework exit into a rework index of -1', () => {
+    const plant = makeGraphPlant(
+      [
+        makeSource(),
+        makeStation({
+          params: { ...makeStation().params, defectRate: 0.1 },
+          routing: {
+            rule: 'byQuality',
+            good: 'snk1',
+            rework: null,
+            scrap: 'scr1',
+          },
+        }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'scr1'],
+      ],
+    );
+
+    const compiled = compilePlant(plant, 'base', options);
+
+    expect(compiled.elements[1]).toMatchObject({
+      routing: {
+        rule: 'byQuality',
+        goodIndex: 2,
+        reworkIndex: -1,
+        scrapIndex: 3,
+      },
+    });
+  });
+
+  it('UC-SIM-002: compiles a byPercentage rule into destinations and running shares in the order of the rule', () => {
+    const plant = makeGraphPlant(
+      [
+        makeSource({
+          routing: {
+            rule: 'byPercentage',
+            shares: [
+              { to: 'snkB', sharePct: 70 },
+              { to: 'snkA', sharePct: 30 },
+            ],
+          },
+        }),
+        makeSink({ id: 'snkA' }),
+        makeSink({ id: 'snkB' }),
+      ],
+      [
+        ['src1', 'snkA'],
+        ['src1', 'snkB'],
+      ],
+    );
+
+    const compiled = compilePlant(plant, 'base', options);
+
+    expect(compiled.elements[0]).toMatchObject({
+      routing: {
+        rule: 'byPercentage',
+        toIndices: [2, 1],
+        cumulativePct: [70, 100],
+      },
+    });
+  });
+
+  it('UC-SIM-002: compiles a shortestQueue rule into destinations in connection order', () => {
+    const plant = makeGraphPlant(
+      [
+        makeSource({ routing: { rule: 'shortestQueue' } }),
+        makeStation({ id: 'mA' }),
+        makeStation({ id: 'mB' }),
+        makeSink(),
+      ],
+      [
+        ['src1', 'mB'],
+        ['src1', 'mA'],
+        ['mA', 'snk1'],
+        ['mB', 'snk1'],
+      ],
+    );
+
+    const compiled = compilePlant(plant, 'base', options);
+
+    expect(compiled.elements[0]).toMatchObject({
+      routing: { rule: 'shortestQueue', toIndices: [2, 1] },
+    });
+  });
+
+  it('UC-SIM-002: compiles a conveyor into transit and spacing in seconds', () => {
+    const plant = makeLinePlant([makeSource(), makeConveyor(), makeSink()]);
+
+    const compiled = compilePlant(plant, 'base', options);
+
+    expect(compiled.elements[1]).toEqual({
+      kind: 'conveyor',
+      id: 'cv1',
+      index: 1,
+      transitSec: 30,
+      spacingSec: 6,
+      capacity: 5,
+      inputIndices: [0],
+      routing: { rule: 'single', toIndex: 2 },
+    });
+  });
+
+  it('UC-SIM-002: compiles failures, defects and scraps', () => {
+    const station = makeFailingStation({
+      cycleSec: 40,
+      timeToFailureSec: 600,
+      repairSec: 60,
+    });
+    const plant = makeGraphPlant(
+      [
+        makeSource(),
+        {
+          ...station,
+          params: { ...station.params, defectRate: 0.25 },
+          routing: {
+            rule: 'byQuality',
+            good: 'snk1',
+            rework: null,
+            scrap: 'scr1',
+          },
+        },
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'scr1'],
+      ],
+    );
+
+    const compiled = compilePlant(plant, 'base', options);
+
+    expect(compiled.elements[1]).toMatchObject({
+      idealCycleSec: 40,
+      defectRate: 0.25,
+      failure: {
+        timeToFailure: { kind: 'fixed', valueSec: 600 },
+        repairTime: { kind: 'fixed', valueSec: 60 },
+      },
+    });
+    expect(compiled.elements[3]).toEqual({
+      kind: 'scrap',
+      id: 'scr1',
+      index: 3,
+      inputIndices: [1],
+    });
+  });
+
+  it('RN-SIM-010: assigns failure, repair, defect and routing streams by key', () => {
+    const plant = makeGraphPlant(
+      [
+        makeSource(),
+        makeFailingStation({
+          cycleSec: 40,
+          timeToFailureSec: 600,
+          repairSec: 60,
+        }),
+        makeBuffer({
+          routing: {
+            rule: 'byPercentage',
+            shares: [
+              { to: 'm2', sharePct: 50 },
+              { to: 'm3', sharePct: 50 },
+            ],
+          },
+        }),
+        makeStation({ id: 'm2' }),
+        makeStation({ id: 'm3' }),
+        makeSink(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'b1'],
+        ['b1', 'm2'],
+        ['b1', 'm3'],
+        ['m2', 'snk1'],
+        ['m3', 'snk1'],
+      ],
+    );
+
+    const compiled = compilePlant(plant, 'base', options);
+
+    expect(compiled.elements[1]).toMatchObject({
+      defectStreamStart: findStreamStart(findStreamIndex(42, 'm1:defect')),
+      failure: {
+        failureStreamStart: findStreamStart(findStreamIndex(42, 'm1:failure')),
+        repairStreamStart: findStreamStart(findStreamIndex(42, 'm1:repair')),
+      },
+    });
+    expect(compiled.elements[2]).toMatchObject({
+      routing: {
+        streamStart: findStreamStart(findStreamIndex(42, 'b1:routing')),
+      },
+    });
+  });
+
+  it('RN-SIM-006: compiles the rework limit of the scenario', () => {
+    const plant = makePlant({
+      scenarios: [
+        makeScenario({ overrides: [{ param: 'reworkLimit', value: 5 }] }),
+      ],
+    });
+
+    const compiled = compilePlant(plant, 'base', options);
+
+    expect(compiled.reworkLimit).toBe(5);
+  });
+
+  it('UC-SIM-002: refuses failure times with no probability with EMPTY_TRUNCATION at the element or at the override', () => {
+    const emptyTruncation = {
+      dist: 'truncatedNormal',
+      meanSec: 0,
+      standardDeviationSec: 1,
+      minSec: 40,
+      maxSec: 41,
+    } as const;
+    const plant = makeLinePlant(
+      [
+        makeSource(),
+        makeStation({
+          params: {
+            ...makeStation().params,
+            failure: {
+              timeToFailure: emptyTruncation,
+              repairTime: { dist: 'fixed', valueSec: 60 },
+            },
+          },
+        }),
+        makeStation({ id: 'm2' }),
+        makeSink(),
+      ],
+      makeScenario({
+        overrides: [
+          {
+            elementId: 'm2',
+            param: 'failure',
+            value: {
+              timeToFailure: { dist: 'fixed', valueSec: 600 },
+              repairTime: emptyTruncation,
+            },
+          },
+        ],
+      }),
+    );
+
+    const error = catchError(() => compilePlant(plant, 'base', options));
+
+    expect(error).toMatchObject({
+      code: 'INVALID_PLANT',
+      details: {
+        issues: [
+          {
+            elementId: 'm1',
+            path: ['elements', 1, 'params', 'failure', 'timeToFailure'],
+            code: 'EMPTY_TRUNCATION',
+          },
+          {
+            elementId: 'm2',
+            path: ['scenarios', 0, 'overrides', 0, 'value', 'repairTime'],
+            code: 'EMPTY_TRUNCATION',
+          },
+        ],
+      },
     });
   });
 
@@ -349,6 +666,21 @@ describe('compilePlant', () => {
     expect(error).not.toHaveProperty('code');
   });
 
+  it('throws a defect for an element with two outputs and no routing rule', () => {
+    const plant = makeGraphPlant(
+      [makeSource(), makeSink({ id: 'snkA' }), makeSink({ id: 'snkB' })],
+      [
+        ['src1', 'snkA'],
+        ['src1', 'snkB'],
+      ],
+    );
+
+    const error = catchError(() => compilePlant(plant, 'base', options));
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toHaveProperty('code');
+  });
+
   it('throws a defect for a connection to an unknown element', () => {
     const plant = makePlant({
       connections: [
@@ -364,73 +696,6 @@ describe('compilePlant', () => {
   });
 
   it.each([
-    {
-      feature: 'a conveyor',
-      plant: makeLinePlant([makeSource(), makeConveyor(), makeSink()]),
-    },
-    {
-      feature: 'a scrap',
-      plant: makeLinePlant([makeSource(), makeStation(), makeScrap()]),
-    },
-    {
-      feature: 'defects',
-      plant: makeLinePlant([
-        makeSource(),
-        makeStation({
-          params: {
-            cycle: { dist: 'fixed', valueSec: 50 },
-            idealCycleSec: 50,
-            defectRate: 0.02,
-            failure: null,
-          },
-        }),
-        makeSink(),
-      ]),
-    },
-    {
-      feature: 'failures',
-      plant: makeLinePlant([
-        makeSource(),
-        makeStation({
-          params: {
-            cycle: { dist: 'fixed', valueSec: 50 },
-            idealCycleSec: 50,
-            defectRate: 0,
-            failure: {
-              timeToFailure: { dist: 'exponential', meanSec: 14_400 },
-              repairTime: { dist: 'exponential', meanSec: 900 },
-            },
-          },
-        }),
-        makeSink(),
-      ]),
-    },
-    {
-      feature: 'a routing rule on a station',
-      plant: makeLinePlant([
-        makeSource(),
-        makeStation({ routing: { rule: 'shortestQueue' } }),
-        makeSink(),
-      ]),
-    },
-    {
-      feature: 'a routing rule on a source',
-      plant: makeLinePlant([
-        makeSource({ routing: { rule: 'shortestQueue' } }),
-        makeStation(),
-        makeSink(),
-      ]),
-    },
-    {
-      feature: 'a routing rule on a buffer',
-      plant: makeLinePlant([
-        makeSource(),
-        makeStation(),
-        makeBuffer({ routing: { rule: 'shortestQueue' } }),
-        makeStation({ id: 'm2' }),
-        makeSink(),
-      ]),
-    },
     {
       feature: 'the continue mode',
       plant: makePlant({ scenarios: [makeScenario({ mode: 'continue' })] }),

@@ -1,7 +1,6 @@
 import type {
   Plant,
   PlantElement,
-  Routing,
   Scenario,
   TimeDistribution,
 } from '@takt/plant-schema';
@@ -10,17 +9,26 @@ import { itemAt } from '../collections/item-at.js';
 import { truncationMass } from '../distributions/truncated-normal.js';
 import { SimulationError, type RunIssue } from '../errors/simulation-error.js';
 import type { RunOptions } from '../replication/run-options.js';
-import { findStreamStart } from '../rng/mrg32k3a.js';
+import { findStreamStart, type StreamStart } from '../rng/mrg32k3a.js';
 import { assignStreamIndices, streamIndexOf } from '../rng/stream-index.js';
-import type { CompiledElement, CompiledPlant } from './compiled-plant.js';
+import type {
+  CompiledElement,
+  CompiledFailure,
+  CompiledPlant,
+  CompiledRouting,
+} from './compiled-plant.js';
 import { toVariability } from './to-variability.js';
 
 /**
  * Prepares a validated plant to run one scenario: applies the scenario's
  * overrides field by field (`applyScenario`), converts the times to
- * the engine's variabilities, builds the element graph with inputs in
- * connection order, and assigns each random element its stream from the
- * scenario's seed (`<id>:interarrival`, `<id>:cycle`).
+ * the engine's variabilities and the conveyors to seconds of belt
+ * movement, builds the element graph with inputs in connection order and
+ * routing rules as element indices, and assigns each random purpose of each
+ * element its stream from the scenario's seed (`<id>:interarrival`,
+ * `<id>:cycle`, `<id>:defect` for every station, `<id>:failure` and
+ * `<id>:repair` for a station that fails, `<id>:routing` for a percentage
+ * rule).
  *
  * @param plant - A plant accepted by `validatePlant`.
  * @param scenarioId - One of the plant's scenarios.
@@ -31,9 +39,8 @@ import { toVariability } from './to-variability.js';
  *   `INVALID_PLANT` with every `EMPTY_TRUNCATION`, or with a
  *   `STREAM_COLLISION`.
  * @throws {Error} Without a code, a defect of the caller: an unknown
- *   scenario, a mode other than the shift, an element without an output, or a
- *   feature that arrives in a later sub-plan (conveyor, scrap, defects,
- *   failures, routing rules).
+ *   scenario, a mode other than the shift (it runs from sub-plan 6 on), or an
+ *   element without a routing rule whose number of outputs is not one.
  *
  * @example
  * const compiled = compilePlant(plant, 'base', { limits, recordLog: false });
@@ -105,8 +112,16 @@ export function compilePlant(
     elements: applied.elements.map((element, index) =>
       compileElement(element, index, graph),
     ),
+    reworkLimit: applied.settings.reworkLimit,
   };
 }
+
+type StationFailure = Extract<
+  PlantElement,
+  { type: 'production.station' }
+>['params']['failure'];
+
+type RoutedElement = Extract<PlantElement, { routing: unknown }>;
 
 interface Graph {
   readonly plant: Plant;
@@ -123,65 +138,146 @@ function compileElement(
 
   switch (element.type) {
     case 'production.source':
-      refuseRouting(element.id, element.routing);
-
       return {
         kind: 'source',
         ...base,
         interarrival: toVariability(element.params.interarrival),
         queueCapacity: element.params.queueCapacity,
-        streamStart: findStreamStart(
-          streamIndexOf(graph.streamIndices, `${element.id}:interarrival`),
-        ),
-        outputIndex: outputOf(element, graph),
+        streamStart: streamStartOf(graph, `${element.id}:interarrival`),
+        routing: compileRouting(element, graph),
       };
 
     case 'production.station':
-      refuseRouting(element.id, element.routing);
-
-      if (element.params.defectRate > 0 || element.params.failure !== null) {
-        throw unsupported(element.id, 'defects and failures');
-      }
-
       return {
         kind: 'station',
         ...base,
         cycle: toVariability(element.params.cycle),
-        streamStart: findStreamStart(
-          streamIndexOf(graph.streamIndices, `${element.id}:cycle`),
-        ),
+        streamStart: streamStartOf(graph, `${element.id}:cycle`),
+        idealCycleSec: element.params.idealCycleSec,
+        defectRate: element.params.defectRate,
+        defectStreamStart: streamStartOf(graph, `${element.id}:defect`),
+        failure: compileFailure(element.id, element.params.failure, graph),
         inputIndices: inputsOf(element, graph),
-        outputIndex: outputOf(element, graph),
+        routing: compileRouting(element, graph),
       };
 
     case 'production.buffer':
-      refuseRouting(element.id, element.routing);
-
       return {
         kind: 'buffer',
         ...base,
         capacity: element.params.capacity,
         inputIndices: inputsOf(element, graph),
-        outputIndex: outputOf(element, graph),
+        routing: compileRouting(element, graph),
       };
+
+    case 'production.conveyor': {
+      const { lengthM, speedMPerMin, capacity } = element.params;
+      // One rounding when lengthM × 60 is exact, two with (lengthM / speed) × 60.
+      const transitSec = (lengthM * 60) / speedMPerMin;
+
+      return {
+        kind: 'conveyor',
+        ...base,
+        transitSec,
+        spacingSec: transitSec / capacity,
+        capacity,
+        inputIndices: inputsOf(element, graph),
+        routing: compileRouting(element, graph),
+      };
+    }
 
     case 'production.sink':
+      return { kind: 'sink', ...base, inputIndices: inputsOf(element, graph) };
+
+    case 'production.scrap':
+      return { kind: 'scrap', ...base, inputIndices: inputsOf(element, graph) };
+  }
+}
+
+function compileFailure(
+  id: string,
+  failure: StationFailure,
+  graph: Graph,
+): CompiledFailure | null {
+  if (failure === null) {
+    return null;
+  }
+
+  return {
+    timeToFailure: toVariability(failure.timeToFailure),
+    repairTime: toVariability(failure.repairTime),
+    failureStreamStart: streamStartOf(graph, `${id}:failure`),
+    repairStreamStart: streamStartOf(graph, `${id}:repair`),
+  };
+}
+
+function compileRouting(element: RoutedElement, graph: Graph): CompiledRouting {
+  const { routing } = element;
+  const outputs = outputsOf(element, graph);
+
+  if (routing === null) {
+    if (outputs.length !== 1) {
+      throw new Error(
+        `The element ${element.id} has ${String(outputs.length)} outputs and no routing rule.`,
+      );
+    }
+
+    return { rule: 'single', toIndex: itemAt(outputs, 0) };
+  }
+
+  switch (routing.rule) {
+    case 'byQuality':
       return {
-        kind: 'sink',
-        ...base,
-        inputIndices: inputsOf(element, graph),
+        rule: 'byQuality',
+        goodIndex: indexOf(graph.indexById, routing.good),
+        reworkIndex:
+          routing.rework === null
+            ? -1
+            : indexOf(graph.indexById, routing.rework),
+        scrapIndex: indexOf(graph.indexById, routing.scrap),
       };
 
-    case 'production.conveyor':
-    case 'production.scrap':
-      throw unsupported(element.id, 'conveyors and scraps');
+    case 'byPercentage':
+      return {
+        rule: 'byPercentage',
+        toIndices: routing.shares.map(({ to }) => indexOf(graph.indexById, to)),
+        cumulativePct: runningSums(
+          routing.shares.map(({ sharePct }) => sharePct),
+        ),
+        streamStart: streamStartOf(graph, `${element.id}:routing`),
+      };
+
+    case 'shortestQueue':
+      return { rule: 'shortestQueue', toIndices: outputs };
   }
+}
+
+function runningSums(values: readonly number[]): number[] {
+  const sums: number[] = [];
+  let sum = 0;
+
+  for (const value of values) {
+    sum += value;
+    sums.push(sum);
+  }
+
+  return sums;
+}
+
+function streamStartOf(graph: Graph, key: string): StreamStart {
+  return findStreamStart(streamIndexOf(graph.streamIndices, key));
 }
 
 function inputsOf(element: PlantElement, graph: Graph): number[] {
   return graph.plant.connections
     .filter(({ to }) => to === element.id)
     .map(({ from }) => indexOf(graph.indexById, from));
+}
+
+function outputsOf(element: PlantElement, graph: Graph): number[] {
+  return graph.plant.connections
+    .filter(({ from }) => from === element.id)
+    .map(({ to }) => indexOf(graph.indexById, to));
 }
 
 function indexOf(indexById: ReadonlyMap<string, number>, id: string): number {
@@ -194,30 +290,6 @@ function indexOf(indexById: ReadonlyMap<string, number>, id: string): number {
   return index;
 }
 
-function outputOf(element: PlantElement, graph: Graph): number {
-  const output = graph.plant.connections.find(
-    ({ from }) => from === element.id,
-  );
-
-  if (output === undefined) {
-    throw new Error(`The element ${element.id} has no output.`);
-  }
-
-  return indexOf(graph.indexById, output.to);
-}
-
-function refuseRouting(id: string, routing: Routing | null): void {
-  if (routing !== null) {
-    throw unsupported(id, 'routing rules');
-  }
-}
-
-function unsupported(id: string, feature: string): Error {
-  return new Error(
-    `The element ${id} uses ${feature}, which the engine runs from sub-plan 5 on.`,
-  );
-}
-
 function findEmptyTruncations(
   applied: Plant,
   scenario: Scenario,
@@ -226,7 +298,7 @@ function findEmptyTruncations(
   const issues: RunIssue[] = [];
 
   applied.elements.forEach((element, index) => {
-    for (const [param, distribution] of timesOf(element)) {
+    for (const { param, field, distribution } of timesOf(element)) {
       if (isEmptyTruncation(distribution)) {
         const overrideIndex = scenario.overrides.findIndex(
           (override) =>
@@ -239,13 +311,14 @@ function findEmptyTruncations(
           elementId: element.id,
           path:
             overrideIndex === -1
-              ? ['elements', index, 'params', param]
+              ? ['elements', index, 'params', param, ...field]
               : [
                   'scenarios',
                   scenarioIndex,
                   'overrides',
                   overrideIndex,
                   'value',
+                  ...field,
                 ],
           code: 'EMPTY_TRUNCATION',
         });
@@ -268,13 +341,49 @@ function isEmptyTruncation(distribution: TimeDistribution): boolean {
   );
 }
 
-function timesOf(element: PlantElement): [string, TimeDistribution][] {
+interface TimeField {
+  /** The element parameter that holds the time. */
+  readonly param: string;
+  /** The keys from the parameter's value to the time. */
+  readonly field: readonly string[];
+  /** The time, as the plant document stores it. */
+  readonly distribution: TimeDistribution;
+}
+
+function timesOf(element: PlantElement): TimeField[] {
   switch (element.type) {
     case 'production.source':
-      return [['interarrival', element.params.interarrival]];
+      return [
+        {
+          param: 'interarrival',
+          field: [],
+          distribution: element.params.interarrival,
+        },
+      ];
 
-    case 'production.station':
-      return [['cycle', element.params.cycle]];
+    case 'production.station': {
+      const { cycle, failure } = element.params;
+      const times: TimeField[] = [
+        { param: 'cycle', field: [], distribution: cycle },
+      ];
+
+      if (failure !== null) {
+        times.push(
+          {
+            param: 'failure',
+            field: ['timeToFailure'],
+            distribution: failure.timeToFailure,
+          },
+          {
+            param: 'failure',
+            field: ['repairTime'],
+            distribution: failure.repairTime,
+          },
+        );
+      }
+
+      return times;
+    }
 
     case 'production.buffer':
     case 'production.conveyor':
@@ -285,15 +394,29 @@ function timesOf(element: PlantElement): [string, TimeDistribution][] {
 }
 
 function streamKeysOf(element: PlantElement): string[] {
+  const routingKeys =
+    'routing' in element && element.routing?.rule === 'byPercentage'
+      ? [`${element.id}:routing`]
+      : [];
+
   switch (element.type) {
     case 'production.source':
-      return [`${element.id}:interarrival`];
+      return [`${element.id}:interarrival`, ...routingKeys];
 
     case 'production.station':
-      return [`${element.id}:cycle`];
+      return [
+        `${element.id}:cycle`,
+        `${element.id}:defect`,
+        ...(element.params.failure === null
+          ? []
+          : [`${element.id}:failure`, `${element.id}:repair`]),
+        ...routingKeys,
+      ];
 
     case 'production.buffer':
     case 'production.conveyor':
+      return routingKeys;
+
     case 'production.sink':
     case 'production.scrap':
       return [];

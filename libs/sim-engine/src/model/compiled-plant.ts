@@ -2,6 +2,64 @@ import type { Variability } from '../distributions/variability.js';
 import type { StreamStart } from '../rng/mrg32k3a.js';
 
 /**
+ * Where the parts of an element go, as element indices:
+ *
+ * - `single`: the only output;
+ * - `byQuality`: a good part to `goodIndex`; a defective part to
+ *   `reworkIndex` while it has reworks left (−1 without a rework exit), then
+ *   to `scrapIndex`;
+ * - `byPercentage`: each part draws `toIndices[i]` for the first `i` with
+ *   100·u below `cumulativePct[i]`, from the element's routing stream;
+ * - `shortestQueue`: to the destination with room that holds fewest parts,
+ *   ties by the order of `toIndices`, which is connection order.
+ */
+export type CompiledRouting =
+  | {
+      /** One output, with no rule. */
+      readonly rule: 'single';
+      /** The element the parts go to. */
+      readonly toIndex: number;
+    }
+  | {
+      /** By the defect drawn at the end of processing. */
+      readonly rule: 'byQuality';
+      /** Where good parts go. */
+      readonly goodIndex: number;
+      /** Where defective parts go while they have reworks left; −1 for none. */
+      readonly reworkIndex: number;
+      /** Where defective parts go when they have no rework left. */
+      readonly scrapIndex: number;
+    }
+  | {
+      /** By a draw per part. */
+      readonly rule: 'byPercentage';
+      /** The destinations, in the order of the rule's shares. */
+      readonly toIndices: readonly number[];
+      /** The running sum of the shares, in percent, ending at 100. */
+      readonly cumulativePct: readonly number[];
+      /** Where the routing stream of this element starts. */
+      readonly streamStart: StreamStart;
+    }
+  | {
+      /** To the destination that holds fewest parts. */
+      readonly rule: 'shortestQueue';
+      /** The destinations, in connection order. */
+      readonly toIndices: readonly number[];
+    };
+
+/** The failures of a station: times and where their streams start. */
+export interface CompiledFailure {
+  /** The time from the end of a repair (or from 0) to the next failure, in seconds. */
+  readonly timeToFailure: Variability;
+  /** The repair time, in seconds. */
+  readonly repairTime: Variability;
+  /** Where the time-to-failure stream starts. */
+  readonly failureStreamStart: StreamStart;
+  /** Where the repair stream starts. */
+  readonly repairStreamStart: StreamStart;
+}
+
+/**
  * One element as the engine runs it. `index` is its position in the plant
  * document, which every list of the run follows; inputs are element indices
  * in the order of the plant's connections.
@@ -20,8 +78,8 @@ export type CompiledElement =
       readonly queueCapacity: number;
       /** Where the arrival stream of this source starts. */
       readonly streamStart: StreamStart;
-      /** The element the parts go to. */
-      readonly outputIndex: number;
+      /** Where the parts go. */
+      readonly routing: CompiledRouting;
     }
   | {
       /** A station that processes one part at a time. */
@@ -34,10 +92,18 @@ export type CompiledElement =
       readonly cycle: Variability;
       /** Where the cycle stream of this station starts. */
       readonly streamStart: StreamStart;
+      /** The ideal cycle time, the OEE performance reference, in seconds. */
+      readonly idealCycleSec: number;
+      /** The chance that a processed part is defective, 0 to 1. */
+      readonly defectRate: number;
+      /** Where the defect stream of this station starts. */
+      readonly defectStreamStart: StreamStart;
+      /** The failures, or `null` for a station that never fails. */
+      readonly failure: CompiledFailure | null;
       /** The elements the station pulls from, in connection order. */
       readonly inputIndices: readonly number[];
-      /** The element the finished parts go to. */
-      readonly outputIndex: number;
+      /** Where the finished parts go. */
+      readonly routing: CompiledRouting;
     }
   | {
       /** A buffer that holds parts in arrival order. */
@@ -50,8 +116,26 @@ export type CompiledElement =
       readonly capacity: number;
       /** The elements the buffer pulls from, in connection order. */
       readonly inputIndices: readonly number[];
-      /** The element the parts go to. */
-      readonly outputIndex: number;
+      /** Where the parts go. */
+      readonly routing: CompiledRouting;
+    }
+  | {
+      /** A non-accumulating conveyor (RN-SIM-016). */
+      readonly kind: 'conveyor';
+      /** The element id. */
+      readonly id: string;
+      /** The position in the plant document. */
+      readonly index: number;
+      /** The seconds of belt movement from the entry to the end. */
+      readonly transitSec: number;
+      /** The seconds of belt movement between two entries. */
+      readonly spacingSec: number;
+      /** How many parts the belt holds, from 1. */
+      readonly capacity: number;
+      /** The elements the conveyor pulls from, in connection order. */
+      readonly inputIndices: readonly number[];
+      /** Where the parts go. */
+      readonly routing: CompiledRouting;
     }
   | {
       /** A sink, where good parts leave the plant. */
@@ -61,6 +145,16 @@ export type CompiledElement =
       /** The position in the plant document. */
       readonly index: number;
       /** The elements the sink pulls from, in connection order. */
+      readonly inputIndices: readonly number[];
+    }
+  | {
+      /** A scrap, where scrapped parts leave the plant. */
+      readonly kind: 'scrap';
+      /** The element id. */
+      readonly id: string;
+      /** The position in the plant document. */
+      readonly index: number;
+      /** The elements the scrap pulls from, in connection order. */
       readonly inputIndices: readonly number[];
     };
 
@@ -73,4 +167,6 @@ export interface CompiledPlant {
   readonly durationSec: number;
   /** The elements, in the order of the plant document. */
   readonly elements: readonly CompiledElement[];
+  /** How many reworks each part may have (RN-SIM-006). */
+  readonly reworkLimit: number;
 }

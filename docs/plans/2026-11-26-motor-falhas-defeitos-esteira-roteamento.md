@@ -237,7 +237,7 @@ Nenhuma.
     - `makeFailingStation(fields: { id?: string; cycleSec: number; timeToFailureSec: number; repairSec: number }): StationElement`, com tempos fixos e `idealCycleSec` igual a `cycleSec`;
     - a esteira usa o `makeConveyor` que já existe.
 
-- [ ] **Passo 1: testes que falham** (nomes no "Plano de testes", tarefa 3).
+- [x] **Passo 1: testes que falham** (nomes no "Plano de testes", tarefa 3).
   - **Roteamento:** cada regra vira os índices certos; `reworkIndex` é −1 com `rework: null`; `cumulativePct` de 70/30 é `[70, 100]`.
   - **Esteira:** 5 m a 10 m/min, capacidade 5 → `transitSec` 30 e `spacingSec` 6.
   - **Falhas:** `failure` compilado com as duas variabilidades.
@@ -245,12 +245,18 @@ Nenhuma.
   - **Limite:** o `reworkLimit` sobreposto pelo cenário vale.
   - **EMPTY_TRUNCATION:** no tempo até a falha, com o caminho `['elements', i, 'params', 'failure', 'timeToFailure']`; numa sobreposição de `failure`, com `['scenarios', s, 'overrides', k, 'value', 'repairTime']`.
   - **Defeito que sai:** a tabela `throws a defect for a plant with $feature until its sub-plan` perde as linhas de esteira, refugo, defeito, falha e roteamento e fica só com os modos.
-- [ ] **Passo 2:** rodar `pnpm nx test sim-engine` · Esperado: FALHA.
-- [ ] **Passo 3:** implementar.
+- [x] **Passo 2:** rodar `pnpm nx test sim-engine` · Esperado: FALHA.
+- [x] **Passo 3:** implementar.
   - `timesOf` passa a incluir `failure.timeToFailure` e `failure.repairTime`, com o caminho do campo.
   - `streamKeysOf` passa a incluir as chaves novas, nas regras das restrições globais.
   - A replicação passa a ler o destino de `routing.toIndex` (regra `single`), e `createRun` ganha a recusa temporária das restrições globais. Os testes da tabela que saiu da compilação (esteira, refugo, defeito, falha e roteamento) passam a chamar `simulateReplication` e esperar o mesmo defeito, até cada tarefa tirar a sua linha.
-- [ ] **Passo 4:** rodar `pnpm nx test sim-engine` e `pnpm nx typecheck sim-engine` · Esperado: PASSA.
+- [x] **Passo 4:** rodar `pnpm nx test sim-engine` e `pnpm nx typecheck sim-engine` · Esperado: PASSA.
+
+**Diferenças na execução (30/11/2026):**
+- O tipo `CompiledFailure` ficou exportado, com os dois tempos e as duas sequências.
+- A recusa temporária está em `refuseUnsupported`, chamada no começo de `simulateReplication`, não em `createRun`; o efeito é o mesmo. Até as tarefas 4 e 8, o `pullInto` pula esteira e refugo, porque a recusa já barrou os dois antes.
+- **Além do previsto:** a compilação lança defeito para um elemento sem regra e com mais de uma saída, que o esquema não deixa passar. Antes, ela pegaria a primeira saída em silêncio. O teste `throws a defect for an element with two outputs and no routing rule` foi escrito depois do código; ele precisa matar o mutante na mutação.
+- **TDD:** os testes da compilação, dos construtores e da tabela que passou para a replicação falharam antes do código.
 
 **Commit sugerido:** `feat(sim-engine): compile failures, defects, conveyors, scraps and routing rules` · arquivos: os listados.
 

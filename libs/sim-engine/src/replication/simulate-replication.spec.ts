@@ -10,12 +10,14 @@ import {
 } from '../tests/helpers/log-queries.js';
 import {
   makeBuffer,
+  makeConveyor,
   makeDefaultLinePlant,
   makeFixedSource,
   makeFixedStation,
   makeLinePlant,
   makePlant,
   makeScenario,
+  makeScrap,
   makeSink,
   makeSource,
   makeStation,
@@ -732,4 +734,84 @@ describe('simulateReplication', () => {
       ),
     ).toBeLessThan(1e-9);
   });
+
+  it.each([
+    {
+      feature: 'a conveyor',
+      plant: makeLinePlant([makeSource(), makeConveyor(), makeSink()]),
+    },
+    {
+      feature: 'a scrap',
+      plant: makeLinePlant([makeSource(), makeStation(), makeScrap()]),
+    },
+    {
+      feature: 'defects',
+      plant: makeLinePlant([
+        makeSource(),
+        makeStation({
+          params: {
+            cycle: { dist: 'fixed', valueSec: 50 },
+            idealCycleSec: 50,
+            defectRate: 0.02,
+            failure: null,
+          },
+        }),
+        makeSink(),
+      ]),
+    },
+    {
+      feature: 'failures',
+      plant: makeLinePlant([
+        makeSource(),
+        makeStation({
+          params: {
+            cycle: { dist: 'fixed', valueSec: 50 },
+            idealCycleSec: 50,
+            defectRate: 0,
+            failure: {
+              timeToFailure: { dist: 'exponential', meanSec: 14_400 },
+              repairTime: { dist: 'exponential', meanSec: 900 },
+            },
+          },
+        }),
+        makeSink(),
+      ]),
+    },
+    {
+      feature: 'a routing rule on a station',
+      plant: makeLinePlant([
+        makeSource(),
+        makeStation({ routing: { rule: 'shortestQueue' } }),
+        makeSink(),
+      ]),
+    },
+    {
+      feature: 'a routing rule on a source',
+      plant: makeLinePlant([
+        makeSource({ routing: { rule: 'shortestQueue' } }),
+        makeStation(),
+        makeSink(),
+      ]),
+    },
+    {
+      feature: 'a routing rule on a buffer',
+      plant: makeLinePlant([
+        makeSource(),
+        makeStation(),
+        makeBuffer({ routing: { rule: 'shortestQueue' } }),
+        makeStation({ id: 'm2' }),
+        makeSink(),
+      ]),
+    },
+  ])(
+    'throws a defect for a plant with $feature until the engine runs it',
+    ({ plant }) => {
+      const compiled = compilePlant(plant, 'base', logged);
+
+      const error = catchError(() => simulateReplication(compiled, 0, logged));
+
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toHaveProperty('code');
+    },
+  );
 });

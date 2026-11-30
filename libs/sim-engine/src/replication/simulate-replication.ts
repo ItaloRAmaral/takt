@@ -102,6 +102,8 @@ interface Run {
  *   'eventCount'` when the replication would process more events than the
  *   limit.
  * @throws {RangeError} When `replication` is outside 0 to 2^51 − 1.
+ * @throws {Error} Without a code, until the engine runs them: a plant with a
+ *   conveyor, a scrap, defects, failures or a routing rule.
  *
  * @example
  * const result = simulateReplication(compilePlant(plant, 'base', options), 0, options);
@@ -111,6 +113,8 @@ export function simulateReplication(
   replication: number,
   options: RunOptions,
 ): ReplicationResult {
+  refuseUnsupported(plant);
+
   const run = createRun(plant, replication, options.recordLog);
   let eventCount = 0;
 
@@ -150,6 +154,23 @@ export function simulateReplication(
     finalState: describeFinalState(run),
     log: run.log,
   };
+}
+
+function refuseUnsupported(plant: CompiledPlant): void {
+  for (const element of plant.elements) {
+    const unsupported =
+      element.kind === 'conveyor' ||
+      element.kind === 'scrap' ||
+      (element.kind === 'station' &&
+        (element.defectRate > 0 || element.failure !== null)) ||
+      ('routing' in element && element.routing.rule !== 'single');
+
+    if (unsupported) {
+      throw new Error(
+        `The element ${element.id} uses a feature the engine does not run yet.`,
+      );
+    }
+  }
 }
 
 function createRun(
@@ -285,7 +306,12 @@ function moveParts(run: Run, tSec: number): void {
 }
 
 function pullInto(run: Run, element: CompiledElement, tSec: number): boolean {
-  if (element.kind === 'source' || !hasRoom(run, element)) {
+  if (
+    element.kind === 'source' ||
+    element.kind === 'conveyor' ||
+    element.kind === 'scrap' ||
+    !hasRoom(run, element)
+  ) {
     return false;
   }
 
@@ -300,7 +326,10 @@ function pullInto(run: Run, element: CompiledElement, tSec: number): boolean {
   return true;
 }
 
-function hasRoom(run: Run, element: Exclude<CompiledElement, Source>): boolean {
+function hasRoom(
+  run: Run,
+  element: Extract<CompiledElement, { kind: 'station' | 'buffer' | 'sink' }>,
+): boolean {
   const heldCount = itemAt(run.partsByElement, element.index).length;
 
   switch (element.kind) {
