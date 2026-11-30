@@ -9,6 +9,7 @@ import { testLimits } from '../tests/helpers/make-plant.js';
 import { relativeError } from '../tests/helpers/relative-error.js';
 import { sumTimeInWindowSec } from '../tests/helpers/time-in-window.js';
 import type { RunOptions } from './run-options.js';
+import { requireCompleted } from '../tests/helpers/require-completed.js';
 import { simulateReplication } from './simulate-replication.js';
 
 const logged: RunOptions = { limits: testLimits, recordLog: true };
@@ -19,10 +20,8 @@ describe('replication properties', () => {
 
     fc.assert(
       fc.property(lines, (plant) => {
-        const result = simulateReplication(
-          compilePlant(plant, 'base', logged),
-          0,
-          logged,
+        const result = requireCompleted(
+          simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
         );
 
         expect(
@@ -42,16 +41,12 @@ describe('replication properties', () => {
 
     fc.assert(
       fc.property(lines, (plant) => {
-        const first = simulateReplication(
-          compilePlant(plant, 'base', logged),
-          0,
-          logged,
+        const first = requireCompleted(
+          simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
         );
 
-        const second = simulateReplication(
-          compilePlant(plant, 'base', logged),
-          0,
-          logged,
+        const second = requireCompleted(
+          simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
         );
 
         expect(second).toEqual(first);
@@ -65,10 +60,8 @@ describe('replication properties', () => {
 
     fc.assert(
       fc.property(lines, (plant) => {
-        const result = simulateReplication(
-          compilePlant(plant, 'base', logged),
-          0,
-          logged,
+        const result = requireCompleted(
+          simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
         );
 
         expect(

@@ -145,8 +145,10 @@ export interface ReplicationIndicators {
   readonly sources: readonly SourceIndicators[];
 }
 
-/** What one replication gives. */
-export interface ReplicationResult {
+/** What a replication that ran to the end of the shift gives. */
+export interface CompletedReplication {
+  /** The replication ran to the end. */
+  readonly outcome: 'completed';
   /** The replication number, which picks the substream of every stream. */
   readonly replication: number;
   /** The indicators over the whole shift. */
@@ -158,3 +160,29 @@ export interface ReplicationResult {
   /** Every step, when the run asked for the log; `null` otherwise. */
   readonly log: readonly LogEvent[] | null;
 }
+
+/** Where and when the line deadlocked (RN-SIM-017). */
+export interface Deadlock {
+  /** The instant the cycle formed, in seconds. */
+  readonly tSec: number;
+  /** The elements of the cycle, in the order of the plant document. */
+  readonly elementIds: readonly string[];
+}
+
+/**
+ * What a replication whose parts came to wait on each other in a cycle
+ * gives: it stopped at that instant, with no indicators (RN-SIM-017).
+ */
+export interface DeadlockedReplication {
+  /** The replication stopped at a deadlock. */
+  readonly outcome: 'deadlocked';
+  /** The replication number, which picks the substream of every stream. */
+  readonly replication: number;
+  /** The cycle and its instant. */
+  readonly deadlock: Deadlock;
+  /** Every step up to the deadlock, when asked; `null` otherwise. */
+  readonly log: readonly LogEvent[] | null;
+}
+
+/** What one replication gives: it completed or it deadlocked. */
+export type ReplicationResult = CompletedReplication | DeadlockedReplication;

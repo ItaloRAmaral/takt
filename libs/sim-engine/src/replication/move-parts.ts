@@ -163,6 +163,7 @@ function movePart(
     case 'buffer':
       enter(run, to, partId, tSec);
       refreshHeadAvailability(run, to);
+      run.deadlockCheckDue = true;
 
       return;
 

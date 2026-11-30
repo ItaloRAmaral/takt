@@ -89,6 +89,11 @@ export interface Run {
   readonly headReworkedAt: (index: number) => boolean;
   /** The most events and moves the replication may take. */
   readonly stepLimit: number;
+  /**
+   * Whether a station finished or a part entered a buffer in the current
+   * instant, the only changes that can leave an element stuck (RN-SIM-017).
+   */
+  deadlockCheckDue: boolean;
   /** The parts in the line. */
   readonly wip: TimeWeightedValue;
   /** The totals of each slice of 60 s. */

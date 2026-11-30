@@ -10,6 +10,7 @@ import type { CompiledPlant } from '../model/compiled-plant.js';
 import { createRandomStream, type RandomStream } from '../rng/mrg32k3a.js';
 import { addWipArea, createSeries, summarizeSeries } from '../stats/series.js';
 import { createTimeWeightedValue } from '../stats/time-weighted.js';
+import { countStuck, describeWaits, findDeadlockCycle } from './deadlock.js';
 import { acceptsHead, hasRoom, moveParts } from './move-parts.js';
 import type { ReplicationResult } from './replication-result.js';
 import { UNDECIDED } from './routing.js';
@@ -47,8 +48,13 @@ import {
  * @param replication - The replication number, which picks the substream of
  *   every stream.
  * @param options - The run options: the event limit and whether to log.
- * @returns The indicators, the series of 60 s, the final state and, when
- *   asked, the log.
+ * @returns Either the completed replication, with the indicators, the series
+ *   of 60 s, the final state and, when asked, the log; or, when parts came
+ *   to wait on each other in a cycle, the deadlocked replication, stopped at
+ *   that instant with the cycle and the log so far (RN-SIM-017). The search
+ *   for a cycle runs at the end of every instant in which a station finished
+ *   or a part entered a buffer, and only when at least two elements are
+ *   stuck.
  * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` with `limit:
  *   'eventCount'` when the replication would process more events and part
  *   moves than the limit.
@@ -84,11 +90,26 @@ export function simulateReplication(
 
     moveParts(run, tSec);
     loseOverflows(run, tSec);
+
+    const cycle = findDeadlock(run);
+
+    if (cycle.length > 0) {
+      return {
+        outcome: 'deadlocked',
+        replication,
+        deadlock: {
+          tSec,
+          elementIds: cycle.map((index) => itemAt(plant.elements, index).id),
+        },
+        log: run.log,
+      };
+    }
   }
 
   addWipArea(run.series, run.wip.sinceSec, plant.durationSec, run.wip.value);
 
   return {
+    outcome: 'completed',
     replication,
     indicators: summarizeIndicators(run),
     series: summarizeSeries(run.series),
@@ -160,6 +181,7 @@ function createRun(
       return itemAt(run.reworkCountByPart, head - 1) > 0;
     },
     stepLimit: options.limits.eventCount,
+    deadlockCheckDue: false,
     wip: createTimeWeightedValue(0),
     series: createSeries(plant.durationSec),
     arrivalCountByElement: plant.elements.map(() => 0),
@@ -218,6 +240,20 @@ function createDefectStreams(
   }
 
   return streams;
+}
+
+function findDeadlock(run: Run): number[] {
+  if (!run.deadlockCheckDue) {
+    return [];
+  }
+
+  run.deadlockCheckDue = false;
+
+  if (countStuck(run) < 2) {
+    return [];
+  }
+
+  return findDeadlockCycle(describeWaits(run));
 }
 
 function handleEvent(run: Run, slot: number, tSec: number): void {

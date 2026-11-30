@@ -1,6 +1,7 @@
 import type { PlantElement } from '@takt/plant-schema';
 import { compilePlant } from '../model/compile-plant.js';
 import { catchError } from '../tests/helpers/catch-error.js';
+import { requireCompleted } from '../tests/helpers/require-completed.js';
 import {
   passesPerLeftPart,
   scrapShare,
@@ -77,6 +78,31 @@ const joinElements: PlantElement[] = [
   { ...makeSink(), pos: [4, 0] },
 ];
 
+const reworkLoopPlant = makeGraphPlant(
+  [
+    makeFixedSource({ intervalSec: 10, queueCapacity: 10 }),
+    makeQualityStation({
+      id: 'm1',
+      cycleSec: 5,
+      defectRate: 1,
+      good: 'snk1',
+      rework: 'rw1',
+      scrap: 'scr1',
+    }),
+    makeFixedStation({ id: 'rw1', cycleSec: 20 }),
+    makeSink(),
+    makeScrap(),
+  ],
+  [
+    ['src1', 'm1'],
+    ['m1', 'snk1'],
+    ['m1', 'rw1'],
+    ['m1', 'scr1'],
+    ['rw1', 'm1'],
+  ],
+  makeScenario({ durationSec: 100 }),
+);
+
 const reworkTiePlant = makeGraphPlant(
   [
     makeFixedSource({ id: 'src1', intervalSec: 100, queueCapacity: 20 }),
@@ -110,10 +136,8 @@ describe('simulateReplication', () => {
   it('RN-SIM-013: a full source queue loses arrivals until the station frees a place', () => {
     const plant = plantA;
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(exitTimesSec(result.log, ['snk1'])).toEqual([
@@ -128,10 +152,8 @@ describe('simulateReplication', () => {
   it('RN-SIM-013: an arrival with a queue of 0 passes when the station is free', () => {
     const plant = plantB;
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(selectPartIds(result.log, 'start')).toEqual([1, 3, 5, 7, 9]);
@@ -142,10 +164,8 @@ describe('simulateReplication', () => {
   it('RN-SIM-014: a station whose next station is busy stays blocked', () => {
     const plant = plantC;
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(result.log).toEqual(
@@ -177,10 +197,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 60 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(result.log).toEqual(
@@ -215,10 +233,8 @@ describe('simulateReplication', () => {
       scenarios: [makeScenario({ durationSec: 120 })],
     });
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(selectLogEvents(result.log, 'start')).toEqual([
@@ -240,10 +256,8 @@ describe('simulateReplication', () => {
       scenarios: [makeScenario({ durationSec: 120 })],
     });
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(selectLogEvents(result.log, 'start')).toEqual([
@@ -276,10 +290,8 @@ describe('simulateReplication', () => {
       scenarios: [makeScenario({ durationSec: 50 })],
     });
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(selectLogEvents(result.log, 'start')).toEqual([
@@ -298,10 +310,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 100 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(selectPartIds(result.log, 'start')).toEqual([1, 2, 3]);
@@ -318,10 +328,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 61 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(result.log).toEqual([
@@ -345,10 +353,8 @@ describe('simulateReplication', () => {
   it('RN-SIM-018: the first arrival comes after the first interval', () => {
     const plant = plantA;
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(selectLogEvents(result.log, 'arrive')[0]).toEqual({
@@ -369,10 +375,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 30 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(exitTimesSec(result.log, ['snk1'])).toEqual([]);
@@ -388,10 +392,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 15 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(result.log).toEqual([
@@ -422,7 +424,9 @@ describe('simulateReplication', () => {
     );
 
     const exits = exitTimesSec(
-      simulateReplication(compilePlant(plant, 'base', logged), 0, logged).log,
+      requireCompleted(
+        simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+      ).log,
       ['snk1'],
     );
 
@@ -444,7 +448,9 @@ describe('simulateReplication', () => {
     );
 
     const exits = exitTimesSec(
-      simulateReplication(compilePlant(plant, 'base', logged), 0, logged).log,
+      requireCompleted(
+        simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+      ).log,
       ['snk1'],
     );
 
@@ -468,7 +474,9 @@ describe('simulateReplication', () => {
     );
 
     const exits = exitTimesSec(
-      simulateReplication(compilePlant(plant, 'base', logged), 0, logged).log,
+      requireCompleted(
+        simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+      ).log,
       ['snk1'],
     );
 
@@ -499,7 +507,7 @@ describe('simulateReplication', () => {
     };
     const compiled = compilePlant(plantA, 'base', options);
 
-    const result = simulateReplication(compiled, 0, options);
+    const result = requireCompleted(simulateReplication(compiled, 0, options));
 
     expect(exitTimesSec(result.log, ['snk1'])).toHaveLength(5);
   });
@@ -508,7 +516,7 @@ describe('simulateReplication', () => {
     const options: RunOptions = { limits: testLimits, recordLog: false };
     const compiled = compilePlant(plantA, 'base', options);
 
-    const result = simulateReplication(compiled, 0, options);
+    const result = requireCompleted(simulateReplication(compiled, 0, options));
 
     expect(result.log).toBeNull();
   });
@@ -516,7 +524,7 @@ describe('simulateReplication', () => {
   it('UC-SIM-002: the final state lists the parts in the line, the station states and the next arrival', () => {
     const compiled = compilePlant(plantA, 'base', logged);
 
-    const result = simulateReplication(compiled, 3, logged);
+    const result = requireCompleted(simulateReplication(compiled, 3, logged));
 
     expect(result).toMatchObject({
       replication: 3,
@@ -544,10 +552,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 305 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(result.finalState.stations).toEqual([
@@ -560,10 +566,8 @@ describe('simulateReplication', () => {
   it('RN-EDT-003: a source, a station and a sink with the editor defaults run', () => {
     const plant = makeDefaultLinePlant();
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(exitTimesSec(result.log, ['snk1']).length).toBeGreaterThan(0);
@@ -572,10 +576,8 @@ describe('simulateReplication', () => {
   it('RN-SIM-013: WIP and lead time count the source queue: throughput 60 per hour, WIP 2.8, lead time 114 s', () => {
     const plant = plantA;
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(result.indicators).toMatchObject({
@@ -589,10 +591,8 @@ describe('simulateReplication', () => {
   it('RN-SIM-013: counts 29 arrivals and 21 lost', () => {
     const plant = plantA;
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(result.indicators).toMatchObject({
@@ -605,10 +605,8 @@ describe('simulateReplication', () => {
   it('UC-SIM-002: series slices of 60 s give exits, WIP and lead time, with null when nothing left', () => {
     const plant = plantA;
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(result.series).toEqual([
@@ -660,10 +658,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 90 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(result.series).toEqual([
@@ -687,10 +683,8 @@ describe('simulateReplication', () => {
   it('RN-SIM-014: busy, blocked and starved ratios of a blocked station', () => {
     const plant = plantC;
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(result.indicators.stations).toMatchObject([
@@ -712,10 +706,8 @@ describe('simulateReplication', () => {
   it('RN-SIM-014: busy and starved ratios of a station that waits for parts', () => {
     const plant = plantB;
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(result.indicators.stations).toMatchObject([
@@ -738,10 +730,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 300 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(result.indicators).toMatchObject({
@@ -782,10 +772,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 28_800 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(
@@ -819,10 +807,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 60 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(selectLogEvents(result.log, 'start')).toEqual([
@@ -854,10 +840,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 60 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(selectLogEvents(result.log, 'move')).toEqual([
@@ -897,10 +881,8 @@ describe('simulateReplication', () => {
     );
     const options: RunOptions = { limits: testLimits, recordLog: false };
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', options),
-      0,
-      options,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', options), 0, options),
     );
 
     expect(result.indicators.throughputPerHour).toBeLessThan(30);
@@ -932,10 +914,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 100_800 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(exitShare(result.log, 'snkA', ['snkA', 'snkB'])).toBeGreaterThan(
@@ -970,10 +950,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 3600 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(
@@ -1019,10 +997,8 @@ describe('simulateReplication', () => {
     );
     const options: RunOptions = { limits: testLimits, recordLog: false };
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', options),
-      0,
-      options,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', options), 0, options),
     );
 
     expect(result.indicators.exitCount).toBe(359);
@@ -1110,10 +1086,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 1500 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(selectLogEvents(result.log, 'move')).toEqual([
@@ -1152,10 +1126,8 @@ describe('simulateReplication', () => {
       makeScenario({ durationSec: 150 }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(exitTimesSec(result.log, ['scr1'])).toEqual([110]);
@@ -1190,10 +1162,8 @@ describe('simulateReplication', () => {
       }),
     );
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
     );
 
     expect(exitTimesSec(result.log, ['scr1'])).toEqual([110]);
@@ -1223,10 +1193,8 @@ describe('simulateReplication', () => {
     );
     const options: RunOptions = { limits: testLimits, recordLog: false };
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', options),
-      0,
-      options,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', options), 0, options),
     );
 
     expect(result.indicators).toMatchObject({
@@ -1237,10 +1205,12 @@ describe('simulateReplication', () => {
   });
 
   it('RN-SIM-018: on a tie, a part that was reworked is pulled first', () => {
-    const result = simulateReplication(
-      compilePlant(reworkTiePlant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(
+        compilePlant(reworkTiePlant, 'base', logged),
+        0,
+        logged,
+      ),
     );
 
     expect(selectLogEvents(result.log, 'start')).toEqual([
@@ -1251,10 +1221,12 @@ describe('simulateReplication', () => {
   });
 
   it('RN-SIM-006: a rework exit through a buffer counts the rework', () => {
-    const result = simulateReplication(
-      compilePlant(reworkTiePlant, 'base', logged),
-      0,
-      logged,
+    const result = requireCompleted(
+      simulateReplication(
+        compilePlant(reworkTiePlant, 'base', logged),
+        0,
+        logged,
+      ),
     );
 
     expect(result.indicators.reworkCount).toBe(1);
@@ -1287,16 +1259,145 @@ describe('simulateReplication', () => {
     );
     const options: RunOptions = { limits: testLimits, recordLog: false };
 
-    const result = simulateReplication(
-      compilePlant(plant, 'base', options),
-      0,
-      options,
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', options), 0, options),
     );
 
     expect(passesPerLeftPart(result.indicators, 'm1')).toBeGreaterThan(1.733);
     expect(passesPerLeftPart(result.indicators, 'm1')).toBeLessThan(1.767);
     expect(scrapShare(result.indicators)).toBeGreaterThan(0.1184);
     expect(scrapShare(result.indicators)).toBeLessThan(0.1316);
+  });
+
+  it('RN-SIM-017: a rework loop with blocking deadlocks at 35 s in m1 and rw1', () => {
+    const result = simulateReplication(
+      compilePlant(reworkLoopPlant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(result).toMatchObject({
+      outcome: 'deadlocked',
+      replication: 0,
+      deadlock: { tSec: 35, elementIds: ['m1', 'rw1'] },
+    });
+  });
+
+  it('RN-SIM-017: buffers that fill each other at an arrival instant deadlock', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ id: 'src1', intervalSec: 10, queueCapacity: 20 }),
+        makeFixedSource({ id: 'src2', intervalSec: 10, queueCapacity: 20 }),
+        makeBuffer({ params: { capacity: 1 } }),
+        makeBuffer({
+          id: 'b2',
+          params: { capacity: 1 },
+          routing: {
+            rule: 'byPercentage',
+            shares: [
+              { to: 'b1', sharePct: 50 },
+              { to: 'snk1', sharePct: 50 },
+            ],
+          },
+        }),
+        makeSink(),
+      ],
+      [
+        ['src1', 'b1'],
+        ['src2', 'b1'],
+        ['b1', 'b2'],
+        ['b2', 'b1'],
+        ['b2', 'snk1'],
+      ],
+      makeScenario({ durationSec: 3600 }),
+    );
+    const options: RunOptions = { limits: testLimits, recordLog: false };
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', options),
+      0,
+      options,
+    );
+
+    expect(result).toMatchObject({
+      outcome: 'deadlocked',
+      deadlock: { elementIds: ['b1', 'b2'] },
+    });
+  });
+
+  it('RN-SIM-017: a shortest-queue buffer whose every destination is stuck is part of the deadlock', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 20 }),
+        makeQualityStation({
+          id: 'm1',
+          cycleSec: 5,
+          defectRate: 1,
+          good: 'snk1',
+          rework: 'b1',
+          scrap: 'scr1',
+        }),
+        makeBuffer({
+          params: { capacity: 1 },
+          routing: { rule: 'shortestQueue' },
+        }),
+        makeFixedStation({ id: 'm2', cycleSec: 50 }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'b1'],
+        ['m1', 'scr1'],
+        ['b1', 'm1'],
+        ['b1', 'm2'],
+        ['m2', 'b1'],
+      ],
+      makeScenario({
+        durationSec: 100,
+        overrides: [{ param: 'reworkLimit', value: 10 }],
+      }),
+    );
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(result).toMatchObject({
+      outcome: 'deadlocked',
+      deadlock: { tSec: 75, elementIds: ['m1', 'b1', 'm2'] },
+    });
+  });
+
+  it('RN-SIM-017: a deadlocked replication returns no log when none was asked', () => {
+    const options: RunOptions = { limits: testLimits, recordLog: false };
+
+    const result = simulateReplication(
+      compilePlant(reworkLoopPlant, 'base', options),
+      0,
+      options,
+    );
+
+    expect(result.log).toBeNull();
+  });
+
+  it('RN-SIM-017: a deadlocked replication returns its log up to the deadlock', () => {
+    const result = simulateReplication(
+      compilePlant(reworkLoopPlant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(result.log?.at(-1)).toEqual({
+      tSec: 35,
+      type: 'finish',
+      stationId: 'rw1',
+      partId: 1,
+      defective: false,
+    });
   });
 
   it.each([

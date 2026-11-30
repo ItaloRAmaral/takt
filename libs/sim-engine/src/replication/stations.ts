@@ -59,6 +59,7 @@ export function finishProcessing(
     nextUniform(streamOf(run.defectStreams, station)) < station.defectRate;
 
   run.availableSinceSec[station.index] = tSec;
+  run.deadlockCheckDue = true;
   run.finishCountByElement[station.index] =
     itemAt(run.finishCountByElement, station.index) + 1;
 
