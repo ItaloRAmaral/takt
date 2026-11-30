@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Proposto |
+| Status | Aprovado (30/11/2026) |
 | Data | 26/11/2026 |
 | Pedido | "pode começar o planejamento do sub-plano 5" (26/11/2026), para a linha 5 do roteiro aprovado: "Falhas e reparos, defeitos, refugo, esteira, regras de roteamento (por qualidade, por percentual, fila mais curta, com desempate), limite de retrabalho; OEE e gargalo" |
 | Contexto | [Roteiro](2026-11-04-roteiro-motor.md) (linha 5, interfaces, segurança, pendências do 5), [UC-SIM-002](../product/use-cases/uc-sim-002-executar-simulacao.md) passos 4 e 6, [RN-SIM-004 a 006, 010 e 013 a 018](../product/rules/simulation.md), [códigos](../product/rules/README.md) (`PLANT_DEADLOCK`), [PDR-0014](../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md), [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) itens 3, 5, 6 e "Riscos de segurança", [ADR-0013](../adr/0013-erros-esperados.md), [ADR-0009](../adr/0009-estrategia-de-testes.md), [ADR-0014](../adr/0014-log-e-exp-proprios-no-motor.md), [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md), [simulation.md](../product/simulation.md) (indicadores e validação), [sim-engine.md](../architecture/sim-engine.md), [pesquisa da literatura do motor](../research/literatura-do-motor.md) (OEE, gargalo, fila mais curta, disponibilidade, retrabalho), [pesquisa do modelo de fluxo](../research/modelo-de-fluxo-da-planta.md) e debates, [plano do sub-plano 4](2026-11-26-motor-nucleo-e-linha-simples.md), [code-style.md](../architecture/code-style.md) seções 3, 5, 7 e 10 |
@@ -153,7 +153,7 @@ Nenhuma.
 **Arquivos:**
 - Modificar: `docs/product/rules/simulation.md` (RN-SIM-006, 010, 015, 017 e 018; novas RN-SIM-019 e 020; data), `docs/product/use-cases/uc-sim-002-executar-simulacao.md` (extensão 4b; RN-SIM-013 a 020 na linha "Regras e decisões"), `docs/product/simulation.md` (OEE e gargalo em "Indicadores do MVP", com link para a RN-SIM-020; "Definição fechada no sub-plano 5" sai), `docs/product/glossary.md` (fila mais curta, disponibilidade, desempenho, qualidade, fração ativa, peça retrabalhada, com os nomes de código)
 
-- [ ] **Passo 1:** escrever a RN-SIM-019 no formato das outras.
+- [x] **Passo 1:** escrever a RN-SIM-019 no formato das outras.
   - **Enunciado:**
     - a peça escolhe o destino quando fica pronta para sair: no fim do processamento, na estação; ao chegar à frente da fila, na fonte e no buffer; ao chegar ao fim, na esteira;
     - **por qualidade:** a peça boa vai à saída boa; a defeituosa vai ao retrabalho enquanto o contador estiver abaixo do limite e houver saída de retrabalho, senão ao refugo;
@@ -164,7 +164,7 @@ Nenhuma.
     - duas estações livres atrás de uma fonte com fila mais curta: a primeira peça vai à primeira conexão, e a segunda à outra;
     - com 70/30, a peça que sorteou a linha A espera a linha A abrir vaga.
   - **Quando violada:** é um invariante do motor.
-- [ ] **Passo 2:** escrever a RN-SIM-020.
+- [x] **Passo 2:** escrever a RN-SIM-020.
   - **Enunciado:**
     - D = (T − tempo em reparo) / T;
     - P = `idealCycleSec` × peças terminadas / (T − tempo em reparo), sem teto em 1;
@@ -176,7 +176,7 @@ Nenhuma.
   - **Exemplo:** estação com 60 s em reparo num turno de 400 s, duas peças terminadas, ciclo ideal de 80 s e nenhum defeito. D = 0,85, P = 160/340 ≈ 0,47, Q = 1, OEE = 0,4.
   - **Quando violada:** não se aplica (definição de indicador).
   - **Em aberto:** a incerteza do gargalo entre replicações, no sub-plano 6.
-- [ ] **Passo 3:** ajustes de detalhe.
+- [x] **Passo 3:** ajustes de detalhe.
   - **RN-SIM-010:** "cada elemento tem uma sequência própria por propósito (chegada, ciclo, falha, reparo, defeito, roteamento)".
   - **RN-SIM-017:** o que conta como preso (decisões técnicas, em palavras de produto), e "uma máquina em reparo não conta como presa: a trava é detectada quando o reparo acaba".
   - **RN-SIM-015:** "a primeira falha conta desde o instante 0, com a máquina recém-reparada", e "uma peça terminada fica na máquina até o fim do reparo".
@@ -200,14 +200,14 @@ Nenhuma.
   - `type EventKind = 'finishProcessing' | 'repair' | 'failure' | 'conveyorExit' | 'conveyorSpace' | 'arrival'`, com prioridades de 0 a 5, nessa ordem;
   - `cancelSlot(queue: EventQueue, slot: number): void`, que tira uma posição agendada do *heap*. Ela fica livre e pode ser agendada de novo. A posição guarda o tempo, para o `slotTimeSec`. Cancelar uma posição livre é defeito (erro sem `code`).
 
-- [ ] **Passo 1: testes que falham:**
+- [x] **Passo 1: testes que falham:**
   - `takes events by time, then kind (...)`: uma posição de cada tipo, todas no mesmo tempo, saem na ordem dos tipos;
   - `a cancelled slot no longer comes out and can be scheduled again`;
   - `refuses to cancel a slot that is not scheduled` (`catchError`, `toBeInstanceOf(Error)`, sem `code`);
   - a propriedade existente passa a intercalar agendar e cancelar e compara com a ordenação de referência das posições ainda agendadas.
-- [ ] **Passo 2:** rodar `pnpm nx test sim-engine` · Esperado: FALHA (tipos e `cancelSlot` não existem).
-- [ ] **Passo 3:** implementar. O cancelamento põe a última posição do *heap* no lugar da cancelada e a sobe ou desce.
-- [ ] **Passo 4:** rodar `pnpm nx test sim-engine` · Esperado: PASSA.
+- [x] **Passo 2:** rodar `pnpm nx test sim-engine` · Esperado: FALHA (tipos e `cancelSlot` não existem).
+- [x] **Passo 3:** implementar. O cancelamento põe a última posição do *heap* no lugar da cancelada e a sobe ou desce.
+- [x] **Passo 4:** rodar `pnpm nx test sim-engine` · Esperado: PASSA.
 
 **Commit sugerido:** `feat(sim-engine): add failure, repair and conveyor events and slot cancelling` · arquivos: os listados.
 
