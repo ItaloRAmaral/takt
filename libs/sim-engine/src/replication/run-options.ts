@@ -7,7 +7,7 @@ export interface SimulationLimits {
   readonly elementCount: number;
   /** The longest simulated time of one replication, in seconds. */
   readonly durationSec: number;
-  /** The most events a run may process. */
+  /** The most events a replication may process plus parts it may move. */
   readonly eventCount: number;
 }
 

@@ -4,6 +4,8 @@ import { catchError } from '../tests/helpers/catch-error.js';
 import { relativeError } from '../tests/helpers/relative-error.js';
 import { sumTimeInWindowSec } from '../tests/helpers/time-in-window.js';
 import {
+  countUnaccountedParts,
+  exitShare,
   exitTimesSec,
   selectLogEvents,
   selectPartIds,
@@ -14,6 +16,7 @@ import {
   makeDefaultLinePlant,
   makeFixedSource,
   makeFixedStation,
+  makeGraphPlant,
   makeLinePlant,
   makePlant,
   makeScenario,
@@ -416,9 +419,9 @@ describe('simulateReplication', () => {
     ]);
   });
 
-  it('UC-SIM-002: stops with SIMULATION_LIMIT_EXCEEDED when the run passes the event limit', () => {
+  it('UC-SIM-002: stops with SIMULATION_LIMIT_EXCEEDED when the events and moves pass the limit', () => {
     const options: RunOptions = {
-      limits: { ...testLimits, eventCount: 33 },
+      limits: { ...testLimits, eventCount: 44 },
       recordLog: false,
     };
     const compiled = compilePlant(plantA, 'base', options);
@@ -431,9 +434,9 @@ describe('simulateReplication', () => {
     });
   });
 
-  it('UC-SIM-002: accepts a run with exactly the event limit', () => {
+  it('UC-SIM-002: accepts a run whose events and moves reach exactly the limit', () => {
     const options: RunOptions = {
-      limits: { ...testLimits, eventCount: 34 },
+      limits: { ...testLimits, eventCount: 45 },
       recordLog: true,
     };
     const compiled = compilePlant(plantA, 'base', options);
@@ -735,14 +738,276 @@ describe('simulateReplication', () => {
     ).toBeLessThan(1e-9);
   });
 
+  it('RN-SIM-019: shortest queue sends the part to the destination holding fewest parts, ties by connection order, only to one with room', () => {
+    const plant = makeGraphPlant(
+      [
+        makeSource({
+          params: {
+            interarrival: { dist: 'fixed', valueSec: 10 },
+            queueCapacity: 10,
+          },
+          routing: { rule: 'shortestQueue' },
+        }),
+        makeFixedStation({ id: 'mA', cycleSec: 25 }),
+        makeFixedStation({ id: 'mB', cycleSec: 25 }),
+        makeSink(),
+      ],
+      [
+        ['src1', 'mA'],
+        ['src1', 'mB'],
+        ['mA', 'snk1'],
+        ['mB', 'snk1'],
+      ],
+      makeScenario({ durationSec: 60 }),
+    );
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(selectLogEvents(result.log, 'start')).toEqual([
+      { tSec: 10, type: 'start', stationId: 'mA', partId: 1 },
+      { tSec: 20, type: 'start', stationId: 'mB', partId: 2 },
+      { tSec: 35, type: 'start', stationId: 'mA', partId: 3 },
+      { tSec: 45, type: 'start', stationId: 'mB', partId: 4 },
+    ]);
+  });
+
+  it('RN-SIM-019: a sink among shortest-queue destinations always has room', () => {
+    const plant = makeGraphPlant(
+      [
+        makeSource({
+          params: {
+            interarrival: { dist: 'fixed', valueSec: 10 },
+            queueCapacity: 10,
+          },
+          routing: { rule: 'shortestQueue' },
+        }),
+        makeFixedStation({ cycleSec: 100 }),
+        makeSink(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['src1', 'snk1'],
+        ['m1', 'snk1'],
+      ],
+      makeScenario({ durationSec: 60 }),
+    );
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(selectLogEvents(result.log, 'move')).toEqual([
+      { tSec: 10, type: 'move', partId: 1, fromId: 'src1', toId: 'm1' },
+      { tSec: 20, type: 'move', partId: 2, fromId: 'src1', toId: 'snk1' },
+      { tSec: 30, type: 'move', partId: 3, fromId: 'src1', toId: 'snk1' },
+      { tSec: 40, type: 'move', partId: 4, fromId: 'src1', toId: 'snk1' },
+      { tSec: 50, type: 'move', partId: 5, fromId: 'src1', toId: 'snk1' },
+    ]);
+  });
+
+  it('RN-SIM-019: a part waits for the destination it drew', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 20 }),
+        makeBuffer({
+          params: { capacity: 5 },
+          routing: {
+            rule: 'byPercentage',
+            shares: [
+              { to: 'm1', sharePct: 50 },
+              { to: 'm2', sharePct: 50 },
+            ],
+          },
+        }),
+        makeFixedStation({ id: 'm1', cycleSec: 1000 }),
+        makeFixedStation({ id: 'm2', cycleSec: 1 }),
+        makeSink(),
+      ],
+      [
+        ['src1', 'b1'],
+        ['b1', 'm1'],
+        ['b1', 'm2'],
+        ['m1', 'snk1'],
+        ['m2', 'snk1'],
+      ],
+    );
+    const options: RunOptions = { limits: testLimits, recordLog: false };
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', options),
+      0,
+      options,
+    );
+
+    expect(result.indicators.throughputPerHour).toBeLessThan(30);
+  });
+
+  it('RN-SIM-005: percentage routing splits 70/30 within the 95% interval', () => {
+    const plant = makeGraphPlant(
+      [
+        makeSource({
+          params: {
+            interarrival: { dist: 'fixed', valueSec: 10 },
+            queueCapacity: 20,
+          },
+          routing: {
+            rule: 'byPercentage',
+            shares: [
+              { to: 'snkA', sharePct: 70 },
+              { to: 'snkB', sharePct: 30 },
+            ],
+          },
+        }),
+        makeSink({ id: 'snkA' }),
+        makeSink({ id: 'snkB' }),
+      ],
+      [
+        ['src1', 'snkA'],
+        ['src1', 'snkB'],
+      ],
+      makeScenario({ durationSec: 100_800 }),
+    );
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(exitShare(result.log, 'snkA', ['snkA', 'snkB'])).toBeGreaterThan(
+      0.691,
+    );
+    expect(exitShare(result.log, 'snkA', ['snkA', 'snkB'])).toBeLessThan(0.709);
+  });
+
+  it('UC-SIM-002: parts sent to a scrap count as scrap, not throughput', () => {
+    const plant = makeGraphPlant(
+      [
+        makeSource({
+          params: {
+            interarrival: { dist: 'fixed', valueSec: 10 },
+            queueCapacity: 20,
+          },
+          routing: {
+            rule: 'byPercentage',
+            shares: [
+              { to: 'snk1', sharePct: 50 },
+              { to: 'scr1', sharePct: 50 },
+            ],
+          },
+        }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'snk1'],
+        ['src1', 'scr1'],
+      ],
+      makeScenario({ durationSec: 3600 }),
+    );
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(
+      countUnaccountedParts(
+        result.log,
+        ['snk1', 'scr1'],
+        result.finalState.parts.length,
+      ),
+    ).toBe(0);
+    expect(result.indicators.scrapCount).toBe(
+      exitTimesSec(result.log, ['scr1']).length,
+    );
+    expect(result.indicators.exitCount).toBe(
+      exitTimesSec(result.log, ['snk1']).length,
+    );
+  });
+
+  it('RN-SIM-019: a station without defects may route by percentage', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 20 }),
+        makeStation({
+          params: {
+            ...makeFixedStation({ cycleSec: 5 }).params,
+          },
+          routing: {
+            rule: 'byPercentage',
+            shares: [
+              { to: 'snkA', sharePct: 50 },
+              { to: 'snkB', sharePct: 50 },
+            ],
+          },
+        }),
+        makeSink({ id: 'snkA' }),
+        makeSink({ id: 'snkB' }),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snkA'],
+        ['m1', 'snkB'],
+      ],
+      makeScenario({ durationSec: 3600 }),
+    );
+    const options: RunOptions = { limits: testLimits, recordLog: false };
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', options),
+      0,
+      options,
+    );
+
+    expect(result.indicators.exitCount).toBe(359);
+  });
+
+  it('UC-SIM-002: a part moving back and forth at one instant stops with SIMULATION_LIMIT_EXCEEDED', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 20 }),
+        makeBuffer({ params: { capacity: 1 } }),
+        makeBuffer({
+          id: 'b2',
+          params: { capacity: 1 },
+          routing: { rule: 'shortestQueue' },
+        }),
+        makeSink(),
+      ],
+      [
+        ['src1', 'b1'],
+        ['b1', 'b2'],
+        ['b2', 'b1'],
+        ['b2', 'snk1'],
+      ],
+      makeScenario({ durationSec: 60 }),
+    );
+    const options: RunOptions = {
+      limits: { ...testLimits, eventCount: 1000 },
+      recordLog: false,
+    };
+    const compiled = compilePlant(plant, 'base', options);
+
+    const error = catchError(() => simulateReplication(compiled, 0, options));
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'eventCount' },
+    });
+  });
+
   it.each([
     {
       feature: 'a conveyor',
       plant: makeLinePlant([makeSource(), makeConveyor(), makeSink()]),
-    },
-    {
-      feature: 'a scrap',
-      plant: makeLinePlant([makeSource(), makeStation(), makeScrap()]),
     },
     {
       feature: 'defects',
@@ -774,32 +1039,6 @@ describe('simulateReplication', () => {
             },
           },
         }),
-        makeSink(),
-      ]),
-    },
-    {
-      feature: 'a routing rule on a station',
-      plant: makeLinePlant([
-        makeSource(),
-        makeStation({ routing: { rule: 'shortestQueue' } }),
-        makeSink(),
-      ]),
-    },
-    {
-      feature: 'a routing rule on a source',
-      plant: makeLinePlant([
-        makeSource({ routing: { rule: 'shortestQueue' } }),
-        makeStation(),
-        makeSink(),
-      ]),
-    },
-    {
-      feature: 'a routing rule on a buffer',
-      plant: makeLinePlant([
-        makeSource(),
-        makeStation(),
-        makeBuffer({ routing: { rule: 'shortestQueue' } }),
-        makeStation({ id: 'm2' }),
         makeSink(),
       ]),
     },

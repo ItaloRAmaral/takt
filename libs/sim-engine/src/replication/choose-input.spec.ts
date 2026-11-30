@@ -13,9 +13,15 @@ describe('chooseInput', () => {
   ])(
     'RN-SIM-014: a station chooses the input whose part has waited longest: inputs $inputIndices available since $availableSinceSec give $chosen',
     ({ inputIndices, availableSinceSec, chosen }) => {
-      const result = chooseInput(inputIndices, availableSinceSec);
+      const result = chooseInput(inputIndices, availableSinceSec, () => true);
 
       expect(result).toBe(chosen);
     },
   );
+
+  it('RN-SIM-019: an input whose part does not go to the element is skipped', () => {
+    const result = chooseInput([0, 1], [10, 20], (index) => index === 1);
+
+    expect(result).toBe(1);
+  });
 });

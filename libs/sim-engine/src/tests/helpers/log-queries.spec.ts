@@ -2,6 +2,7 @@ import { catchError } from './catch-error.js';
 import type { LogEvent } from '../../replication/replication-result.js';
 import {
   countUnaccountedParts,
+  exitShare,
   exitTimesSec,
   selectLogEvents,
   selectPartIds,
@@ -26,6 +27,12 @@ describe('log queries', () => {
     const times = exitTimesSec(log, ['snk1', 'snk2']);
 
     expect(times).toEqual([30, 50]);
+  });
+
+  it('exitShare gives the share of the exits that went to one exit', () => {
+    const share = exitShare(log, 'snk2', ['snk1', 'snk2']);
+
+    expect(share).toBe(0.5);
   });
 
   it('exitTimesSec leaves out the moves into other elements', () => {

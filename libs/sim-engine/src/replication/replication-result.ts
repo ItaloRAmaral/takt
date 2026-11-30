@@ -120,6 +120,10 @@ export interface ReplicationIndicators {
   readonly lostArrivalCount: number;
   /** The parts that left at the sinks. */
   readonly exitCount: number;
+  /** The parts that left at the scraps. */
+  readonly scrapCount: number;
+  /** The parts sent to rework (RN-SIM-006). */
+  readonly reworkCount: number;
   /** Every station, in document order. */
   readonly stations: readonly StationIndicators[];
   /** Every source, in document order. */

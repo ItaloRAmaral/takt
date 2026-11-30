@@ -105,7 +105,7 @@ Pendências do roteiro e lacunas resolvidas sem pergunta, porque seguem de uma r
 | Requisito, regra ou linha do foco de revisão | Nível | Teste | Tarefa |
 | --- | --- | --- | --- |
 | Lista de eventos: tipos novos e cancelamento | unitário e propriedade | `takes events by time, then kind (finish, repair, failure, conveyor exit, conveyor space, arrival), then scheduling order`; `a cancelled slot no longer comes out and can be scheduled again`; `refuses to cancel a slot that is not scheduled`; propriedade `takes every scheduled and not cancelled event once, in (time, kind, sequence) order` | 2 |
-| Compilação de tudo | unitário | `UC-SIM-002: compiles routing rules into destination indices` (tabela: uma saída, `byQuality` com e sem retrabalho, `byPercentage`, `shortestQueue`); `UC-SIM-002: compiles a conveyor into transit and spacing in seconds` (5 m, 10 m/min, capacidade 5 → 30 s e 6 s); `UC-SIM-002: compiles failures, defects and scraps`; `RN-SIM-010: assigns failure, repair, defect and routing streams by key`; `RN-SIM-006: compiles the rework limit of the scenario` (foco 20) | 3 |
+| Compilação de tudo | unitário | quatro testes `UC-SIM-002: compiles a <regra> rule ...` (`byQuality` com e sem retrabalho, `byPercentage`, `shortestQueue`; a saída única está no teste da planta padrão); `UC-SIM-002: compiles a conveyor into transit and spacing in seconds` (5 m, 10 m/min, capacidade 5 → 30 s e 6 s); `UC-SIM-002: compiles failures, defects and scraps`; `RN-SIM-010: assigns failure, repair, defect and routing streams by key`; `RN-SIM-006: compiles the rework limit of the scenario` (foco 20) | 3 |
 | Foco 21 | unitário | `UC-SIM-002: refuses failure times with no probability with EMPTY_TRUNCATION at the element or at the override` | 3 |
 | Roteamento e refugo (RN-SIM-004, 005, 019) | unitário | `pickShare` (tabela de uniformes nas bordas); `chooseShortestQueue` (tabela); `RN-SIM-019: shortest queue sends the part to the destination holding fewest parts, ties by connection order, only to one with room` (focos 11, 12); `RN-SIM-019: a part waits for the destination it drew` (foco 10); `RN-SIM-005: percentage routing splits 70/30 within the 95% interval`; `UC-SIM-002: parts sent to a scrap count as scrap, not throughput` (foco 22); `RN-SIM-019: a station without defects may route by percentage` (foco 24); `RN-SIM-019: a sink among shortest-queue destinations always has room` (foco 12); `UC-SIM-002: a part moving back and forth at one instant stops with SIMULATION_LIMIT_EXCEEDED` (foco 25) | 4 |
 | Defeito e retrabalho (RN-SIM-006, 014, 018) | unitário | `RN-SIM-006: a part goes to scrap at the defect after its last allowed rework, counting reworks across stations`; `RN-SIM-006: a defective part goes to scrap with no rework exit or a limit of 0` (foco 8); `RN-SIM-004: byQuality sends good parts to the good exit and draws the defect even at a rate of 0` (foco 9); `RN-SIM-018: on a tie, a part that was reworked is pulled first`; `RN-SIM-006: a rework exit through a buffer counts the rework` (foco 23); `RN-SIM-006: passes per part follow (1 − p^(n+1))/(1 − p) and scrap p^(n+1)` (estatístico) | 5 |
@@ -279,8 +279,8 @@ Nenhuma.
   - em `replication-result.ts`: `ReplicationIndicators` ganha `scrapCount: number` e `reworkCount: number` (a tarefa 5 o preenche);
   - `run-state.ts` exporta a interface `Run` e `createRun`, e as funções de estado que os outros arquivos usam (`record`, `changeWip`, `changeStatus`, `refreshHeadAvailability`).
 
-- [ ] **Passo 1: dividir sem mudar comportamento.** Mover o estado e as funções de `simulate-replication.ts` para os arquivos novos. Rodar `pnpm nx test sim-engine` · Esperado: PASSA, sem teste novo.
-- [ ] **Passo 2: testes que falham** (nomes no "Plano de testes", tarefa 4).
+- [x] **Passo 1: dividir sem mudar comportamento.** Mover o estado e as funções de `simulate-replication.ts` para os arquivos novos. Rodar `pnpm nx test sim-engine` · Esperado: PASSA, sem teste novo.
+- [x] **Passo 2: testes que falham** (nomes no "Plano de testes", tarefa 4).
   - **`pickShare`:** com `[70, 100]`, 0,0001 → 0, 0,6999 → 0, 0,7 → 1, 0,9999 → 1.
   - **`chooseShortestQueue`:** contagens `[1, 0]` → o segundo; `[0, 0]` → o primeiro; o de menor contagem sem vaga é pulado; nenhum com vaga → −1.
   - **`chooseInput`:** uma entrada não aceita é pulada.
@@ -305,14 +305,29 @@ Nenhuma.
     - `countUnaccountedParts(log, ['snk1', 'scr1'], finalState.parts.length)` é 0;
     - `scrapCount` é igual a `exitTimesSec(log, ['scr1']).length`, e `exitCount` a `exitTimesSec(log, ['snk1']).length`.
   - **Percentual numa estação:** uma estação sem defeito com `byPercentage` roda.
-- [ ] **Passo 3:** rodar `pnpm nx test sim-engine` · Esperado: FALHA nos novos.
-- [ ] **Passo 4:** implementar.
+- [x] **Passo 3:** rodar `pnpm nx test sim-engine` · Esperado: FALHA nos novos.
+- [x] **Passo 4:** implementar.
   - **Destino da peça:** um vetor `destinationByPart` guarda o destino escolhido quando ela fica pronta (decisões técnicas), ou −1 na fila mais curta. O `byPercentage` sorteia aí, na sequência do elemento.
   - **Puxada:** o elemento com vaga puxa de uma entrada só se a peça da frente for para ele, ou, na fila mais curta, se `chooseShortestQueue` o escolher naquele momento.
   - **Refugo:** recebe sem limite, tira a peça do WIP, soma em `scrapCount` e não entra no lead time.
   - **Recusa temporária:** tirar as linhas de refugo e de regra de roteamento, mantendo `byQuality` até a tarefa 5.
   - **Teto:** cada movimento soma 1 ao contador de eventos; atualizar o JSDoc de `SimulationLimits.eventCount` e os números dos testes do teto do sub-plano 4.
-- [ ] **Passo 5:** rodar `pnpm nx test sim-engine --coverage` e `pnpm nx typecheck sim-engine` · Esperado: PASSA, com 90% nas duas métricas.
+- [x] **Passo 5:** rodar `pnpm nx test sim-engine --coverage` e `pnpm nx typecheck sim-engine` · Esperado: PASSA, com 90% nas duas métricas.
+
+**Diferenças na execução (30/11/2026):**
+- **Arquivos:**
+  - `createRun` ficou em `simulate-replication.ts`, não em `run-state.ts`. Ele monta os predicados de cada elemento (`acceptsFromByElement`, `hasRoomAt`) com funções de `move-parts.ts`, e no `run-state.ts` isso criaria um ciclo de importação.
+  - `stations.ts` (início e fim de processamento) nasceu já nesta tarefa, na divisão do passo 1.
+- **`chooseShortestQueue`** recebe `partsByElement` em vez de um vetor de contagens montado a cada chamada.
+- **Recusa temporária:** a regra `byQuality` saiu da recusa já nesta tarefa. Com o defeito ainda recusado, toda peça é boa e vai à saída boa, que é o comportamento certo para `defectRate` 0.
+- **Teto:** os testes do teto exato passaram de 33/34 para 44/45, conferidos à mão (34 eventos e 11 movimentos na planta A) e renomeados para "events and moves".
+- **Ramos de defesa sem teste:** peça entrando numa fonte, peça saindo de expedição ou refugo, e elemento por percentual sem a sua sequência. Nenhum é alcançável com uma planta válida, e todos vão na lista de mutantes sem cobertura.
+- **TDD:** os nove testes novos falharam antes do código.
+- **Revisão de código (30/11/2026):**
+  - `destinationByPart` cresce com `push(UNDECIDED)` na chegada, como os outros vetores por peça; antes, uma decisão fora de ordem deixava buracos no vetor (guia, seção 7);
+  - JSDoc de `simulateReplication` e do `Run` atualizados para o roteamento e o refugo;
+  - `createRoutingStreams` extraído de `createRun`.
+  - **Pendência para a tarefa 10:** registrar em `sim-engine.md` que, numa fonte com fila 0 e regra por percentual, uma chegada que se perde já gastou o sorteio de roteamento. É determinístico, e só acontece com fila 0.
 
 **Commit sugerido:** `feat(sim-engine): route parts by percentage and shortest queue, and scrap them` · arquivos: os listados (e os da tarefa 3, se forem juntos).
 

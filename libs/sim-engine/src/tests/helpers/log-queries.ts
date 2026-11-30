@@ -21,6 +21,26 @@ export function exitTimesSec(
 }
 
 /**
+ * The share of the parts that left through some exits that left through one
+ * of them.
+ *
+ * @param log - The replication log; `null` is an error of the test.
+ * @param exitId - The exit whose share is wanted.
+ * @param exitIds - Every exit counted.
+ * @returns The share, from 0 to 1.
+ *
+ * @example
+ * const share = exitShare(result.log, 'snkA', ['snkA', 'snkB']);
+ */
+export function exitShare(
+  log: readonly LogEvent[] | null,
+  exitId: string,
+  exitIds: readonly string[],
+): number {
+  return exitTimesSec(log, [exitId]).length / exitTimesSec(log, exitIds).length;
+}
+
+/**
  * The events of one type, in log order.
  *
  * @param log - The replication log; `null` is an error of the test.
