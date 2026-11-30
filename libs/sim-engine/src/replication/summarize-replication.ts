@@ -1,6 +1,7 @@
 import { itemAt } from '../collections/item-at.js';
 import { slotTimeSec } from '../events/event-queue.js';
 import { timeWeightedAverage } from '../stats/time-weighted.js';
+import { describeConveyor } from './conveyors.js';
 import type {
   FinalState,
   FinalStation,
@@ -16,8 +17,8 @@ import {
 
 /**
  * Describes the line at the end of a replication: the parts still inside,
- * each station's state, processing left, repair left and next failure, and
- * each source's next arrival.
+ * each station's state, processing left, repair left and next failure, each
+ * conveyor's belt, and each source's next arrival.
  *
  * @param run - The replication, at its end.
  * @returns The final state, in the order of the plant document.
@@ -58,6 +59,7 @@ export function describeFinalState(run: Run): FinalState {
               ),
       };
     }),
+    conveyors: run.conveyors.map((conveyor) => describeConveyor(run, conveyor)),
     sources: run.sources.map((source) => ({
       elementId: source.id,
       nextArrivalSec: slotTimeSec(

@@ -80,6 +80,25 @@ export function selectStationEvents(
 }
 
 /**
+ * The stops and starts of one conveyor's belt, in log order.
+ *
+ * @param log - The replication log; `null` is an error of the test.
+ * @param conveyorId - The conveyor id.
+ * @returns The events of that conveyor.
+ *
+ * @example
+ * const events = selectConveyorEvents(result.log, 'cv1');
+ */
+export function selectConveyorEvents(
+  log: readonly LogEvent[] | null,
+  conveyorId: string,
+): LogEvent[] {
+  return requireLog(log).filter(
+    (event) => 'conveyorId' in event && event.conveyorId === conveyorId,
+  );
+}
+
+/**
  * The part numbers of the events of one type, in log order.
  *
  * @param log - The replication log; `null` is an error of the test.

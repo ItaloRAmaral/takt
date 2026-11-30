@@ -2,6 +2,7 @@ import { itemAt } from '../collections/item-at.js';
 import type { CompiledElement } from '../model/compiled-plant.js';
 import { recordSeriesExit } from '../stats/series.js';
 import { chooseInput } from './choose-input.js';
+import { enterConveyor, releaseConveyorFront } from './conveyors.js';
 import { chooseShortestQueue, SHORTEST_QUEUE } from './routing.js';
 import {
   changeStatus,
@@ -43,7 +44,8 @@ export function moveParts(run: Run, tSec: number): void {
 /**
  * Whether an element has room for one more part now: a station without a
  * part and not under repair (RN-SIM-015), a buffer below its capacity, a
- * sink or a scrap. A source never receives parts.
+ * conveyor below its capacity whose belt moved the spacing since the last
+ * entry (RN-SIM-016), a sink or a scrap. A source never receives parts.
  *
  * @param run - The replication.
  * @param element - The element.
@@ -62,12 +64,17 @@ export function hasRoom(run: Run, element: CompiledElement): boolean {
     case 'buffer':
       return heldCount < element.capacity;
 
+    case 'conveyor':
+      return (
+        heldCount < element.capacity &&
+        itemAt(run.entryOpenByElement, element.index)
+      );
+
     case 'sink':
     case 'scrap':
       return true;
 
     case 'source':
-    case 'conveyor':
       return false;
   }
 }
@@ -172,9 +179,14 @@ function movePart(
 
       return;
 
-    case 'source':
     case 'conveyor':
-      throw new Error(`The element ${to.id} cannot receive parts yet.`);
+      enter(run, to, partId, tSec);
+      enterConveyor(run, to, partId, tSec);
+
+      return;
+
+    case 'source':
+      throw new Error(`The element ${to.id} cannot receive parts.`);
   }
 }
 
@@ -195,6 +207,10 @@ function releaseHead(run: Run, from: CompiledElement, tSec: number): void {
       return;
 
     case 'conveyor':
+      releaseConveyorFront(run, from, tSec);
+
+      return;
+
     case 'sink':
     case 'scrap':
       throw new Error(`The element ${from.id} has no part to give.`);

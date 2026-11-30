@@ -21,6 +21,9 @@ export type Source = Extract<CompiledElement, { kind: 'source' }>;
 /** A station of the run. */
 export type Station = Extract<CompiledElement, { kind: 'station' }>;
 
+/** A conveyor of the run. */
+export type Conveyor = Extract<CompiledElement, { kind: 'conveyor' }>;
+
 /** An element whose parts wait in a queue: a source or a buffer. */
 export type QueueElement = Extract<
   CompiledElement,
@@ -28,11 +31,11 @@ export type QueueElement = Extract<
 >;
 
 /**
- * One possible event of a replication: its kind, its element, the time it
- * draws when scheduled (an interarrival, a cycle, a time to failure or a
- * repair) and where its stream starts.
+ * A possible event that draws its time when scheduled: its kind, its
+ * element, the time it draws (an interarrival, a cycle, a time to failure
+ * or a repair) and where its stream starts.
  */
-export type EventSlot =
+export type DrawnSlot =
   | {
       readonly kind: 'arrival';
       readonly element: Source;
@@ -45,6 +48,15 @@ export type EventSlot =
       readonly time: Variability;
       readonly streamStart: StreamStart;
     };
+
+/**
+ * A possible event of a conveyor, whose time comes from its belt: its first
+ * part reaching the end, or room opening at its entry (RN-SIM-016).
+ */
+export interface ConveyorSlot {
+  readonly kind: 'conveyorExit' | 'conveyorSpace';
+  readonly element: Conveyor;
+}
 
 /** How long a station has been in each state, each as a 0 or 1 value. */
 export type StatusClock = Readonly<Record<StationStatus, TimeWeightedValue>>;
@@ -76,9 +88,16 @@ export interface Run {
   readonly sources: readonly Source[];
   /** The stations, in document order. */
   readonly stations: readonly Station[];
-  /** The possible events, in document order of their elements. */
-  readonly slots: readonly EventSlot[];
-  /** The random stream of each event slot. */
+  /** The conveyors, in document order. */
+  readonly conveyors: readonly Conveyor[];
+  /**
+   * The events that draw their time, in document order of their elements:
+   * slots 0 to `drawnSlots.length − 1`.
+   */
+  readonly drawnSlots: readonly DrawnSlot[];
+  /** The conveyor events, in document order: the slots after the drawn ones. */
+  readonly conveyorSlots: readonly ConveyorSlot[];
+  /** The random stream of each drawn slot. */
   readonly streams: readonly RandomStream[];
   /**
    * The arrival slot of each source and the end-of-processing slot of each
@@ -89,6 +108,25 @@ export interface Run {
   readonly failureSlotByElement: readonly number[];
   /** The repair slot of each station that fails, or −1. */
   readonly repairSlotByElement: readonly number[];
+  /** The slot of each conveyor's first part reaching the end, or −1. */
+  readonly exitSlotByElement: readonly number[];
+  /** The slot of room opening at each conveyor's entry, or −1. */
+  readonly spaceSlotByElement: readonly number[];
+  /**
+   * Whether each conveyor's belt moves; it stops while its first part is at
+   * the end at the close of an instant.
+   */
+  readonly beltRunningByElement: boolean[];
+  /** The seconds each belt moved up to `beltSinceSecByElement`. */
+  readonly beltSecByElement: number[];
+  /** Since when each moving belt has moved without stopping, in seconds. */
+  readonly beltSinceSecByElement: number[];
+  /** Whether a part may enter each conveyor as far as spacing goes. */
+  readonly entryOpenByElement: boolean[];
+  /** The belt reading, in seconds, when a part last entered each conveyor. */
+  readonly lastEntryBeltSecByElement: number[];
+  /** The belt reading, in seconds, when each part entered its conveyor. */
+  readonly entryBeltSecByPart: number[];
   /** Whether each element is under repair; only stations are (RN-SIM-015). */
   readonly downByElement: boolean[];
   /**
@@ -132,9 +170,9 @@ export interface Run {
   /** The most events and moves the replication may take. */
   readonly stepLimit: number;
   /**
-   * Whether a station finished, a repair ended or a part entered a buffer in
-   * the current instant, the only changes that can leave an element stuck
-   * (RN-SIM-017).
+   * Whether, in the current instant, a station finished, a repair ended, a
+   * part entered a buffer or a stopped conveyor, or a belt stopped: the only
+   * changes that can leave an element stuck (RN-SIM-017).
    */
   deadlockCheckDue: boolean;
   /** The parts in the line. */
@@ -257,7 +295,7 @@ export function holdsPartInProcess(run: Run, station: Station): boolean {
  * Schedules a slot after the time it draws from its stream.
  *
  * @param run - The replication; its queue and the slot's stream change.
- * @param slot - The slot, which is free.
+ * @param slot - A drawn slot, which is free.
  * @param tSec - From when the time counts, in seconds.
  *
  * @example
@@ -267,7 +305,8 @@ export function scheduleDrawn(run: Run, slot: number, tSec: number): void {
   scheduleSlot(
     run.queue,
     slot,
-    tSec + drawTimeSec(itemAt(run.slots, slot).time, itemAt(run.streams, slot)),
+    tSec +
+      drawTimeSec(itemAt(run.drawnSlots, slot).time, itemAt(run.streams, slot)),
   );
 }
 

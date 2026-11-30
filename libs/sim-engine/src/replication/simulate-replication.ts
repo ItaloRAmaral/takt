@@ -11,6 +11,11 @@ import type {
 import { createRandomStream, type RandomStream } from '../rng/mrg32k3a.js';
 import { addWipArea, createSeries, summarizeSeries } from '../stats/series.js';
 import { createTimeWeightedValue } from '../stats/time-weighted.js';
+import {
+  openConveyorEntry,
+  reachConveyorEnd,
+  settleConveyors,
+} from './conveyors.js';
 import { countStuck, describeWaits, findDeadlockCycle } from './deadlock.js';
 import { acceptsHead, hasRoom, moveParts } from './move-parts.js';
 import type { ReplicationResult } from './replication-result.js';
@@ -22,7 +27,9 @@ import {
   record,
   refreshHeadAvailability,
   scheduleDrawn,
-  type EventSlot,
+  type Conveyor,
+  type ConveyorSlot,
+  type DrawnSlot,
   type Run,
   type Source,
   type Station,
@@ -36,18 +43,19 @@ import {
 /**
  * Runs one replication of a shift: parts arrive at the sources, wait in
  * their queues, are processed one at a time by the stations, wait in the
- * buffers and leave at the sinks or the scraps (RN-SIM-013, RN-SIM-014).
- * Each part chooses where to go by its element's routing rule when it is
- * ready to leave (RN-SIM-019); at the end of processing, a station draws
- * whether the part is defective, and a defective part goes to rework while
- * it has reworks left, then to scrap (RN-SIM-006). A station with failures
- * fails on the calendar clock from 0, and nothing enters or leaves it until
- * the repair ends (RN-SIM-015). The events of
- * one instant all run first, by kind, then by scheduling order; then the
- * elements with room pull, in document order, until a whole pass moves
- * nothing, and a source queue left above its capacity loses its newest
- * arrival (RN-SIM-018). An event at or after the end of the shift is not
- * processed.
+ * buffers, ride the conveyors and leave at the sinks or the scraps
+ * (RN-SIM-013, RN-SIM-014, RN-SIM-016). Each part chooses where to go by its
+ * element's routing rule when it is ready to leave (RN-SIM-019); at the end
+ * of processing, a station draws whether the part is defective, and a
+ * defective part goes to rework while it has reworks left, then to scrap
+ * (RN-SIM-006). A station with failures fails on the calendar clock from 0,
+ * and nothing enters or leaves it until the repair ends (RN-SIM-015). The
+ * events of one instant all run first, by kind, then by scheduling order;
+ * then the elements with room pull, in document order, until a whole pass
+ * moves nothing; a source queue left above its capacity loses its newest
+ * arrival (RN-SIM-018); and a belt whose first part is at the end stops,
+ * while a stopped belt whose first part left moves again. An event at or
+ * after the end of the shift is not processed.
  *
  * @param plant - The plant, from `compilePlant`.
  * @param replication - The replication number, which picks the substream of
@@ -58,14 +66,12 @@ import {
  *   to wait on each other in a cycle, the deadlocked replication, stopped at
  *   that instant with the cycle and the log so far (RN-SIM-017). The search
  *   for a cycle runs at the end of every instant in which a station finished,
- *   a repair ended or a part entered a buffer, and only when at least two
- *   elements are stuck.
+ *   a repair ended, a part entered a buffer or a stopped conveyor, or a belt
+ *   stopped, and only when at least two elements are stuck.
  * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` with `limit:
  *   'eventCount'` when the replication would process more events and part
  *   moves than the limit.
  * @throws {RangeError} When `replication` is outside 0 to 2^51 − 1.
- * @throws {Error} Without a code, until the engine runs it: a plant with a
- *   conveyor.
  *
  * @example
  * const result = simulateReplication(compilePlant(plant, 'base', options), 0, options);
@@ -75,11 +81,9 @@ export function simulateReplication(
   replication: number,
   options: RunOptions,
 ): ReplicationResult {
-  refuseUnsupported(plant);
-
   const run = createRun(plant, replication, options);
 
-  run.slots.forEach(({ kind }, slot) => {
+  run.drawnSlots.forEach(({ kind }, slot) => {
     if (kind === 'arrival' || kind === 'failure') {
       scheduleDrawn(run, slot, 0);
     }
@@ -95,6 +99,7 @@ export function simulateReplication(
 
     moveParts(run, tSec);
     loseOverflows(run, tSec);
+    settleConveyors(run, tSec);
 
     const cycle = findDeadlock(run);
 
@@ -123,37 +128,44 @@ export function simulateReplication(
   };
 }
 
-function refuseUnsupported(plant: CompiledPlant): void {
-  for (const element of plant.elements) {
-    if (element.kind === 'conveyor') {
-      throw new Error(
-        `The element ${element.id} uses a feature the engine does not run yet.`,
-      );
-    }
-  }
-}
-
 function createRun(
   plant: CompiledPlant,
   replication: number,
   options: RunOptions,
 ): Run {
-  const slots = plant.elements.flatMap(slotsOf);
-  const slotIndices = indexSlots(plant, slots);
+  const drawnSlots = plant.elements.flatMap(drawnSlotsOf);
+  const conveyors = plant.elements.filter(
+    (element): element is Conveyor => element.kind === 'conveyor',
+  );
+  const conveyorSlots = conveyors.flatMap((element): ConveyorSlot[] => [
+    { kind: 'conveyorExit', element },
+    { kind: 'conveyorSpace', element },
+  ]);
+  const slotIndices = indexSlots(plant, [...drawnSlots, ...conveyorSlots]);
   const run: Run = {
     plant,
-    queue: createEventQueue(slots.map(({ kind }) => kind)),
+    queue: createEventQueue(
+      [...drawnSlots, ...conveyorSlots].map(({ kind }) => kind),
+    ),
     sources: plant.elements.filter(
       (element): element is Source => element.kind === 'source',
     ),
     stations: plant.elements.filter(
       (element): element is Station => element.kind === 'station',
     ),
-    slots,
-    streams: slots.map(({ streamStart }) =>
+    conveyors,
+    drawnSlots,
+    conveyorSlots,
+    streams: drawnSlots.map(({ streamStart }) =>
       createRandomStream(streamStart, replication),
     ),
     ...slotIndices,
+    beltRunningByElement: plant.elements.map(() => true),
+    beltSecByElement: plant.elements.map(() => 0),
+    beltSinceSecByElement: plant.elements.map(() => 0),
+    entryOpenByElement: plant.elements.map(() => true),
+    lastEntryBeltSecByElement: plant.elements.map(() => 0),
+    entryBeltSecByPart: [],
     downByElement: plant.elements.map(() => false),
     pausedRemainingSecByElement: plant.elements.map(() => 0),
     partsByElement: plant.elements.map(() => []),
@@ -208,7 +220,7 @@ function createRun(
   return run;
 }
 
-function slotsOf(element: CompiledElement): EventSlot[] {
+function drawnSlotsOf(element: CompiledElement): DrawnSlot[] {
   switch (element.kind) {
     case 'source':
       return [
@@ -221,7 +233,7 @@ function slotsOf(element: CompiledElement): EventSlot[] {
       ];
 
     case 'station': {
-      const finish: EventSlot = {
+      const finish: DrawnSlot = {
         kind: 'finishProcessing',
         element,
         time: element.cycle,
@@ -259,11 +271,20 @@ function slotsOf(element: CompiledElement): EventSlot[] {
 
 function indexSlots(
   plant: CompiledPlant,
-  slots: readonly EventSlot[],
-): Pick<Run, 'slotByElement' | 'failureSlotByElement' | 'repairSlotByElement'> {
+  slots: readonly (DrawnSlot | ConveyorSlot)[],
+): Pick<
+  Run,
+  | 'slotByElement'
+  | 'failureSlotByElement'
+  | 'repairSlotByElement'
+  | 'exitSlotByElement'
+  | 'spaceSlotByElement'
+> {
   const slotByElement = plant.elements.map(() => -1);
   const failureSlotByElement = plant.elements.map(() => -1);
   const repairSlotByElement = plant.elements.map(() => -1);
+  const exitSlotByElement = plant.elements.map(() => -1);
+  const spaceSlotByElement = plant.elements.map(() => -1);
 
   slots.forEach(({ kind, element }, slot) => {
     switch (kind) {
@@ -282,10 +303,26 @@ function indexSlots(
         repairSlotByElement[element.index] = slot;
 
         return;
+
+      case 'conveyorExit':
+        exitSlotByElement[element.index] = slot;
+
+        return;
+
+      case 'conveyorSpace':
+        spaceSlotByElement[element.index] = slot;
+
+        return;
     }
   });
 
-  return { slotByElement, failureSlotByElement, repairSlotByElement };
+  return {
+    slotByElement,
+    failureSlotByElement,
+    repairSlotByElement,
+    exitSlotByElement,
+    spaceSlotByElement,
+  };
 }
 
 function createRoutingStreams(
@@ -339,7 +376,17 @@ function findDeadlock(run: Run): number[] {
 }
 
 function handleEvent(run: Run, slot: number, tSec: number): void {
-  const event = itemAt(run.slots, slot);
+  const event = run.drawnSlots[slot];
+
+  if (event === undefined) {
+    handleConveyorEvent(
+      run,
+      itemAt(run.conveyorSlots, slot - run.drawnSlots.length),
+      tSec,
+    );
+
+    return;
+  }
 
   switch (event.kind) {
     case 'arrival':
@@ -364,10 +411,29 @@ function handleEvent(run: Run, slot: number, tSec: number): void {
   }
 }
 
+function handleConveyorEvent(
+  run: Run,
+  event: ConveyorSlot,
+  tSec: number,
+): void {
+  switch (event.kind) {
+    case 'conveyorExit':
+      reachConveyorEnd(run, event.element, tSec);
+
+      return;
+
+    case 'conveyorSpace':
+      openConveyorEntry(run, event.element);
+
+      return;
+  }
+}
+
 function arrive(run: Run, source: Source, slot: number, tSec: number): void {
   scheduleDrawn(run, slot, tSec);
   run.arrivalSecByPart.push(tSec);
   run.entrySecByPart.push(tSec);
+  run.entryBeltSecByPart.push(0);
   run.destinationByPart.push(UNDECIDED);
   run.reworkCountByPart.push(0);
 

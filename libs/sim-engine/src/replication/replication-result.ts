@@ -12,6 +12,11 @@ import type { SeriesSlice } from '../stats/series.js';
  *   until it moves.
  * - `fail`: a station fails; nothing enters or leaves it until the repair.
  * - `repair`: the repair of a station ends.
+ * - `conveyorStop`: a conveyor's belt stops, because its first part is at the
+ *   end and cannot leave.
+ * - `conveyorStart`: the belt moves again, because that part left.
+ *
+ * A belt that stops and starts again at the same instant logs neither.
  */
 export type LogEvent =
   | {
@@ -45,6 +50,11 @@ export type LogEvent =
       readonly tSec: number;
       readonly type: 'fail' | 'repair';
       readonly stationId: string;
+    }
+  | {
+      readonly tSec: number;
+      readonly type: 'conveyorStop' | 'conveyorStart';
+      readonly conveyorId: string;
     };
 
 /**
@@ -86,6 +96,21 @@ export interface FinalStation {
   readonly nextFailureSec: number | null;
 }
 
+/** A conveyor at the end of the replication (RN-SIM-016). */
+export interface FinalConveyor {
+  /** The conveyor id. */
+  readonly elementId: string;
+  /** Whether the belt is moving. */
+  readonly running: boolean;
+  /**
+   * The seconds of belt movement each part still needs to reach the end,
+   * from the front to the back; 0 for a part at the end.
+   */
+  readonly partRemainingSec: readonly number[];
+  /** The seconds of belt movement until a part may enter; 0 when one may now. */
+  readonly nextEntryInSec: number;
+}
+
 /** A source at the end of the replication. */
 export interface FinalSource {
   /** The source id. */
@@ -103,6 +128,8 @@ export interface FinalState {
   readonly parts: readonly PartInLine[];
   /** Every station. */
   readonly stations: readonly FinalStation[];
+  /** Every conveyor. */
+  readonly conveyors: readonly FinalConveyor[];
   /** Every source. */
   readonly sources: readonly FinalSource[];
 }
@@ -141,7 +168,7 @@ export interface ReplicationIndicators {
   readonly throughputPerHour: number;
   /**
    * The time-weighted average of the parts in the line: source queues,
-   * buffers and stations, blocked ones included (RN-SIM-013).
+   * buffers, stations, blocked ones included, and conveyors (RN-SIM-013).
    */
   readonly wipAverage: number;
   /**

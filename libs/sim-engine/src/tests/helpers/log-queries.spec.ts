@@ -6,6 +6,7 @@ import {
   exitTimesSec,
   selectLogEvents,
   selectPartIds,
+  selectConveyorEvents,
   selectStationEvents,
 } from './log-queries.js';
 
@@ -22,7 +23,10 @@ const log: LogEvent[] = [
   { tSec: 40, type: 'move', partId: 3, fromId: 'src1', toId: 'm1' },
   { tSec: 45, type: 'fail', stationId: 'm1' },
   { tSec: 48, type: 'repair', stationId: 'm1' },
+  { tSec: 49, type: 'conveyorStop', conveyorId: 'cv1' },
   { tSec: 50, type: 'move', partId: 3, fromId: 'm1', toId: 'snk2' },
+  { tSec: 50, type: 'conveyorStart', conveyorId: 'cv1' },
+  { tSec: 55, type: 'conveyorStop', conveyorId: 'cv2' },
 ];
 
 describe('log queries', () => {
@@ -72,6 +76,15 @@ describe('log queries', () => {
       },
       { tSec: 45, type: 'fail', stationId: 'm1' },
       { tSec: 48, type: 'repair', stationId: 'm1' },
+    ]);
+  });
+
+  it('selectConveyorEvents keeps the stops and starts of one conveyor, in order', () => {
+    const events = selectConveyorEvents(log, 'cv1');
+
+    expect(events).toEqual([
+      { tSec: 49, type: 'conveyorStop', conveyorId: 'cv1' },
+      { tSec: 50, type: 'conveyorStart', conveyorId: 'cv1' },
     ]);
   });
 

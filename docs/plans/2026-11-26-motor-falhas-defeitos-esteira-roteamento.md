@@ -534,7 +534,7 @@ Nenhuma.
     - `partRemainingSec`: os segundos de correia que faltam a cada peça, da frente para trás;
     - `nextEntryInSec`: os segundos de correia até a próxima entrada, 0 quando já pode entrar.
 
-- [ ] **Passo 1: testes que falham** (nomes no "Plano de testes", tarefa 8). Os casos foram calculados à mão; a esteira tem 5 m, 10 m/min e capacidade 5, ou seja, trânsito de 30 s e espaço de 6 s.
+- [x] **Passo 1: testes que falham** (nomes no "Plano de testes", tarefa 8). Os casos foram calculados à mão; a esteira tem 5 m, 10 m/min e capacidade 5, ou seja, trânsito de 30 s e espaço de 6 s.
   - **Trânsito:** fonte fixa de 100 s → `cv1` → `snk1`, com 200 s. p1 entra aos 100 s e sai aos 130 s.
   - **Espaçamento:** fonte fixa de 1 s (fila de 100) → `cv1` → `snk1`, com 60 s. As entradas são a cada 6 s desde 1 s, e `exitTimesSec` dá `[31, 37, 43, 49, 55]`.
   - **Duas entradas e fila mais curta na saída (foco 15):**
@@ -556,12 +556,32 @@ Nenhuma.
     - planta: fonte fixa de 60 s → `m1` (50 s) → `cv1` → `m2` (40 s) → `snk1`; 500 s;
     - `exitTimesSec` dá `[180, 240, 300, 360, 420, 480]`, isto é, 150 + 30 + 60·(n − 1); sem a esteira, seriam 150 + 60·(n − 1);
     - `leadTimeAverageSec` 120.
-- [ ] **Passo 2:** rodar `pnpm nx test sim-engine` · Esperado: FALHA.
-- [ ] **Passo 3:** implementar o relógio de correia e os dois eventos (decisões técnicas).
+- [x] **Passo 2:** rodar `pnpm nx test sim-engine` · Esperado: FALHA.
+- [x] **Passo 3:** implementar o relógio de correia e os dois eventos (decisões técnicas).
   - O passo de acomodar as esteiras roda depois de mover as peças e de perder as chegadas que não cabem: ele para as correias com a primeira peça no fim e retoma as que liberaram o fim.
   - Na linha travada, a esteira parada sem espaço na entrada dá os destinos possíveis em `waitsOn`.
   - **Recusa temporária:** tirar a última linha (esteira) e a própria recusa de `createRun`, com o teste dela.
-- [ ] **Passo 4:** rodar `pnpm nx test sim-engine --coverage` · Esperado: PASSA.
+- [x] **Passo 4:** rodar `pnpm nx test sim-engine --coverage` · Esperado: PASSA.
+
+**Diferenças na execução (30/11/2026):**
+- **Posições de evento em duas partes:** `drawnSlots` são as posições que sorteiam o tempo (chegada, fim, falha, reparo), de 0 a `drawnSlots.length − 1`. `conveyorSlots` são as duas de cada esteira (`conveyorExit`, `conveyorSpace`), logo depois. As sequências (`streams`) existem só para as sorteadas, então `scheduleDrawn` nunca recebe uma posição de esteira.
+- **Estado da correia por elemento:** `beltRunningByElement`, `beltSecByElement`, `beltSinceSecByElement`, `entryOpenByElement`, `lastEntryBeltSecByElement` e `entryBeltSecByPart`. É o mesmo padrão de vetores por elemento do resto do `Run`.
+- **Invariante da correia andando:** o espaço na entrada está agendado se e só se a entrada está fechada, e a chegada ao fim está agendada se e só se há peça e a primeira não está no fim. Com a correia parada, nada está agendado. Quando ela volta a andar, os dois tempos são recalculados pelas leituras do relógio de correia, com `Math.max(0, …)`. Por isso a parada não precisa guardar nenhum restante.
+- **Linha travada:** a entrada de peça numa correia já parada também liga o `deadlockCheckDue`, além da parada. Essa entrada pode deixar a esteira sem vaga sem nenhuma parada nova; uma correia andando nunca está presa.
+- **Recusa temporária:** `refuseUnsupported` e o teste dela saíram; o motor roda toda a planta v1.
+- **Testes além do previsto,** escritos depois do código, para cobrir ramos que a cobertura mostrou sem teste:
+  - `RN-SIM-016: a belt that stops right after an entry keeps the spacing for the next one`: a correia para com o espaço ainda pendente, e o espaço é cancelado e reagendado;
+  - `RN-SIM-016: an empty belt moves again when its last part leaves`;
+  - `RN-SIM-017: a stopped conveyor without room is part of a deadlock`: o laço de retrabalho com uma esteira de capacidade 1 trava aos 45 s.
+
+  Os três foram calculados à mão e passaram na primeira execução; a mutação da tarefa 10 mostra se matam mutantes.
+- **TDD:** os testes do plano falharam pelo comportamento, porque o motor recusava a esteira, e passaram com a primeira implementação.
+- **Fica para a tarefa 10:** os dois `Math.max(0, …)` dos atrasos recalculados (foco 14), em `beltToEndSec` e `beltToEntrySec`, não têm caso exato que os dispare, então os mutantes que os removem devem ser equivalentes. O sinal da linha travada na entrada em correia parada também deve sobreviver (palpite: os outros gatilhos já cobrem o caso). Listar os dois na mutação.
+- **Revisão de código (30/11/2026):**
+  - O estado final e o agendamento passaram a usar as mesmas contas, `beltToEndSec` e `beltToEntrySec`. Antes eram quatro `Math.max`, agora são dois.
+  - O sinal da linha travada liga só na entrada em correia parada, e não mais em toda entrada.
+  - `beltSecAt` soma `beltSec + (tSec − beltSinceSec)`: a leitura acumulada mais o tempo andado desde a última retomada, que é o que a conta quer dizer. A ordem antiga, `(beltSec + tSec) − beltSinceSec`, somava dois tempos grandes antes de subtrair.
+  - O teste das duas fontes trocou de nome: o caso só exercita o empate pela ordem das conexões.
 
 **Commit sugerido:** `feat(sim-engine): carry parts on non-accumulating conveyors` · arquivos: os listados.
 

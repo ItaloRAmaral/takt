@@ -14,6 +14,7 @@ import {
   exitShare,
   exitTimesSec,
   selectLogEvents,
+  selectConveyorEvents,
   selectPartIds,
   selectStationEvents,
 } from '../tests/helpers/log-queries.js';
@@ -117,6 +118,13 @@ const repairPlantElements: PlantElement[] = [
   makeFixedSource({ intervalSec: 10, queueCapacity: 10 }),
   makeFailingStation({ cycleSec: 5, timeToFailureSec: 20, repairSec: 30 }),
   makeFixedStation({ id: 'm2', cycleSec: 25 }),
+  makeSink(),
+];
+
+const stopAndRestartElements: PlantElement[] = [
+  makeFixedSource({ intervalSec: 6, queueCapacity: 100 }),
+  makeConveyor(),
+  makeFixedStation({ cycleSec: 60 }),
   makeSink(),
 ];
 
@@ -1786,20 +1794,261 @@ describe('simulateReplication', () => {
     expect(meanDownRatio).toBeLessThan(0.06079);
   });
 
-  it.each([
-    {
-      feature: 'a conveyor',
-      plant: makeLinePlant([makeSource(), makeConveyor(), makeSink()]),
-    },
-  ])(
-    'throws a defect for a plant with $feature until the engine runs it',
-    ({ plant }) => {
-      const compiled = compilePlant(plant, 'base', logged);
+  it('RN-SIM-016: a part crosses 5 m at 10 m/min in 30 s', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 100, queueCapacity: 10 }),
+        makeConveyor(),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 200 }),
+    );
 
-      const error = catchError(() => simulateReplication(compiled, 0, logged));
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
 
-      expect(error).toBeInstanceOf(Error);
-      expect(error).not.toHaveProperty('code');
-    },
-  );
+    expect(exitTimesSec(result.log, ['snk1'])).toEqual([130]);
+  });
+
+  it('RN-SIM-016: parts enter a conveyor every 6 s of belt movement', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 1, queueCapacity: 100 }),
+        makeConveyor(),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 60 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(exitTimesSec(result.log, ['snk1'])).toEqual([31, 37, 43, 49, 55]);
+  });
+
+  it('RN-SIM-016: a belt that stops and restarts keeps the spacing', () => {
+    const plant = makeLinePlant(
+      stopAndRestartElements,
+      makeScenario({ durationSec: 120 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(selectConveyorEvents(result.log, 'cv1')).toEqual([
+      { tSec: 42, type: 'conveyorStop', conveyorId: 'cv1' },
+      { tSec: 96, type: 'conveyorStart', conveyorId: 'cv1' },
+      { tSec: 102, type: 'conveyorStop', conveyorId: 'cv1' },
+    ]);
+    expect(selectLogEvents(result.log, 'move')).toContainEqual({
+      tSec: 96,
+      type: 'move',
+      partId: 7,
+      fromId: 'src1',
+      toId: 'cv1',
+    });
+  });
+
+  it('RN-SIM-016: a belt that stops right after an entry keeps the spacing for the next one', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 10 }),
+        makeConveyor(),
+        makeFixedStation({ cycleSec: 100 }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 150 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(selectLogEvents(result.log, 'move')).toEqual([
+      { tSec: 10, type: 'move', partId: 1, fromId: 'src1', toId: 'cv1' },
+      { tSec: 20, type: 'move', partId: 2, fromId: 'src1', toId: 'cv1' },
+      { tSec: 30, type: 'move', partId: 3, fromId: 'src1', toId: 'cv1' },
+      { tSec: 40, type: 'move', partId: 4, fromId: 'src1', toId: 'cv1' },
+      { tSec: 40, type: 'move', partId: 1, fromId: 'cv1', toId: 'm1' },
+      { tSec: 50, type: 'move', partId: 5, fromId: 'src1', toId: 'cv1' },
+      { tSec: 140, type: 'move', partId: 1, fromId: 'm1', toId: 'snk1' },
+      { tSec: 140, type: 'move', partId: 2, fromId: 'cv1', toId: 'm1' },
+      { tSec: 146, type: 'move', partId: 6, fromId: 'src1', toId: 'cv1' },
+    ]);
+  });
+
+  it('RN-SIM-016: an empty belt moves again when its last part leaves', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 100 }),
+        makeFixedStation({ id: 'm0', cycleSec: 200 }),
+        makeConveyor(),
+        makeFixedStation({ id: 'm1', cycleSec: 300 }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 600 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(selectConveyorEvents(result.log, 'cv1')).toEqual([
+      { tSec: 440, type: 'conveyorStop', conveyorId: 'cv1' },
+      { tSec: 540, type: 'conveyorStart', conveyorId: 'cv1' },
+    ]);
+    expect(result.finalState.conveyors).toEqual([
+      {
+        elementId: 'cv1',
+        running: true,
+        partRemainingSec: [],
+        nextEntryInSec: 0,
+      },
+    ]);
+  });
+
+  it('RN-SIM-016: a conveyor of capacity 1 takes the next part only when the previous one leaves its end', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 20 }),
+        makeConveyor({ params: { lengthM: 5, speedMPerMin: 10, capacity: 1 } }),
+        makeFixedStation({ cycleSec: 100 }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 150 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(selectLogEvents(result.log, 'move')).toEqual([
+      { tSec: 10, type: 'move', partId: 1, fromId: 'src1', toId: 'cv1' },
+      { tSec: 40, type: 'move', partId: 1, fromId: 'cv1', toId: 'm1' },
+      { tSec: 40, type: 'move', partId: 2, fromId: 'src1', toId: 'cv1' },
+      { tSec: 140, type: 'move', partId: 1, fromId: 'm1', toId: 'snk1' },
+      { tSec: 140, type: 'move', partId: 2, fromId: 'cv1', toId: 'm1' },
+      { tSec: 140, type: 'move', partId: 3, fromId: 'src1', toId: 'cv1' },
+    ]);
+  });
+
+  it('UC-SIM-002: a fixed conveyor between two stations adds its transit to every exit without changing the time between exits', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 60, queueCapacity: 10 }),
+        makeFixedStation({ id: 'm1', cycleSec: 50 }),
+        makeConveyor(),
+        makeFixedStation({ id: 'm2', cycleSec: 40 }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 500 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(exitTimesSec(result.log, ['snk1'])).toEqual([
+      180, 240, 300, 360, 420, 480,
+    ]);
+    expect(result.indicators.leadTimeAverageSec).toBe(120);
+  });
+
+  it('UC-SIM-002: the final state shows the belt and the parts on it', () => {
+    const plant = makeLinePlant(
+      stopAndRestartElements,
+      makeScenario({ durationSec: 100 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(result.finalState.conveyors).toEqual([
+      {
+        elementId: 'cv1',
+        running: true,
+        partRemainingSec: [2, 8, 14, 20, 26],
+        nextEntryInSec: 2,
+      },
+    ]);
+  });
+
+  it('RN-SIM-018: a conveyor fed by two sources takes the first connected source on a tie and routes by shortest queue at its end', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ id: 'src1', intervalSec: 20, queueCapacity: 10 }),
+        makeFixedSource({ id: 'src2', intervalSec: 20, queueCapacity: 10 }),
+        makeConveyor({
+          routing: { rule: 'shortestQueue' },
+        }),
+        makeFixedStation({ id: 'mA', cycleSec: 100 }),
+        makeFixedStation({ id: 'mB', cycleSec: 100 }),
+        makeSink(),
+      ],
+      [
+        ['src1', 'cv1'],
+        ['src2', 'cv1'],
+        ['cv1', 'mA'],
+        ['cv1', 'mB'],
+        ['mA', 'snk1'],
+        ['mB', 'snk1'],
+      ],
+      makeScenario({ durationSec: 60 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(selectLogEvents(result.log, 'move')).toEqual([
+      { tSec: 20, type: 'move', partId: 1, fromId: 'src1', toId: 'cv1' },
+      { tSec: 26, type: 'move', partId: 2, fromId: 'src2', toId: 'cv1' },
+      { tSec: 40, type: 'move', partId: 3, fromId: 'src1', toId: 'cv1' },
+      { tSec: 46, type: 'move', partId: 4, fromId: 'src2', toId: 'cv1' },
+      { tSec: 50, type: 'move', partId: 1, fromId: 'cv1', toId: 'mA' },
+      { tSec: 56, type: 'move', partId: 2, fromId: 'cv1', toId: 'mB' },
+    ]);
+  });
+
+  it('RN-SIM-017: a stopped conveyor without room is part of a deadlock', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 10 }),
+        makeQualityStation({
+          id: 'm1',
+          cycleSec: 5,
+          defectRate: 1,
+          good: 'snk1',
+          rework: 'cv1',
+          scrap: 'scr1',
+        }),
+        makeConveyor({ params: { lengthM: 5, speedMPerMin: 10, capacity: 1 } }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'cv1'],
+        ['m1', 'scr1'],
+        ['cv1', 'm1'],
+      ],
+      makeScenario({ durationSec: 100 }),
+    );
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(result).toMatchObject({
+      outcome: 'deadlocked',
+      deadlock: { tSec: 45, elementIds: ['m1', 'cv1'] },
+    });
+  });
 });

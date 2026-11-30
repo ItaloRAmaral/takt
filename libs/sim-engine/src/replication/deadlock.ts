@@ -1,6 +1,7 @@
 import { itemAt } from '../collections/item-at.js';
 import { SHORTEST_QUEUE } from './routing.js';
 import type { CompiledElement } from '../model/compiled-plant.js';
+import { hasRoom } from './move-parts.js';
 import { statusOf, type Run } from './run-state.js';
 
 /**
@@ -47,8 +48,9 @@ export function findDeadlockCycle(
 
 /**
  * Counts the elements of a replication that are stuck now: a station that
- * holds a finished part and is not under repair, or a full buffer. A cycle
- * needs at least two, so fewer means no deadlock, without building anything.
+ * holds a finished part and is not under repair, a full buffer, or a
+ * stopped conveyor without room. A cycle needs at least two, so fewer means
+ * no deadlock, without building anything.
  *
  * @param run - The replication, at the end of an instant.
  * @returns How many elements are stuck.
@@ -71,8 +73,8 @@ export function countStuck(run: Run): number {
 /**
  * Lists, for each element of a replication, where its available part may go
  * when the element is stuck, for {@link findDeadlockCycle}: a station that
- * holds a finished part and is not under repair, or a full buffer, waits on
- * the destination of its part (every shortest-queue destination for a
+ * holds a finished part and is not under repair, a full buffer, or a
+ * stopped conveyor without room waits on the destination of its part (every shortest-queue destination for a
  * shortest-queue rule); any other element can still free a place, so it is
  * `null`.
  *
@@ -104,8 +106,13 @@ function isStuck(run: Run, element: CompiledElement): boolean {
     case 'buffer':
       return heldCount === element.capacity;
 
-    case 'source':
     case 'conveyor':
+      return (
+        itemAt(run.availableSinceSec, element.index) !== Infinity &&
+        !hasRoom(run, element)
+      );
+
+    case 'source':
     case 'sink':
     case 'scrap':
       return false;
