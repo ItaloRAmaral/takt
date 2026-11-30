@@ -1,6 +1,10 @@
 import { itemAt } from '../collections/item-at.js';
 import { slotTimeSec } from '../events/event-queue.js';
-import { timeWeightedAverage } from '../stats/time-weighted.js';
+import { computeOee, findBottleneck } from '../stats/oee.js';
+import {
+  timeWeightedArea,
+  timeWeightedAverage,
+} from '../stats/time-weighted.js';
 import { describeConveyor } from './conveyors.js';
 import type {
   FinalState,
@@ -71,7 +75,8 @@ export function describeFinalState(run: Run): FinalState {
 }
 
 /**
- * Sums up the indicators of a replication over the whole shift.
+ * Sums up the indicators of a replication over the whole shift, with each
+ * station's OEE, the bottleneck and the line's OEE (RN-SIM-020).
  *
  * @param run - The replication, at its end.
  * @returns The indicators.
@@ -87,6 +92,40 @@ export function summarizeIndicators(run: Run): ReplicationIndicators {
     arrivalCount: itemAt(run.arrivalCountByElement, source.index),
     lostArrivalCount: itemAt(run.lostCountByElement, source.index),
   }));
+  const stations = run.stations.map((station) => {
+    const clock = itemAt(run.statusClockByElement, station.index);
+    const finishCount = itemAt(run.finishCountByElement, station.index);
+    const defectCount = itemAt(run.defectCountByElement, station.index);
+
+    return {
+      elementId: station.id,
+      busyRatio: timeWeightedAverage(clock.busy, durationSec),
+      blockedRatio: timeWeightedAverage(clock.blocked, durationSec),
+      starvedRatio: timeWeightedAverage(clock.starved, durationSec),
+      downRatio: timeWeightedAverage(clock.down, durationSec),
+      finishCount,
+      defectCount,
+      oee: computeOee({
+        durationSec,
+        downSec: timeWeightedArea(clock.down, durationSec),
+        finishCount,
+        defectCount,
+        idealCycleSec: station.idealCycleSec,
+      }),
+    };
+  });
+  const bottleneckId = findBottleneck(
+    run.stations.map((station) => {
+      const clock = itemAt(run.statusClockByElement, station.index);
+
+      return {
+        elementId: station.id,
+        activeSec:
+          timeWeightedArea(clock.busy, durationSec) +
+          timeWeightedArea(clock.down, durationSec),
+      };
+    }),
+  );
 
   return {
     throughputPerHour: (counts.exitCount * 3600) / durationSec,
@@ -101,19 +140,10 @@ export function summarizeIndicators(run: Run): ReplicationIndicators {
     exitCount: counts.exitCount,
     scrapCount: counts.scrapCount,
     reworkCount: counts.reworkCount,
-    stations: run.stations.map((station) => {
-      const clock = itemAt(run.statusClockByElement, station.index);
-
-      return {
-        elementId: station.id,
-        busyRatio: timeWeightedAverage(clock.busy, durationSec),
-        blockedRatio: timeWeightedAverage(clock.blocked, durationSec),
-        starvedRatio: timeWeightedAverage(clock.starved, durationSec),
-        downRatio: timeWeightedAverage(clock.down, durationSec),
-        finishCount: itemAt(run.finishCountByElement, station.index),
-        defectCount: itemAt(run.defectCountByElement, station.index),
-      };
-    }),
+    stations,
+    bottleneckId,
+    oee:
+      stations.find(({ elementId }) => elementId === bottleneckId)?.oee ?? null,
     sources,
   };
 }

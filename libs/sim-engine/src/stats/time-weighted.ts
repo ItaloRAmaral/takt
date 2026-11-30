@@ -49,6 +49,25 @@ export function changeTimeWeightedValue(
 }
 
 /**
+ * The area under the value over [0, end): each value times how long it
+ * held.
+ *
+ * @param weighted - The time-weighted value.
+ * @param endSec - The end of the window, in seconds, at or after the last
+ *   change.
+ * @returns The area, in value × seconds.
+ *
+ * @example
+ * const downSec = timeWeightedArea(clock.down, 28_800);
+ */
+export function timeWeightedArea(
+  weighted: TimeWeightedValue,
+  endSec: number,
+): number {
+  return weighted.area + weighted.value * (endSec - weighted.sinceSec);
+}
+
+/**
  * The time-weighted average of the value over [0, end).
  *
  * @param weighted - The time-weighted value.
@@ -63,7 +82,5 @@ export function timeWeightedAverage(
   weighted: TimeWeightedValue,
   endSec: number,
 ): number {
-  return (
-    (weighted.area + weighted.value * (endSec - weighted.sinceSec)) / endSec
-  );
+  return timeWeightedArea(weighted, endSec) / endSec;
 }

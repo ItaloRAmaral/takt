@@ -20,8 +20,11 @@ const indicators: ReplicationIndicators = {
       downRatio: 0,
       finishCount: 12,
       defectCount: 6,
+      oee: { availability: 1, performance: 0, quality: 0.5, oee: 0 },
     },
   ],
+  bottleneckId: 'm1',
+  oee: { availability: 1, performance: 0, quality: 0.5, oee: 0 },
   sources: [],
 };
 

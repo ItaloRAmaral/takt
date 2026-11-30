@@ -601,7 +601,7 @@ Nenhuma.
   - `findBottleneck(stations: readonly { elementId: string; busyRatio: number; downRatio: number }[]): string | null`;
   - `StationIndicators` ganha `oee: StationOee`; `ReplicationIndicators` ganha `bottleneckId: string | null` e `oee: StationOee | null`, o da estação gargalo.
 
-- [ ] **Passo 1: testes que falham** (nomes no "Plano de testes", tarefa 9).
+- [x] **Passo 1: testes que falham** (nomes no "Plano de testes", tarefa 9).
   - **`computeOee`:**
     - 400 s, 60 s em reparo, 2 fins, 0 defeito e ideal de 80 s → `availability` 0,85, `performance` 160/340, `quality` 1, `oee` 0,4 (`toBeCloseTo` com 12 casas);
     - 0 fim → `quality` `null` e `oee` 0;
@@ -617,9 +617,24 @@ Nenhuma.
     - planta: fonte fixa de 10 s (fila de 10 000) → `m2` (52 s, sem falha) → `b1` (10) → `m3` (50 s, tempo até a falha fixo de 14 400 s, reparo fixo de 3.600 s) → `snk1`; turno de 8 h;
     - `bottleneckId` `'m3'` e `m2.busyRatio > m3.busyRatio`;
     - estimativa no passo, a conferir: `m2` ≈ 0,89 ocupada; `m3` ≈ 0,86 ocupada e ≈ 0,98 ativa. Se o motor der outra coisa, parar e trazer ao usuário.
-- [ ] **Passo 2:** rodar `pnpm nx test sim-engine` · Esperado: FALHA.
-- [ ] **Passo 3:** implementar.
-- [ ] **Passo 4:** rodar `pnpm nx test sim-engine --coverage` · Esperado: PASSA.
+- [x] **Passo 2:** rodar `pnpm nx test sim-engine` · Esperado: FALHA.
+- [x] **Passo 3:** implementar.
+- [x] **Passo 4:** rodar `pnpm nx test sim-engine --coverage` · Esperado: PASSA.
+
+**Diferenças na execução (30/11/2026):**
+- **Tempo em reparo:** `timeWeightedArea(weighted, endSec)` entrou em `stats/time-weighted.ts`, com teste. `computeOee` recebe a área do relógio `down`, em vez de `downRatio × T`, que arredondaria de novo. `timeWeightedAverage` passou a usar essa função.
+- **OEE da linha:** é o `oee` da estação cujo `elementId` é o `bottleneckId`, ou `null` sem estação.
+- **Testes:**
+  - os casos de `computeOee` foram escritos um por cenário, porque cada um afirma campos diferentes;
+  - o caso de 4 fins com 1 defeito afirma também `oee` 0,375, a forma fechada;
+  - `findBottleneck` ficou numa tabela de três linhas.
+- **Gargalo conferido:** o motor deu `m2` 0,893 ocupada, e `m3` 0,854 ocupada, 0,125 em reparo e 0,979 ativa, como na estimativa.
+- **TDD:** o spec de `oee` falhou ao carregar, porque o módulo não existia. Os testes da replicação e o da área falharam pelo comportamento.
+- O teste da disponibilidade passou a ler `oee.availability` (0,94291 ± 0,0037) e levou 599 ms.
+- **Revisão de código (30/11/2026):**
+  - **Interface do gargalo:** `findBottleneck` passou a receber `{ elementId, activeSec }`, os segundos processando ou em reparo, e não mais `busyRatio` e `downRatio`. A soma de duas frações arredondadas desfaz um empate que os segundos mantêm (fato): 100/1000 + 200/1000 dá 0,30000000000000004, maior que 300/1000. Com isso, o gargalo ia para a segunda estação, contra a RN-SIM-020.
+  - **Teste do empate:** `RN-SIM-020: stations with the same active time tie to the first in the plant, whatever the rounding of their ratios` falhou antes da correção (dava `m2`).
+  - **Teste do foco 18:** `RN-SIM-020: a plant without stations has no bottleneck and no line OEE` foi escrito depois do código e passou na primeira execução.
 
 **Commit sugerido:** `feat(sim-engine): measure OEE per station and find the bottleneck by active fraction` · arquivos: os listados.
 

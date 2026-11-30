@@ -1783,15 +1783,107 @@ describe('simulateReplication', () => {
     );
     const options: RunOptions = { limits: testLimits, recordLog: false };
 
-    const meanDownRatio = meanOverReplications(
+    const meanAvailability = meanOverReplications(
       compilePlant(plant, 'base', options),
       1000,
       options,
-      (result) => itemAt(result.indicators.stations, 0).downRatio,
+      (result) => itemAt(result.indicators.stations, 0).oee.availability,
     );
 
-    expect(meanDownRatio).toBeGreaterThan(0.05339);
-    expect(meanDownRatio).toBeLessThan(0.06079);
+    expect(meanAvailability).toBeGreaterThan(0.93921);
+    expect(meanAvailability).toBeLessThan(0.94661);
+  });
+
+  it('RN-SIM-020: OEE of a station with failures is 0.85 × 0.47 × 1 = 0.4', () => {
+    const plant = makeLinePlant(
+      failingPlantElements,
+      makeScenario({ durationSec: 400 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(result.indicators.oee?.availability).toBeCloseTo(0.85, 12);
+    expect(result.indicators.oee?.performance).toBeCloseTo(160 / 340, 12);
+    expect(result.indicators.oee?.quality).toBe(1);
+    expect(result.indicators.oee?.oee).toBeCloseTo(0.4, 12);
+  });
+
+  it('RN-SIM-020: the bottleneck is the highest active fraction, not the highest utilization', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 10_000 }),
+        makeFixedStation({ id: 'm2', cycleSec: 52 }),
+        makeBuffer({ params: { capacity: 10 } }),
+        makeFailingStation({
+          id: 'm3',
+          cycleSec: 50,
+          timeToFailureSec: 14_400,
+          repairSec: 3600,
+        }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 28_800 }),
+    );
+    const options: RunOptions = { limits: testLimits, recordLog: false };
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', options), 0, options),
+    );
+
+    expect(result.indicators.bottleneckId).toBe('m3');
+    expect(itemAt(result.indicators.stations, 0).busyRatio).toBeGreaterThan(
+      itemAt(result.indicators.stations, 1).busyRatio,
+    );
+  });
+
+  it('RN-SIM-020: stations with the same active time tie to the first in the plant, whatever the rounding of their ratios', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ id: 'src1', intervalSec: 500, queueCapacity: 10 }),
+        makeFixedSource({ id: 'src2', intervalSec: 500, queueCapacity: 10 }),
+        makeFixedStation({ id: 'm1', cycleSec: 300 }),
+        makeFailingStation({
+          id: 'm2',
+          cycleSec: 100,
+          timeToFailureSec: 700,
+          repairSec: 200,
+        }),
+        makeSink(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['src2', 'm2'],
+        ['m1', 'snk1'],
+        ['m2', 'snk1'],
+      ],
+      makeScenario({ durationSec: 1000 }),
+    );
+    const options: RunOptions = { limits: testLimits, recordLog: false };
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', options), 0, options),
+    );
+
+    expect(result.indicators.bottleneckId).toBe('m1');
+  });
+
+  it('RN-SIM-020: a plant without stations has no bottleneck and no line OEE', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 10 }),
+        makeBuffer(),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 60 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(result.indicators).toMatchObject({ bottleneckId: null, oee: null });
   });
 
   it('RN-SIM-016: a part crosses 5 m at 10 m/min in 30 s', () => {

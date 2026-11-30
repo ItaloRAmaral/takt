@@ -1,3 +1,4 @@
+import type { StationOee } from '../stats/oee.js';
 import type { SeriesSlice } from '../stats/series.js';
 
 /**
@@ -150,6 +151,8 @@ export interface StationIndicators {
   readonly finishCount: number;
   /** The finished parts that came out defective. */
   readonly defectCount: number;
+  /** The OEE and its factors (RN-SIM-020). */
+  readonly oee: StationOee;
 }
 
 /** The arrivals of one source. */
@@ -188,6 +191,13 @@ export interface ReplicationIndicators {
   readonly reworkCount: number;
   /** Every station, in document order. */
   readonly stations: readonly StationIndicators[];
+  /**
+   * The station with the highest active fraction, processing or under
+   * repair; `null` without stations (RN-SIM-020).
+   */
+  readonly bottleneckId: string | null;
+  /** The line's OEE: the bottleneck's; `null` without stations. */
+  readonly oee: StationOee | null;
   /** Every source, in document order. */
   readonly sources: readonly SourceIndicators[];
 }
