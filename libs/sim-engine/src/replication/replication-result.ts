@@ -10,6 +10,8 @@ import type { SeriesSlice } from '../stats/series.js';
  * - `start`: a station starts processing a part.
  * - `finish`: a station finishes a part, defective or not, which waits there
  *   until it moves.
+ * - `fail`: a station fails; nothing enters or leaves it until the repair.
+ * - `repair`: the repair of a station ends.
  */
 export type LogEvent =
   | {
@@ -38,13 +40,19 @@ export type LogEvent =
       readonly partId: number;
       /** Whether the part came out defective (RN-SIM-006). */
       readonly defective: boolean;
+    }
+  | {
+      readonly tSec: number;
+      readonly type: 'fail' | 'repair';
+      readonly stationId: string;
     };
 
 /**
  * What a station is doing: processing a part, holding a finished part that
- * cannot move on, or waiting for a part (RN-SIM-014).
+ * cannot move on, waiting for a part (RN-SIM-014), or under repair
+ * (RN-SIM-015).
  */
-export type StationStatus = 'busy' | 'blocked' | 'starved';
+export type StationStatus = 'busy' | 'blocked' | 'starved' | 'down';
 
 /** A part still in the line at the end of the replication. */
 export interface PartInLine {
@@ -64,8 +72,18 @@ export interface FinalStation {
   readonly elementId: string;
   /** What it is doing. */
   readonly status: StationStatus;
-  /** How long the part in process still needs, in seconds; `null` unless busy. */
+  /**
+   * How long the part in process still needs, in seconds, also when the
+   * station is under repair; `null` when it holds no part in process.
+   */
   readonly remainingSec: number | null;
+  /** How long the repair still takes, in seconds; `null` unless down. */
+  readonly repairRemainingSec: number | null;
+  /**
+   * When the next failure happens, in seconds, at or after the end; `null`
+   * for a station without failures or under repair.
+   */
+  readonly nextFailureSec: number | null;
 }
 
 /** A source at the end of the replication. */
@@ -99,6 +117,8 @@ export interface StationIndicators {
   readonly blockedRatio: number;
   /** Waiting for a part. */
   readonly starvedRatio: number;
+  /** Under repair, whatever it held (RN-SIM-015). */
+  readonly downRatio: number;
   /** The parts it finished, defective ones and rework passes included. */
   readonly finishCount: number;
   /** The finished parts that came out defective. */

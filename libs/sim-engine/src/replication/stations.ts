@@ -1,9 +1,19 @@
 import { itemAt } from '../collections/item-at.js';
-import { drawTimeSec } from '../distributions/variability.js';
-import { scheduleSlot } from '../events/event-queue.js';
+import {
+  cancelSlot,
+  scheduleSlot,
+  slotTimeSec,
+} from '../events/event-queue.js';
 import { nextUniform } from '../rng/mrg32k3a.js';
 import { decideDestination } from './routing.js';
-import { changeStatus, record, type Run, type Station } from './run-state.js';
+import {
+  changeStatus,
+  record,
+  scheduleDrawn,
+  statusOf,
+  type Run,
+  type Station,
+} from './run-state.js';
 import { streamOf } from './stream-of.js';
 
 /**
@@ -24,15 +34,9 @@ export function startProcessing(
   partId: number,
   tSec: number,
 ): void {
-  const slot = itemAt(run.slotByElement, station.index);
-
   changeStatus(run, station, 'busy', tSec);
   record(run, { tSec, type: 'start', stationId: station.id, partId });
-  scheduleSlot(
-    run.queue,
-    slot,
-    tSec + drawTimeSec(station.cycle, itemAt(run.streams, slot)),
-  );
+  scheduleDrawn(run, itemAt(run.slotByElement, station.index), tSec);
 }
 
 /**
@@ -77,4 +81,65 @@ export function finishProcessing(
     defective,
   });
   decideDestination(run, station, partId, defective);
+}
+
+/**
+ * Fails a station on the calendar clock, whatever it is doing: a part in
+ * process stops and keeps the processing it still needs, a finished part
+ * stays, and nothing enters or leaves until the repair, drawn from the
+ * station's repair stream (RN-SIM-015).
+ *
+ * @param run - The replication; it changes.
+ * @param station - The station, which has failures and is not down.
+ * @param tSec - When it fails, in seconds.
+ *
+ * @example
+ * failStation(run, station, tSec);
+ */
+export function failStation(run: Run, station: Station, tSec: number): void {
+  if (statusOf(run, station) === 'busy') {
+    const finishSlot = itemAt(run.slotByElement, station.index);
+
+    // The finish is at or after tSec, so the difference is never negative.
+    run.pausedRemainingSecByElement[station.index] =
+      slotTimeSec(run.queue, finishSlot) - tSec;
+    cancelSlot(run.queue, finishSlot);
+  }
+
+  run.downByElement[station.index] = true;
+  changeStatus(run, station, 'down', tSec);
+  record(run, { tSec, type: 'fail', stationId: station.id });
+  scheduleDrawn(run, itemAt(run.repairSlotByElement, station.index), tSec);
+}
+
+/**
+ * Ends the repair of a station: it goes back to what it was doing, a part in
+ * process finishes the processing it still needed, a finished part can move
+ * again since it finished, and the next failure is drawn from the end of the
+ * repair (RN-SIM-015).
+ *
+ * @param run - The replication; it changes.
+ * @param station - The station, which is down.
+ * @param tSec - When the repair ends, in seconds.
+ *
+ * @example
+ * repairStation(run, station, tSec);
+ */
+export function repairStation(run: Run, station: Station, tSec: number): void {
+  run.downByElement[station.index] = false;
+  run.deadlockCheckDue = true;
+
+  const status = statusOf(run, station);
+
+  changeStatus(run, station, status, tSec);
+  record(run, { tSec, type: 'repair', stationId: station.id });
+  scheduleDrawn(run, itemAt(run.failureSlotByElement, station.index), tSec);
+
+  if (status === 'busy') {
+    scheduleSlot(
+      run.queue,
+      itemAt(run.slotByElement, station.index),
+      tSec + itemAt(run.pausedRemainingSecByElement, station.index),
+    );
+  }
 }

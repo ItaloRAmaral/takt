@@ -1,11 +1,12 @@
 import { itemAt } from '../collections/item-at.js';
+import { drawTimeSec, type Variability } from '../distributions/variability.js';
 import { SimulationError } from '../errors/simulation-error.js';
-import type { EventQueue } from '../events/event-queue.js';
+import { scheduleSlot, type EventQueue } from '../events/event-queue.js';
 import type {
   CompiledElement,
   CompiledPlant,
 } from '../model/compiled-plant.js';
-import type { RandomStream } from '../rng/mrg32k3a.js';
+import type { RandomStream, StreamStart } from '../rng/mrg32k3a.js';
 import { addWipArea, type SeriesTotals } from '../stats/series.js';
 import {
   changeTimeWeightedValue,
@@ -25,6 +26,25 @@ export type QueueElement = Extract<
   CompiledElement,
   { kind: 'source' | 'buffer' }
 >;
+
+/**
+ * One possible event of a replication: its kind, its element, the time it
+ * draws when scheduled (an interarrival, a cycle, a time to failure or a
+ * repair) and where its stream starts.
+ */
+export type EventSlot =
+  | {
+      readonly kind: 'arrival';
+      readonly element: Source;
+      readonly time: Variability;
+      readonly streamStart: StreamStart;
+    }
+  | {
+      readonly kind: 'finishProcessing' | 'failure' | 'repair';
+      readonly element: Station;
+      readonly time: Variability;
+      readonly streamStart: StreamStart;
+    };
 
 /** How long a station has been in each state, each as a 0 or 1 value. */
 export type StatusClock = Readonly<Record<StationStatus, TimeWeightedValue>>;
@@ -52,15 +72,37 @@ export interface Run {
   readonly plant: CompiledPlant;
   /** The pending events. */
   readonly queue: EventQueue;
-  /** The element of each event slot: the sources and stations, in document order. */
-  readonly slotElements: readonly (Source | Station)[];
+  /** The sources, in document order. */
+  readonly sources: readonly Source[];
+  /** The stations, in document order. */
+  readonly stations: readonly Station[];
+  /** The possible events, in document order of their elements. */
+  readonly slots: readonly EventSlot[];
   /** The random stream of each event slot. */
   readonly streams: readonly RandomStream[];
-  /** The event slot of each element, or −1 for buffers, sinks and scraps. */
+  /**
+   * The arrival slot of each source and the end-of-processing slot of each
+   * station, or −1 for the other elements.
+   */
   readonly slotByElement: readonly number[];
+  /** The failure slot of each station that fails, or −1. */
+  readonly failureSlotByElement: readonly number[];
+  /** The repair slot of each station that fails, or −1. */
+  readonly repairSlotByElement: readonly number[];
+  /** Whether each element is under repair; only stations are (RN-SIM-015). */
+  readonly downByElement: boolean[];
+  /**
+   * The processing each station still owed its part when it failed, in
+   * seconds; read only while it is down with a part in process.
+   */
+  readonly pausedRemainingSecByElement: number[];
   /** The parts each element holds, in queue order; sinks and scraps hold none. */
   readonly partsByElement: readonly number[][];
-  /** Since when the next part of each element can move, in seconds; `Infinity` when none. */
+  /**
+   * Since when the next part of each element is ready to move, in seconds;
+   * `Infinity` when none. A station under repair keeps its finished part's
+   * time, but the part does not move until the repair ends.
+   */
   readonly availableSinceSec: number[];
   /** When each part arrived, in seconds. */
   readonly arrivalSecByPart: number[];
@@ -90,8 +132,9 @@ export interface Run {
   /** The most events and moves the replication may take. */
   readonly stepLimit: number;
   /**
-   * Whether a station finished or a part entered a buffer in the current
-   * instant, the only changes that can leave an element stuck (RN-SIM-017).
+   * Whether a station finished, a repair ended or a part entered a buffer in
+   * the current instant, the only changes that can leave an element stuck
+   * (RN-SIM-017).
    */
   deadlockCheckDue: boolean;
   /** The parts in the line. */
@@ -165,6 +208,67 @@ export function changeStatus(
   changeTimeWeightedValue(clock.busy, tSec, status === 'busy' ? 1 : 0);
   changeTimeWeightedValue(clock.blocked, tSec, status === 'blocked' ? 1 : 0);
   changeTimeWeightedValue(clock.starved, tSec, status === 'starved' ? 1 : 0);
+  changeTimeWeightedValue(clock.down, tSec, status === 'down' ? 1 : 0);
+}
+
+/**
+ * What a station is doing now: under repair, whatever it holds; waiting
+ * without a part; holding a finished part; or processing.
+ *
+ * @param run - The replication.
+ * @param station - The station.
+ * @returns Its state.
+ *
+ * @example
+ * statusOf(run, station); // 'blocked'
+ */
+export function statusOf(run: Run, station: Station): StationStatus {
+  if (itemAt(run.downByElement, station.index)) {
+    return 'down';
+  }
+
+  if (holdsPartInProcess(run, station)) {
+    return 'busy';
+  }
+
+  return itemAt(run.partsByElement, station.index).length === 0
+    ? 'starved'
+    : 'blocked';
+}
+
+/**
+ * Whether a station holds a part it has not finished, under repair or not.
+ *
+ * @param run - The replication.
+ * @param station - The station.
+ * @returns Whether its part is still in process.
+ *
+ * @example
+ * holdsPartInProcess(run, station);
+ */
+export function holdsPartInProcess(run: Run, station: Station): boolean {
+  return (
+    itemAt(run.partsByElement, station.index).length > 0 &&
+    itemAt(run.availableSinceSec, station.index) === Infinity
+  );
+}
+
+/**
+ * Schedules a slot after the time it draws from its stream.
+ *
+ * @param run - The replication; its queue and the slot's stream change.
+ * @param slot - The slot, which is free.
+ * @param tSec - From when the time counts, in seconds.
+ *
+ * @example
+ * scheduleDrawn(run, failureSlot, tSec);
+ */
+export function scheduleDrawn(run: Run, slot: number, tSec: number): void {
+  scheduleSlot(
+    run.queue,
+    slot,
+    tSec + drawTimeSec(itemAt(run.slots, slot).time, itemAt(run.streams, slot)),
+  );
 }
 
 /**

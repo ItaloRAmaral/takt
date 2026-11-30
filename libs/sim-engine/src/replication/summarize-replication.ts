@@ -5,12 +5,19 @@ import type {
   FinalState,
   FinalStation,
   ReplicationIndicators,
+  StationStatus,
 } from './replication-result.js';
-import type { Run } from './run-state.js';
+import {
+  holdsPartInProcess,
+  statusOf,
+  type Run,
+  type Station,
+} from './run-state.js';
 
 /**
  * Describes the line at the end of a replication: the parts still inside,
- * each station's state and each source's next arrival.
+ * each station's state, processing left, repair left and next failure, and
+ * each source's next arrival.
  *
  * @param run - The replication, at its end.
  * @returns The final state, in the order of the plant document.
@@ -30,42 +37,34 @@ export function describeFinalState(run: Run): FinalState {
         reworkCount: itemAt(run.reworkCountByPart, partId - 1),
       })),
     ),
-    stations: run.slotElements
-      .filter((element) => element.kind === 'station')
-      .map((station): FinalStation => {
-        const slot = itemAt(run.slotByElement, station.index);
+    stations: run.stations.map((station): FinalStation => {
+      const status = statusOf(run, station);
+      const down = status === 'down';
 
-        if (itemAt(run.partsByElement, station.index).length === 0) {
-          return {
-            elementId: station.id,
-            status: 'starved',
-            remainingSec: null,
-          };
-        }
-
-        if (itemAt(run.availableSinceSec, station.index) !== Infinity) {
-          return {
-            elementId: station.id,
-            status: 'blocked',
-            remainingSec: null,
-          };
-        }
-
-        return {
-          elementId: station.id,
-          status: 'busy',
-          remainingSec: slotTimeSec(queue, slot) - plant.durationSec,
-        };
-      }),
-    sources: run.slotElements
-      .filter((element) => element.kind === 'source')
-      .map((source) => ({
-        elementId: source.id,
-        nextArrivalSec: slotTimeSec(
-          queue,
-          itemAt(run.slotByElement, source.index),
-        ),
-      })),
+      return {
+        elementId: station.id,
+        status,
+        remainingSec: remainingSecOf(run, station, status),
+        repairRemainingSec: down
+          ? slotTimeSec(queue, itemAt(run.repairSlotByElement, station.index)) -
+            plant.durationSec
+          : null,
+        nextFailureSec:
+          station.failure === null || down
+            ? null
+            : slotTimeSec(
+                queue,
+                itemAt(run.failureSlotByElement, station.index),
+              ),
+      };
+    }),
+    sources: run.sources.map((source) => ({
+      elementId: source.id,
+      nextArrivalSec: slotTimeSec(
+        queue,
+        itemAt(run.slotByElement, source.index),
+      ),
+    })),
   };
 }
 
@@ -81,13 +80,11 @@ export function describeFinalState(run: Run): FinalState {
 export function summarizeIndicators(run: Run): ReplicationIndicators {
   const { plant, counts } = run;
   const durationSec = plant.durationSec;
-  const sources = run.slotElements
-    .filter((element) => element.kind === 'source')
-    .map((source) => ({
-      elementId: source.id,
-      arrivalCount: itemAt(run.arrivalCountByElement, source.index),
-      lostArrivalCount: itemAt(run.lostCountByElement, source.index),
-    }));
+  const sources = run.sources.map((source) => ({
+    elementId: source.id,
+    arrivalCount: itemAt(run.arrivalCountByElement, source.index),
+    lostArrivalCount: itemAt(run.lostCountByElement, source.index),
+  }));
 
   return {
     throughputPerHour: (counts.exitCount * 3600) / durationSec,
@@ -102,20 +99,36 @@ export function summarizeIndicators(run: Run): ReplicationIndicators {
     exitCount: counts.exitCount,
     scrapCount: counts.scrapCount,
     reworkCount: counts.reworkCount,
-    stations: run.slotElements
-      .filter((element) => element.kind === 'station')
-      .map((station) => {
-        const clock = itemAt(run.statusClockByElement, station.index);
+    stations: run.stations.map((station) => {
+      const clock = itemAt(run.statusClockByElement, station.index);
 
-        return {
-          elementId: station.id,
-          busyRatio: timeWeightedAverage(clock.busy, durationSec),
-          blockedRatio: timeWeightedAverage(clock.blocked, durationSec),
-          starvedRatio: timeWeightedAverage(clock.starved, durationSec),
-          finishCount: itemAt(run.finishCountByElement, station.index),
-          defectCount: itemAt(run.defectCountByElement, station.index),
-        };
-      }),
+      return {
+        elementId: station.id,
+        busyRatio: timeWeightedAverage(clock.busy, durationSec),
+        blockedRatio: timeWeightedAverage(clock.blocked, durationSec),
+        starvedRatio: timeWeightedAverage(clock.starved, durationSec),
+        downRatio: timeWeightedAverage(clock.down, durationSec),
+        finishCount: itemAt(run.finishCountByElement, station.index),
+        defectCount: itemAt(run.defectCountByElement, station.index),
+      };
+    }),
     sources,
   };
+}
+
+function remainingSecOf(
+  run: Run,
+  station: Station,
+  status: StationStatus,
+): number | null {
+  if (status === 'busy') {
+    return (
+      slotTimeSec(run.queue, itemAt(run.slotByElement, station.index)) -
+      run.plant.durationSec
+    );
+  }
+
+  return status === 'down' && holdsPartInProcess(run, station)
+    ? itemAt(run.pausedRemainingSecByElement, station.index)
+    : null;
 }

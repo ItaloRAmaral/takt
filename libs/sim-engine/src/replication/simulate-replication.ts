@@ -1,12 +1,13 @@
 import { itemAt } from '../collections/item-at.js';
-import { drawTimeSec } from '../distributions/variability.js';
 import {
   createEventQueue,
   nextEventTimeSec,
-  scheduleSlot,
   takeNextSlot,
 } from '../events/event-queue.js';
-import type { CompiledPlant } from '../model/compiled-plant.js';
+import type {
+  CompiledElement,
+  CompiledPlant,
+} from '../model/compiled-plant.js';
 import { createRandomStream, type RandomStream } from '../rng/mrg32k3a.js';
 import { addWipArea, createSeries, summarizeSeries } from '../stats/series.js';
 import { createTimeWeightedValue } from '../stats/time-weighted.js';
@@ -20,11 +21,13 @@ import {
   countStep,
   record,
   refreshHeadAvailability,
+  scheduleDrawn,
+  type EventSlot,
   type Run,
   type Source,
   type Station,
 } from './run-state.js';
-import { finishProcessing } from './stations.js';
+import { failStation, finishProcessing, repairStation } from './stations.js';
 import {
   describeFinalState,
   summarizeIndicators,
@@ -37,7 +40,9 @@ import {
  * Each part chooses where to go by its element's routing rule when it is
  * ready to leave (RN-SIM-019); at the end of processing, a station draws
  * whether the part is defective, and a defective part goes to rework while
- * it has reworks left, then to scrap (RN-SIM-006). The events of
+ * it has reworks left, then to scrap (RN-SIM-006). A station with failures
+ * fails on the calendar clock from 0, and nothing enters or leaves it until
+ * the repair ends (RN-SIM-015). The events of
  * one instant all run first, by kind, then by scheduling order; then the
  * elements with room pull, in document order, until a whole pass moves
  * nothing, and a source queue left above its capacity loses its newest
@@ -52,15 +57,15 @@ import {
  *   of 60 s, the final state and, when asked, the log; or, when parts came
  *   to wait on each other in a cycle, the deadlocked replication, stopped at
  *   that instant with the cycle and the log so far (RN-SIM-017). The search
- *   for a cycle runs at the end of every instant in which a station finished
- *   or a part entered a buffer, and only when at least two elements are
- *   stuck.
+ *   for a cycle runs at the end of every instant in which a station finished,
+ *   a repair ended or a part entered a buffer, and only when at least two
+ *   elements are stuck.
  * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` with `limit:
  *   'eventCount'` when the replication would process more events and part
  *   moves than the limit.
  * @throws {RangeError} When `replication` is outside 0 to 2^51 − 1.
- * @throws {Error} Without a code, until the engine runs them: a plant with a
- *   conveyor or failures.
+ * @throws {Error} Without a code, until the engine runs it: a plant with a
+ *   conveyor.
  *
  * @example
  * const result = simulateReplication(compilePlant(plant, 'base', options), 0, options);
@@ -74,9 +79,9 @@ export function simulateReplication(
 
   const run = createRun(plant, replication, options);
 
-  run.slotElements.forEach((element, slot) => {
-    if (element.kind === 'source') {
-      scheduleArrival(run, element, slot, 0);
+  run.slots.forEach(({ kind }, slot) => {
+    if (kind === 'arrival' || kind === 'failure') {
+      scheduleDrawn(run, slot, 0);
     }
   });
 
@@ -120,11 +125,7 @@ export function simulateReplication(
 
 function refuseUnsupported(plant: CompiledPlant): void {
   for (const element of plant.elements) {
-    const unsupported =
-      element.kind === 'conveyor' ||
-      (element.kind === 'station' && element.failure !== null);
-
-    if (unsupported) {
+    if (element.kind === 'conveyor') {
       throw new Error(
         `The element ${element.id} uses a feature the engine does not run yet.`,
       );
@@ -137,24 +138,24 @@ function createRun(
   replication: number,
   options: RunOptions,
 ): Run {
-  const slotElements = plant.elements.filter(
-    (element): element is Source | Station =>
-      element.kind === 'source' || element.kind === 'station',
-  );
+  const slots = plant.elements.flatMap(slotsOf);
+  const slotIndices = indexSlots(plant, slots);
   const run: Run = {
     plant,
-    queue: createEventQueue(
-      slotElements.map(({ kind }) =>
-        kind === 'source' ? 'arrival' : 'finishProcessing',
-      ),
+    queue: createEventQueue(slots.map(({ kind }) => kind)),
+    sources: plant.elements.filter(
+      (element): element is Source => element.kind === 'source',
     ),
-    slotElements,
-    streams: slotElements.map(({ streamStart }) =>
+    stations: plant.elements.filter(
+      (element): element is Station => element.kind === 'station',
+    ),
+    slots,
+    streams: slots.map(({ streamStart }) =>
       createRandomStream(streamStart, replication),
     ),
-    slotByElement: plant.elements.map((element) =>
-      slotElements.findIndex(({ index }) => index === element.index),
-    ),
+    ...slotIndices,
+    downByElement: plant.elements.map(() => false),
+    pausedRemainingSecByElement: plant.elements.map(() => 0),
     partsByElement: plant.elements.map(() => []),
     availableSinceSec: plant.elements.map(() => Infinity),
     arrivalSecByPart: [],
@@ -192,6 +193,7 @@ function createRun(
       busy: createTimeWeightedValue(0),
       blocked: createTimeWeightedValue(0),
       starved: createTimeWeightedValue(1),
+      down: createTimeWeightedValue(0),
     })),
     counts: {
       stepCount: 0,
@@ -204,6 +206,86 @@ function createRun(
   };
 
   return run;
+}
+
+function slotsOf(element: CompiledElement): EventSlot[] {
+  switch (element.kind) {
+    case 'source':
+      return [
+        {
+          kind: 'arrival',
+          element,
+          time: element.interarrival,
+          streamStart: element.streamStart,
+        },
+      ];
+
+    case 'station': {
+      const finish: EventSlot = {
+        kind: 'finishProcessing',
+        element,
+        time: element.cycle,
+        streamStart: element.streamStart,
+      };
+
+      if (element.failure === null) {
+        return [finish];
+      }
+
+      return [
+        finish,
+        {
+          kind: 'failure',
+          element,
+          time: element.failure.timeToFailure,
+          streamStart: element.failure.failureStreamStart,
+        },
+        {
+          kind: 'repair',
+          element,
+          time: element.failure.repairTime,
+          streamStart: element.failure.repairStreamStart,
+        },
+      ];
+    }
+
+    case 'buffer':
+    case 'conveyor':
+    case 'sink':
+    case 'scrap':
+      return [];
+  }
+}
+
+function indexSlots(
+  plant: CompiledPlant,
+  slots: readonly EventSlot[],
+): Pick<Run, 'slotByElement' | 'failureSlotByElement' | 'repairSlotByElement'> {
+  const slotByElement = plant.elements.map(() => -1);
+  const failureSlotByElement = plant.elements.map(() => -1);
+  const repairSlotByElement = plant.elements.map(() => -1);
+
+  slots.forEach(({ kind, element }, slot) => {
+    switch (kind) {
+      case 'arrival':
+      case 'finishProcessing':
+        slotByElement[element.index] = slot;
+
+        return;
+
+      case 'failure':
+        failureSlotByElement[element.index] = slot;
+
+        return;
+
+      case 'repair':
+        repairSlotByElement[element.index] = slot;
+
+        return;
+    }
+  });
+
+  return { slotByElement, failureSlotByElement, repairSlotByElement };
 }
 
 function createRoutingStreams(
@@ -257,32 +339,33 @@ function findDeadlock(run: Run): number[] {
 }
 
 function handleEvent(run: Run, slot: number, tSec: number): void {
-  const element = itemAt(run.slotElements, slot);
+  const event = itemAt(run.slots, slot);
 
-  if (element.kind === 'source') {
-    arrive(run, element, slot, tSec);
+  switch (event.kind) {
+    case 'arrival':
+      arrive(run, event.element, slot, tSec);
 
-    return;
+      return;
+
+    case 'finishProcessing':
+      finishProcessing(run, event.element, tSec);
+
+      return;
+
+    case 'failure':
+      failStation(run, event.element, tSec);
+
+      return;
+
+    case 'repair':
+      repairStation(run, event.element, tSec);
+
+      return;
   }
-
-  finishProcessing(run, element, tSec);
-}
-
-function scheduleArrival(
-  run: Run,
-  source: Source,
-  slot: number,
-  tSec: number,
-): void {
-  scheduleSlot(
-    run.queue,
-    slot,
-    tSec + drawTimeSec(source.interarrival, itemAt(run.streams, slot)),
-  );
 }
 
 function arrive(run: Run, source: Source, slot: number, tSec: number): void {
-  scheduleArrival(run, source, slot, tSec);
+  scheduleDrawn(run, slot, tSec);
   run.arrivalSecByPart.push(tSec);
   run.entrySecByPart.push(tSec);
   run.destinationByPart.push(UNDECIDED);
@@ -299,10 +382,8 @@ function arrive(run: Run, source: Source, slot: number, tSec: number): void {
 }
 
 function loseOverflows(run: Run, tSec: number): void {
-  for (const element of run.slotElements) {
-    if (element.kind === 'source') {
-      loseOverflow(run, element, tSec);
-    }
+  for (const source of run.sources) {
+    loseOverflow(run, source, tSec);
   }
 }
 

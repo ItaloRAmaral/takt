@@ -50,11 +50,33 @@ export function exitShare(
  * @example
  * const starts = selectLogEvents(result.log, 'start');
  */
-export function selectLogEvents(
+export function selectLogEvents<Type extends LogEvent['type']>(
   log: readonly LogEvent[] | null,
-  type: LogEvent['type'],
+  type: Type,
+): Extract<LogEvent, { type: Type }>[] {
+  return requireLog(log).filter(
+    (event): event is Extract<LogEvent, { type: Type }> => event.type === type,
+  );
+}
+
+/**
+ * The events of one station, in log order: its starts, finishes, failures
+ * and repairs.
+ *
+ * @param log - The replication log; `null` is an error of the test.
+ * @param stationId - The station id.
+ * @returns The events of that station.
+ *
+ * @example
+ * const events = selectStationEvents(result.log, 'm1');
+ */
+export function selectStationEvents(
+  log: readonly LogEvent[] | null,
+  stationId: string,
 ): LogEvent[] {
-  return requireLog(log).filter((event) => event.type === type);
+  return requireLog(log).filter(
+    (event) => 'stationId' in event && event.stationId === stationId,
+  );
 }
 
 /**
@@ -69,7 +91,7 @@ export function selectLogEvents(
  */
 export function selectPartIds(
   log: readonly LogEvent[] | null,
-  type: LogEvent['type'],
+  type: Extract<LogEvent, { partId: number }>['type'],
 ): number[] {
   return selectLogEvents(log, type).map(({ partId }) => partId);
 }

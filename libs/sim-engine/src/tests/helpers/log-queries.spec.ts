@@ -6,6 +6,7 @@ import {
   exitTimesSec,
   selectLogEvents,
   selectPartIds,
+  selectStationEvents,
 } from './log-queries.js';
 
 const log: LogEvent[] = [
@@ -19,6 +20,8 @@ const log: LogEvent[] = [
   { tSec: 30, type: 'move', partId: 1, fromId: 'b1', toId: 'snk1' },
   { tSec: 40, type: 'arrive', sourceId: 'src1', partId: 3 },
   { tSec: 40, type: 'move', partId: 3, fromId: 'src1', toId: 'm1' },
+  { tSec: 45, type: 'fail', stationId: 'm1' },
+  { tSec: 48, type: 'repair', stationId: 'm1' },
   { tSec: 50, type: 'move', partId: 3, fromId: 'm1', toId: 'snk2' },
 ];
 
@@ -53,6 +56,23 @@ describe('log queries', () => {
     const partIds = selectPartIds(log, 'arrive');
 
     expect(partIds).toEqual([1, 2, 3]);
+  });
+
+  it('selectStationEvents keeps the events of one station, in order', () => {
+    const events = selectStationEvents(log, 'm1');
+
+    expect(events).toEqual([
+      { tSec: 10, type: 'start', stationId: 'm1', partId: 1 },
+      {
+        tSec: 30,
+        type: 'finish',
+        stationId: 'm1',
+        partId: 1,
+        defective: false,
+      },
+      { tSec: 45, type: 'fail', stationId: 'm1' },
+      { tSec: 48, type: 'repair', stationId: 'm1' },
+    ]);
   });
 
   it('countUnaccountedParts is 0 when arrivals equal lost, exits and parts inside', () => {

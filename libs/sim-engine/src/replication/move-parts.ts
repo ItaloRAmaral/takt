@@ -42,8 +42,8 @@ export function moveParts(run: Run, tSec: number): void {
 
 /**
  * Whether an element has room for one more part now: a station without a
- * part, a buffer below its capacity, a sink or a scrap. A source never
- * receives parts.
+ * part and not under repair (RN-SIM-015), a buffer below its capacity, a
+ * sink or a scrap. A source never receives parts.
  *
  * @param run - The replication.
  * @param element - The element.
@@ -57,7 +57,7 @@ export function hasRoom(run: Run, element: CompiledElement): boolean {
 
   switch (element.kind) {
     case 'station':
-      return heldCount === 0;
+      return heldCount === 0 && !itemAt(run.downByElement, element.index);
 
     case 'buffer':
       return heldCount < element.capacity;
@@ -73,7 +73,8 @@ export function hasRoom(run: Run, element: CompiledElement): boolean {
 }
 
 /**
- * Whether the part available at an element goes to another: it chose that
+ * Whether the part available at an element goes to another: never while the
+ * element is under repair (RN-SIM-015); otherwise when it chose that
  * element, or it routes by shortest queue and that element is the shortest
  * with room now (RN-SIM-019).
  *
@@ -90,6 +91,10 @@ export function acceptsHead(
   fromIndex: number,
   toIndex: number,
 ): boolean {
+  if (itemAt(run.downByElement, fromIndex)) {
+    return false;
+  }
+
   const head = itemAt(itemAt(run.partsByElement, fromIndex), 0);
   const destination = itemAt(run.destinationByPart, head - 1);
 

@@ -463,7 +463,7 @@ Nenhuma.
     - `nextFailureSec: number | null`, que é `null` sem falhas ou em reparo;
   - `meanOverReplications(plant: CompiledPlant, replicationCount: number, options: RunOptions, read: (result: CompletedReplication) => number): number` (auxiliar de teste).
 
-- [ ] **Passo 1: testes que falham** (nomes no "Plano de testes", tarefa 7). Os casos foram calculados à mão.
+- [x] **Passo 1: testes que falham** (nomes no "Plano de testes", tarefa 7). Os casos foram calculados à mão.
   - **Falha durante o processamento:**
     - planta: fonte fixa de 100 s; `m1` com ciclo de 80 s, tempo até a falha fixo de 150 s e reparo fixo de 30 s; `snk1`; duração de 400 s;
     - log de `m1`: `start` p1 aos 100 s, `fail` aos 150, `repair` aos 180, `finish` p1 aos 210, `start` p2 aos 210, `finish` p2 aos 290, `start` p3 aos 300, `fail` aos 330, `repair` aos 360;
@@ -490,14 +490,30 @@ Nenhuma.
     - a média de `downRatio` fica em 0,05709 ± 0,0037 (1 − 0,94291); na tarefa 9, o teste passa a ler `oee.availability`, em 0,94291 ± 0,0037;
     - E[D(T)] = A + (1 − A)·(1 − e^(−(λ+μ)T))/((λ+μ)T), com A = 240/255 e (λ+μ)T = 34 (processo alternado de dois estados; a pesquisa dá 0,9429);
     - tolerância: 1,96·σ/√1000, com σ ≈ 5,9 p.p. por turno, tirado da meia-largura de ±2,2 p.p. com 30 turnos da [pesquisa](../research/literatura-do-motor.md); o revisor calculou σ ≈ 5,7 p.p. assintótico, então a tolerância é um pouco folgada. **Estimativa.**
-- [ ] **Passo 2:** rodar `pnpm nx test sim-engine` · Esperado: FALHA.
-- [ ] **Passo 3:** implementar.
+- [x] **Passo 2:** rodar `pnpm nx test sim-engine` · Esperado: FALHA.
+- [x] **Passo 3:** implementar.
   - **Ao começar:** agenda a primeira falha em 0 + sorteio.
   - **Na falha:** cancela o fim pendente e guarda o restante; a peça terminada fica indisponível; nada entra.
   - **No reparo:** agenda a próxima falha; retoma o processamento, ou a peça bloqueada, com o `availableSinceSec` do fim original.
   - **Na linha travada:** a estação em reparo dá `null` em `waitsOn`.
   - **Recusa temporária:** tirar a linha de falha.
-- [ ] **Passo 4:** rodar `pnpm nx test sim-engine --coverage` · Esperado: PASSA, e o teste da disponibilidade em menos de 5 s.
+- [x] **Passo 4:** rodar `pnpm nx test sim-engine --coverage` · Esperado: PASSA, e o teste da disponibilidade em menos de 5 s.
+
+**Diferenças na execução (30/11/2026):**
+- **Posições de evento com tipo:** `run.slots` troca o `slotElements`. Cada posição guarda o tipo, o elemento, o tempo que sorteia (intervalo, ciclo, tempo até a falha ou reparo) e o início da sequência. A estação com falha ganha duas posições, uma de falha e uma de reparo (`failureSlotByElement`, `repairSlotByElement`). `scheduleDrawn(run, slot, tSec)` agenda qualquer posição pelo seu sorteio. `run.sources` e `run.stations` substituem os filtros sobre `slotElements`.
+- **Estado único da estação:** `statusOf(run, station)` dá `down`, `starved`, `blocked` ou `busy`. A falha, o reparo, a linha travada (`isStuck`) e o estado final usam essa mesma regra.
+- **Peça terminada em reparo:** o `availableSinceSec` da estação não muda. Em vez disso, `acceptsHead` recusa a peça de uma estação em reparo, e `hasRoom` recusa a entrada. Assim a peça volta a disputar pela hora em que terminou sem guardar nem restaurar nada.
+- **Sem `Math.max(0, …)` no restante:** o fim pendente nunca vem antes da falha, porque no mesmo instante o fim roda primeiro. Uma subtração `a − b` com `a ≥ b` nunca dá negativo em IEEE 754, então o `Math.max` seria um mutante equivalente.
+- **Auxiliares além do previsto:** `selectStationEvents` (com spec), e `selectLogEvents` passa a devolver o tipo do evento pedido. Com isso, `selectPartIds` aceita só tipos com `partId`, e o filtro redundante de `time-in-window` saiu.
+- **Testes:** o caso "falha durante o processamento" virou dois testes, um com o log e outro com as frações (`RN-SIM-015: a station under repair counts as down: busy 0.575, down 0.15, starved 0.275`). O teste existente do estado final ganhou os dois campos novos.
+- **Erro no cálculo à mão:** no teste do reparo de 0 s, eu tinha esquecido o `finish` de p3 aos 380 s, dentro dos 400 s. O motor estava certo e o esperado foi corrigido.
+- **TDD:** o spec da replicação falhou ao carregar, porque o auxiliar novo ainda não existia; o mesmo valeu para o spec de `meanOverReplications`. O teste de `selectStationEvents` falhou pelo comportamento. Pelo comportamento, os testes da replicação falhariam também, porque `createRun` recusava a falha.
+- **Disponibilidade:** o teste levou 442 ms.
+- **Revisão de código (30/11/2026):**
+  - O teste do teto com falhas usava a fonte padrão num turno de 8 h. Só as chegadas já passavam de 1.000 passos, então o teste não conseguia falhar. Agora a fonte é fixa de 100 s e o turno tem 60 s, sem nenhuma chegada: só as falhas e os reparos contam.
+  - `createRun` achava as posições com um `findIndex` por elemento e por tipo, o que é quadrático. Agora `indexSlots` preenche os três vetores numa passada só.
+  - A regra "peça em processamento" ficou num lugar só, `holdsPartInProcess`, usada por `statusOf` e pelo estado final.
+  - O JSDoc de `deadlock.ts` foi requebrado.
 
 **Commit sugerido:** `feat(sim-engine): fail and repair stations on the calendar clock` · arquivos: os listados.
 

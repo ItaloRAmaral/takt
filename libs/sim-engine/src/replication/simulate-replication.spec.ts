@@ -1,4 +1,5 @@
 import type { PlantElement } from '@takt/plant-schema';
+import { itemAt } from '../collections/item-at.js';
 import { compilePlant } from '../model/compile-plant.js';
 import { catchError } from '../tests/helpers/catch-error.js';
 import { requireCompleted } from '../tests/helpers/require-completed.js';
@@ -14,11 +15,14 @@ import {
   exitTimesSec,
   selectLogEvents,
   selectPartIds,
+  selectStationEvents,
 } from '../tests/helpers/log-queries.js';
+import { meanOverReplications } from '../tests/helpers/mean-over-replications.js';
 import {
   makeBuffer,
   makeConveyor,
   makeDefaultLinePlant,
+  makeFailingStation,
   makeFixedSource,
   makeFixedStation,
   makeGraphPlant,
@@ -102,6 +106,19 @@ const reworkLoopPlant = makeGraphPlant(
   ],
   makeScenario({ durationSec: 100 }),
 );
+
+const failingPlantElements: PlantElement[] = [
+  makeFixedSource({ intervalSec: 100, queueCapacity: 10 }),
+  makeFailingStation({ cycleSec: 80, timeToFailureSec: 150, repairSec: 30 }),
+  makeSink(),
+];
+
+const repairPlantElements: PlantElement[] = [
+  makeFixedSource({ intervalSec: 10, queueCapacity: 10 }),
+  makeFailingStation({ cycleSec: 5, timeToFailureSec: 20, repairSec: 30 }),
+  makeFixedStation({ id: 'm2', cycleSec: 25 }),
+  makeSink(),
+];
 
 const reworkTiePlant = makeGraphPlant(
   [
@@ -557,9 +574,27 @@ describe('simulateReplication', () => {
     );
 
     expect(result.finalState.stations).toEqual([
-      { elementId: 'm1', status: 'blocked', remainingSec: null },
-      { elementId: 'm2', status: 'busy', remainingSec: 15 },
-      { elementId: 'm3', status: 'starved', remainingSec: null },
+      {
+        elementId: 'm1',
+        status: 'blocked',
+        remainingSec: null,
+        repairRemainingSec: null,
+        nextFailureSec: null,
+      },
+      {
+        elementId: 'm2',
+        status: 'busy',
+        remainingSec: 15,
+        repairRemainingSec: null,
+        nextFailureSec: null,
+      },
+      {
+        elementId: 'm3',
+        status: 'starved',
+        remainingSec: null,
+        repairRemainingSec: null,
+        nextFailureSec: null,
+      },
     ]);
   });
 
@@ -1400,15 +1435,329 @@ describe('simulateReplication', () => {
     });
   });
 
+  it('RN-SIM-015: a failure interrupts processing and the part finishes the remainder after the repair', () => {
+    const plant = makeLinePlant(
+      failingPlantElements,
+      makeScenario({ durationSec: 400 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(selectStationEvents(result.log, 'm1')).toEqual([
+      { tSec: 100, type: 'start', stationId: 'm1', partId: 1 },
+      { tSec: 150, type: 'fail', stationId: 'm1' },
+      { tSec: 180, type: 'repair', stationId: 'm1' },
+      {
+        tSec: 210,
+        type: 'finish',
+        stationId: 'm1',
+        partId: 1,
+        defective: false,
+      },
+      { tSec: 210, type: 'start', stationId: 'm1', partId: 2 },
+      {
+        tSec: 290,
+        type: 'finish',
+        stationId: 'm1',
+        partId: 2,
+        defective: false,
+      },
+      { tSec: 300, type: 'start', stationId: 'm1', partId: 3 },
+      { tSec: 330, type: 'fail', stationId: 'm1' },
+      { tSec: 360, type: 'repair', stationId: 'm1' },
+    ]);
+  });
+
+  it('RN-SIM-015: a station under repair counts as down: busy 0.575, down 0.15, starved 0.275', () => {
+    const plant = makeLinePlant(
+      failingPlantElements,
+      makeScenario({ durationSec: 400 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(result.indicators).toMatchObject({
+      exitCount: 2,
+      stations: [
+        {
+          elementId: 'm1',
+          busyRatio: 230 / 400,
+          blockedRatio: 0,
+          starvedRatio: 110 / 400,
+          downRatio: 60 / 400,
+        },
+      ],
+    });
+  });
+
   it.each([
     {
-      feature: 'a conveyor',
-      plant: makeLinePlant([makeSource(), makeConveyor(), makeSink()]),
+      durationSec: 400,
+      station: {
+        elementId: 'm1',
+        status: 'busy',
+        remainingSec: 10,
+        repairRemainingSec: null,
+        nextFailureSec: 510,
+      },
     },
     {
-      feature: 'failures',
-      plant: makeLinePlant([
-        makeSource(),
+      durationSec: 340,
+      station: {
+        elementId: 'm1',
+        status: 'down',
+        remainingSec: 50,
+        repairRemainingSec: 20,
+        nextFailureSec: null,
+      },
+    },
+  ])(
+    'UC-SIM-002: the final state shows the repair and the processing left: $durationSec s',
+    ({ durationSec, station }) => {
+      const plant = makeLinePlant(
+        failingPlantElements,
+        makeScenario({ durationSec }),
+      );
+
+      const result = requireCompleted(
+        simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+      );
+
+      expect(result.finalState.stations).toEqual([station]);
+    },
+  );
+
+  it('RN-SIM-015: a part that finishes at the instant of a failure counts at that instant and leaves at the end of the repair', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 10 }),
+        makeFailingStation({
+          cycleSec: 50,
+          timeToFailureSec: 60,
+          repairSec: 30,
+        }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 120 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(selectStationEvents(result.log, 'm1')).toEqual([
+      { tSec: 10, type: 'start', stationId: 'm1', partId: 1 },
+      {
+        tSec: 60,
+        type: 'finish',
+        stationId: 'm1',
+        partId: 1,
+        defective: false,
+      },
+      { tSec: 60, type: 'fail', stationId: 'm1' },
+      { tSec: 90, type: 'repair', stationId: 'm1' },
+      { tSec: 90, type: 'start', stationId: 'm1', partId: 2 },
+    ]);
+    expect(exitTimesSec(result.log, ['snk1'])).toEqual([90]);
+    expect(result.indicators.stations[0]?.finishCount).toBe(1);
+  });
+
+  it('RN-SIM-015: no part enters a station under repair', () => {
+    const plant = makeLinePlant(
+      repairPlantElements,
+      makeScenario({ durationSec: 60 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(selectStationEvents(result.log, 'm1')).toEqual([
+      { tSec: 10, type: 'start', stationId: 'm1', partId: 1 },
+      {
+        tSec: 15,
+        type: 'finish',
+        stationId: 'm1',
+        partId: 1,
+        defective: false,
+      },
+      { tSec: 20, type: 'fail', stationId: 'm1' },
+      { tSec: 50, type: 'repair', stationId: 'm1' },
+      { tSec: 50, type: 'start', stationId: 'm1', partId: 2 },
+      {
+        tSec: 55,
+        type: 'finish',
+        stationId: 'm1',
+        partId: 2,
+        defective: false,
+      },
+      { tSec: 55, type: 'start', stationId: 'm1', partId: 3 },
+    ]);
+  });
+
+  it('RN-SIM-015: a finished part stays in a station under repair, even when the next station frees', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 10 }),
+        makeFailingStation({
+          cycleSec: 5,
+          timeToFailureSec: 30,
+          repairSec: 30,
+        }),
+        makeFixedStation({ id: 'm2', cycleSec: 25 }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 70 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(selectLogEvents(result.log, 'move')).toEqual([
+      { tSec: 10, type: 'move', partId: 1, fromId: 'src1', toId: 'm1' },
+      { tSec: 15, type: 'move', partId: 1, fromId: 'm1', toId: 'm2' },
+      { tSec: 20, type: 'move', partId: 2, fromId: 'src1', toId: 'm1' },
+      { tSec: 40, type: 'move', partId: 1, fromId: 'm2', toId: 'snk1' },
+      { tSec: 60, type: 'move', partId: 2, fromId: 'm1', toId: 'm2' },
+      { tSec: 60, type: 'move', partId: 3, fromId: 'src1', toId: 'm1' },
+    ]);
+  });
+
+  it('RN-SIM-015: a repair of 0 s returns the station to its state at the same instant', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 100, queueCapacity: 10 }),
+        makeFailingStation({
+          cycleSec: 80,
+          timeToFailureSec: 150,
+          repairSec: 0,
+        }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 400 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(selectStationEvents(result.log, 'm1')).toEqual([
+      { tSec: 100, type: 'start', stationId: 'm1', partId: 1 },
+      { tSec: 150, type: 'fail', stationId: 'm1' },
+      { tSec: 150, type: 'repair', stationId: 'm1' },
+      {
+        tSec: 180,
+        type: 'finish',
+        stationId: 'm1',
+        partId: 1,
+        defective: false,
+      },
+      { tSec: 200, type: 'start', stationId: 'm1', partId: 2 },
+      {
+        tSec: 280,
+        type: 'finish',
+        stationId: 'm1',
+        partId: 2,
+        defective: false,
+      },
+      { tSec: 300, type: 'fail', stationId: 'm1' },
+      { tSec: 300, type: 'repair', stationId: 'm1' },
+      { tSec: 300, type: 'start', stationId: 'm1', partId: 3 },
+      {
+        tSec: 380,
+        type: 'finish',
+        stationId: 'm1',
+        partId: 3,
+        defective: false,
+      },
+    ]);
+  });
+
+  it('UC-SIM-002: endless failures and repairs stop with SIMULATION_LIMIT_EXCEEDED', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 100, queueCapacity: 10 }),
+        makeStation({
+          params: {
+            cycle: { dist: 'fixed', valueSec: 50 },
+            idealCycleSec: 50,
+            defectRate: 0,
+            failure: {
+              timeToFailure: { dist: 'exponential', meanSec: 0.001 },
+              repairTime: { dist: 'fixed', valueSec: 0 },
+            },
+          },
+        }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 60 }),
+    );
+    const options: RunOptions = {
+      limits: { ...testLimits, eventCount: 1000 },
+      recordLog: false,
+    };
+    const compiled = compilePlant(plant, 'base', options);
+
+    const error = catchError(() => simulateReplication(compiled, 0, options));
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'eventCount' },
+    });
+  });
+
+  it('RN-SIM-017: a station under repair is not counted as stuck: the deadlock is found when the repair ends', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 10 }),
+        makeQualityStation({
+          id: 'm1',
+          cycleSec: 5,
+          defectRate: 1,
+          good: 'snk1',
+          rework: 'rw1',
+          scrap: 'scr1',
+        }),
+        makeFailingStation({
+          id: 'rw1',
+          cycleSec: 20,
+          timeToFailureSec: 35,
+          repairSec: 10,
+        }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'rw1'],
+        ['m1', 'scr1'],
+        ['rw1', 'm1'],
+      ],
+      makeScenario({ durationSec: 100 }),
+    );
+
+    const result = simulateReplication(
+      compilePlant(plant, 'base', logged),
+      0,
+      logged,
+    );
+
+    expect(result).toMatchObject({
+      outcome: 'deadlocked',
+      deadlock: { tSec: 45, elementIds: ['m1', 'rw1'] },
+    });
+  });
+
+  it('UC-SIM-002: availability over 1000 shifts of 480 min matches 0.94291 with MTBF 240 min and MTTR 15 min (calendar clock)', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 3600, queueCapacity: 10 }),
         makeStation({
           params: {
             cycle: { dist: 'fixed', valueSec: 50 },
@@ -1421,7 +1770,26 @@ describe('simulateReplication', () => {
           },
         }),
         makeSink(),
-      ]),
+      ],
+      makeScenario({ durationSec: 28_800 }),
+    );
+    const options: RunOptions = { limits: testLimits, recordLog: false };
+
+    const meanDownRatio = meanOverReplications(
+      compilePlant(plant, 'base', options),
+      1000,
+      options,
+      (result) => itemAt(result.indicators.stations, 0).downRatio,
+    );
+
+    expect(meanDownRatio).toBeGreaterThan(0.05339);
+    expect(meanDownRatio).toBeLessThan(0.06079);
+  });
+
+  it.each([
+    {
+      feature: 'a conveyor',
+      plant: makeLinePlant([makeSource(), makeConveyor(), makeSink()]),
     },
   ])(
     'throws a defect for a plant with $feature until the engine runs it',

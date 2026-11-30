@@ -17,6 +17,7 @@ const indicators: ReplicationIndicators = {
       busyRatio: 0,
       blockedRatio: 0,
       starvedRatio: 1,
+      downRatio: 0,
       finishCount: 12,
       defectCount: 6,
     },
