@@ -24,6 +24,7 @@ Atualizado em 26/11/2026.
 | [Esquema da planta v1 (sub-plano 3)](2026-11-25-esquema-da-planta-v1.md) | Concluído (25/11/2026) | 25/11/2026 |
 | [Núcleo de eventos e linha simples (sub-plano 4)](2026-11-26-motor-nucleo-e-linha-simples.md) | Concluído (26/11/2026) | 26/11/2026 |
 | [Falhas, defeitos, esteira, roteamento e retrabalho (sub-plano 5)](2026-11-26-motor-falhas-defeitos-esteira-roteamento.md) | Concluído (30/11/2026) | 26/11/2026 |
+| [`run` no modo turno (sub-plano 6a)](2026-12-01-motor-run-no-turno.md) | Aprovado | 01/12/2026 |
 
 ## Medição do revisor
 
@@ -38,3 +39,4 @@ O revisor fica só se achar o que a autorrevisão não acha. Depois de cinco pla
 | [Esquema da planta v1](2026-11-25-esquema-da-planta-v1.md) | 25/11/2026 | 2 e 3 (regras RN; validação da entrada) | 11 | 5 / 13 | 0 |
 | [Núcleo de eventos e linha simples](2026-11-26-motor-nucleo-e-linha-simples.md) | 26/11/2026 | 2 e 5 (regras RN; determinismo do motor) | 7 | 9 / 10 | 0 |
 | [Falhas, defeitos, esteira, roteamento e retrabalho](2026-11-26-motor-falhas-defeitos-esteira-roteamento.md) | 26/11/2026 | 2 e 5 (regras RN; determinismo do motor) | 10 | 4 / 7 | 0 |
+| [`run` no modo turno](2026-12-01-motor-run-no-turno.md) | 01/12/2026 | 2 e 5 (regras RN; determinismo do motor) | 4 | 2 / 9 | 0 |
