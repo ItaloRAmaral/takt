@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Aprovado (30/11/2026) |
+| Status | Concluído (30/11/2026) |
 | Data | 26/11/2026 |
 | Pedido | "pode começar o planejamento do sub-plano 5" (26/11/2026), para a linha 5 do roteiro aprovado: "Falhas e reparos, defeitos, refugo, esteira, regras de roteamento (por qualidade, por percentual, fila mais curta, com desempate), limite de retrabalho; OEE e gargalo" |
 | Contexto | [Roteiro](2026-11-04-roteiro-motor.md) (linha 5, interfaces, segurança, pendências do 5), [UC-SIM-002](../product/use-cases/uc-sim-002-executar-simulacao.md) passos 4 e 6, [RN-SIM-004 a 006, 010 e 013 a 018](../product/rules/simulation.md), [códigos](../product/rules/README.md) (`PLANT_DEADLOCK`), [PDR-0014](../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md), [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) itens 3, 5, 6 e "Riscos de segurança", [ADR-0013](../adr/0013-erros-esperados.md), [ADR-0009](../adr/0009-estrategia-de-testes.md), [ADR-0014](../adr/0014-log-e-exp-proprios-no-motor.md), [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md), [simulation.md](../product/simulation.md) (indicadores e validação), [sim-engine.md](../architecture/sim-engine.md), [pesquisa da literatura do motor](../research/literatura-do-motor.md) (OEE, gargalo, fila mais curta, disponibilidade, retrabalho), [pesquisa do modelo de fluxo](../research/modelo-de-fluxo-da-planta.md) e debates, [plano do sub-plano 4](2026-11-26-motor-nucleo-e-linha-simples.md), [code-style.md](../architecture/code-style.md) seções 3, 5, 7 e 10 |
@@ -653,7 +653,7 @@ Nenhuma.
   - Toda planta gerada passa no `validatePlant`.
   - O `arbitraryLine` continua para os testes do sub-plano 4.
 
-- [ ] **Passo 1: propriedades** (nomes no "Plano de testes", tarefa 10).
+- [x] **Passo 1: propriedades** (nomes no "Plano de testes", tarefa 10).
   - **Conservação e LL.2:** usam `arbitraryPlant`, com o refugo como saída no `countUnaccountedParts` e no `sumTimeInWindowSec`.
   - **Determinismo:** uma planta fixa com tudo ligado.
   - **Números aleatórios comuns:**
@@ -663,22 +663,55 @@ Nenhuma.
     - os dois saem de auxiliares de teste com spec: `eventTimesSec(log, type, elementId)` e `selectDefectFlags(log, stationId, count)`;
     - `numRuns` 50.
   - Rodar `pnpm nx test sim-engine` · Esperado: PASSA. Os testes vêm depois do código, então provam seu valor na mutação.
-- [ ] **Passo 2: planta de exemplo.**
+- [x] **Passo 2: planta de exemplo.**
   - Ler `libs/plant-schema/examples/demo-line.json` como no `defaults.spec.ts` do esquema.
   - `meanOverReplications` com 30 replicações por cenário: a vazão média de `m3_faster` é maior que a de `base`, e a de `with_failures` é menor que a de `base`.
   - Na replicação 0, `bottleneckId` é `'m3'` em `base` e `'m4'` em `m3_faster`.
   - Se algum falhar, **parar e trazer ao usuário**: a planta de exemplo é do demo e não muda sem a decisão dele (PDR-0022, consequências).
-- [ ] **Passo 3: mutação.**
+- [x] **Passo 3: mutação.**
   - Rodar `pnpm nx run sim-engine:mutate` (sozinho, em segundo plano, sem outro Vitest em paralelo; `sim-engine.md`, seção de mutação) · Esperado: pelo menos 80%.
   - Ler cada sobrevivente nos arquivos novos e mudados: se falta um teste, escrevê-lo; se o mutante é equivalente, listá-lo com o motivo.
-- [ ] **Passo 4: documentação.**
+- [x] **Passo 4: documentação.**
   - **`sim-engine.md`:** seções do sub-plano 5 (compilação, lista de eventos, falhas, defeito e retrabalho, roteamento, esteira, linha travada, OEE e gargalo, testes, mutação), com as decisões técnicas deste plano.
   - **Roteiro:**
     - linha 5 "Concluído", com link;
     - pendências novas no 6: o caso de 94,1% em regime estável, a incerteza do gargalo entre replicações, o `PLANT_DEADLOCK` com a contagem a partir do desfecho `deadlocked`, e a média entre replicações de P e Q quando algumas são `null`;
     - as pendências do 5 marcadas como decididas.
   - **README dos planos e este plano:** "Concluído", com as diferenças na execução.
-- [ ] **Passo 5: verificação final.** Rodar `pnpm nx run-many -t lint typecheck test`, `pnpm nx test sim-engine --coverage` e `pnpm exec prettier --check .` · Esperado: tudo verde, cobertura de pelo menos 90%.
+- [x] **Passo 5: verificação final.** Rodar `pnpm nx run-many -t lint typecheck test`, `pnpm nx test sim-engine --coverage` e `pnpm exec prettier --check .` · Esperado: tudo verde, cobertura de pelo menos 90%.
+
+**Diferenças na execução (30/11/2026):**
+- **Auxiliares:** `eventTimesSec(log, type, stationId)` aceita só os tipos de evento de estação. `selectDefectFlags` lança erro quando a estação terminou menos peças que o pedido, para a comparação nunca passar com duas listas curtas. `requireValidPlant`, com spec, entrou além do previsto: ele lê a planta de exemplo e confere as plantas fixas das propriedades pelo `validatePlant`.
+- **`arbitraryPlant`** ficou em `arbitrary-line.ts`, ao lado do `arbitraryLine`, com quem divide os geradores de tempo. Ele gera:
+  - uma ou duas fontes que se juntam em `m1`, com ou sem falha;
+  - de 1 a 3 estações (com ou sem falha), buffers ou esteiras;
+  - o buffer `d1`, por percentual ou fila mais curta, para `pa` e `pb`;
+  - a estação de qualidade `q1`, com defeito de 0 a 50%, refugo `scr1` e, às vezes, o retrabalho `rw1`, que vai à expedição;
+  - limite de retrabalho de 0 a 3.
+
+  Falha e reparo são fixos ou exponenciais, de 1 a 600 s. Teste novo: `arbitraryPlant generates only plants that validatePlant accepts`.
+- **Uso confirmado por uma sonda temporária,** já apagada, sobre as 100 plantas da semente 42: refugo em 49, retrabalho em 33, falhas em 89, correia parada em 23, percentual em 53 e nenhuma travada.
+- **Testes divididos:**
+  - as propriedades da linha continuam; as da planta inteira são testes novos;
+  - o determinismo com tudo ligado é um teste unitário sobre uma planta fixa de 8 h, além da propriedade do sub-plano 4;
+  - os números aleatórios comuns viraram dois testes, um para os instantes das falhas e outro para os 10 primeiros defeitos (uma afirmação por Act);
+  - a planta de exemplo virou dois testes de vazão e uma tabela do gargalo.
+- **Planta de exemplo:** passou nos três critérios na primeira execução, então não houve o que trazer ao usuário. O spec ganhou `{ timeout: 30_000 }`: com a instrumentação da Stryker, ele passou dos 5 s do Vitest e parou a primeira rodada de mutação (sem ela, leva de 1 a 1,8 s).
+- **Mutação:** 93,47% em 130 min. Detalhes, equivalentes e lacunas estão em `sim-engine.md`, "Mutação (sub-plano 5)". Quatro testes novos fecharam as lacunas reais. Foram escritos depois do código, e uma rodada da Stryker só nas linhas mostrou que cada um mata o seu mutante:
+  - `RN-SIM-020: a station counts its defective finishes, and its quality falls with them`;
+  - `RN-SIM-020: the line OEE is the bottleneck's, even when it is not the first station`;
+  - `UC-SIM-002: the final state of a station under repair with no part shows no processing left`;
+  - `RN-SIM-019: a part keeps the destination it drew while other parts enter its buffer`.
+
+  A planta do gargalo virou a constante `activeBottleneckPlant`, usada por dois testes.
+- **Previsões da tarefa 8:**
+  - os dois `Math.max(0, …)` da esteira **não** sobreviveram, porque a Stryker troca a chamada por `Math.min` e não a apaga;
+  - o sinal da linha travada na entrada em correia parada sobreviveu, como previsto.
+- **Revisão de código (30/11/2026):**
+  - o `arbitraryPlant` ganhou linhas em branco e construtores com nome: `makeTimedStation`, `makeSplitter` e `makeQualityCheck`. Os tipos `PlantStage` e `Split` passaram a ser escritos à mão, sem depender do gerador. As plantas geradas são as mesmas;
+  - nas duas propriedades dos números aleatórios comuns, o ciclo de `m3` passou a ir de 61 a 120 s, acima do intervalo de 60 s da fonte, para que `m1` bloqueie em toda execução (decisão do usuário). Com 1 a 120 s, as execuções com 30 s ou menos comparavam duas rodadas iguais por construção;
+  - a planta de exemplo calcula a vazão de `base` uma vez, num `beforeAll` com tempo-limite de 30 s (decisão do usuário). Antes, os dois testes de vazão repetiam as mesmas 30 replicações.
+- **Pendência levada ao roteiro:** a mutação levou 130 min. Fica proposto tirar o `demo-line.spec.ts` da mutação e medir um `concurrency` maior; isso muda a configuração e depende do usuário.
 
 **Commit sugerido:** `test(sim-engine): check conservation, Little's law and common random numbers on full plants` (passos 1 e 2) e `docs: close sub-plan 5 of the engine roadmap` (passo 4) · arquivos: os listados.
 
