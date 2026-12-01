@@ -340,17 +340,26 @@ Nenhuma.
     - `RunResult`, com os campos das decisões técnicas;
   - `summarizeRun(replications: readonly CompletedReplication[]): { indicators: RunIndicators; series: readonly RunSeriesSlice[] }`. Toda replicação tem as mesmas estações, fontes e fatias, na mesma ordem: é a mesma planta compilada.
 
-- [ ] **Passo 0: plantas de teste.** Mover as plantas para `test-plants.ts`, com o spec de validade. A suíte inteira tem de continuar passando sem mudar nenhum valor esperado.
-- [ ] **Passo 1: testes que falham.** Os testes usam replicações reais de plantas com tempos fixos.
+- [x] **Passo 0: plantas de teste.** Mover as plantas para `test-plants.ts`, com o spec de validade. A suíte inteira tem de continuar passando sem mudar nenhum valor esperado.
+- [x] **Passo 1: testes que falham.** Os testes usam replicações reais de plantas com tempos fixos.
   - **Determinísticas:** cinco réplicas da planta A do sub-plano 4 dão as meias-larguras 0 e as médias da replicação.
   - **Lead time:** fonte exponencial de média 86,6 s (chance de cerca de 1/2 de chegar antes de 60 s), estação de ciclo fixo de 1 s, expedição, turno de 60 s e 5 replicações.
     - O esperado vem dos primeiros sorteios de `src1:interarrival` das replicações 0 a 4, pelo `drawTimesSec` já existente: uma replicação tem saída se a primeira chegada vem antes de 59 s (chegada + 1 s de ciclo antes de 60 s), e o lead time dela é 1 s mais a espera, que é 0.
     - A contagem é o número dessas replicações e a média é 1. Se a semente 42 der 0 ou 5, o passo troca a média da fonte e registra o valor no plano.
   - **OEE:** a média dos OEE de cada replicação, não o produto das médias.
   - **Séries:** uma estimativa por fatia, com o número de fatias da replicação.
-- [ ] **Passo 2: rodar** · Esperado: FALHA ao carregar.
-- [ ] **Passo 3: implementar**, com um `estimateMean` por campo, percorrendo as replicações em ordem.
-- [ ] **Passo 4: rodar** · Esperado: PASSA.
+- [x] **Passo 2: rodar** · Esperado: FALHA ao carregar.
+- [x] **Passo 3: implementar**, com um `estimateMean` por campo, percorrendo as replicações em ordem.
+- [x] **Passo 4: rodar** · Esperado: PASSA.
+
+**Diferenças na execução (01/12/2026):**
+- **Plantas de teste:** `test-plants.ts` exporta também `exponentialFailure`, as falhas da `fullPlant`, porque a `commonNumbersLine` de `properties.spec.ts` usa as mesmas. O spec confere a validade das plantas e que `reworkLoopPlant(5)` roda 5 replicações.
+- **Lead time:** com a semente 42 e média de 86,6 s, as 5 replicações tiveram saída. As primeiras chegadas de `src1:interarrival` nas replicações 0 a 4 foram 5,31, 5,18, 15,38, 40,89 e 3,17 s, medidas por uma sonda temporária já apagada. Pelo passo, a média da fonte passou a 150 s, que deixa a replicação 3 sem saída. As saídas são 2, 1, 1, 0 e 1, o lead time é exatamente 1 s em cada replicação com saída, e o esperado é `{ mean: 1, halfWidth: 0, count: 4 }`.
+- **OEE:** estação por qualidade com ciclo de 1 s e taxa de defeito de 0,5, fonte exponencial de 150 s e turno de 600 s. Os OEE das replicações foram medidos por sonda. A média dá 0,006, com meia-largura 0,003462835445611893, e o produto das médias daria 0,00625.
+- **Determinísticas:** o teste usa a planta com falhas (`failingPlantElements`, 400 s) no lugar da planta A, e confere o resumo inteiro com `toEqual`. As frações processando, faminta, em reparo e ativa são diferentes entre si, então uma troca de campo por cópia falha o teste. O Stryker não gera esse tipo de mutante. Trocas entre campos que valem 0 nessa planta (bloqueada, defeitos, perdidos, refugo, retrabalho) continuam sem teste que as separe.
+- **Teste a mais**, escrito depois do código, pela mutação: `RN-SIM-020: the line OEE is the OEE of the bottleneck across replications`, com duas estações e o gargalo na segunda. Ele mata o `find` sempre verdadeiro.
+- **Revisão do código:** as fontes e as fatias ganharam `estimateSource` e `estimateSlice`, como as estações, e as estações de cada replicação são lidas uma vez só, para as estimativas e para o gargalo. Os cenários dos testes deixaram de declarar `replicationCount`, que o resumo não lê.
+- **Mutação de `summarize-run.ts`:** 100%, com 4 mortos e 50 recusados pelo verificador de tipos. O ramo `?? null` da planta sem estação fica para o teste da tarefa 6, que passa pelo `summarizeRun`.
 
 **Commit sugerido:** `feat(sim-engine): summarize replications into estimates, mean series and the bottleneck`.
 
