@@ -99,6 +99,59 @@ export function selectConveyorEvents(
 }
 
 /**
+ * The times of one type of event of one station, in log order.
+ *
+ * @param log - The replication log; `null` is an error of the test.
+ * @param type - The event type to keep.
+ * @param stationId - The station id.
+ * @returns The times, in seconds.
+ *
+ * @example
+ * const failSec = eventTimesSec(result.log, 'fail', 'm1');
+ */
+export function eventTimesSec(
+  log: readonly LogEvent[] | null,
+  type: Extract<LogEvent, { stationId: string }>['type'],
+  stationId: string,
+): number[] {
+  return selectLogEvents(log, type)
+    .filter((event) => event.stationId === stationId)
+    .map(({ tSec }) => tSec);
+}
+
+/**
+ * Whether each of the first finishes of a station came out defective, in log
+ * order.
+ *
+ * @param log - The replication log; `null` is an error of the test.
+ * @param stationId - The station id.
+ * @param count - How many finishes to read.
+ * @returns One flag per finish, `count` of them.
+ * @throws {Error} When the station finished fewer than `count` parts, so a
+ *   comparison never passes on two short lists.
+ *
+ * @example
+ * const flags = selectDefectFlags(result.log, 'm1', 10);
+ */
+export function selectDefectFlags(
+  log: readonly LogEvent[] | null,
+  stationId: string,
+  count: number,
+): boolean[] {
+  const flags = selectLogEvents(log, 'finish')
+    .filter((event) => event.stationId === stationId)
+    .map(({ defective }) => defective);
+
+  if (flags.length < count) {
+    throw new Error(
+      `The station ${stationId} finished ${String(flags.length)} parts, fewer than ${String(count)}.`,
+    );
+  }
+
+  return flags.slice(0, count);
+}
+
+/**
  * The part numbers of the events of one type, in log order.
  *
  * @param log - The replication log; `null` is an error of the test.

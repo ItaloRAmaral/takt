@@ -128,6 +128,22 @@ const stopAndRestartElements: PlantElement[] = [
   makeSink(),
 ];
 
+const activeBottleneckPlant = makeLinePlant(
+  [
+    makeFixedSource({ intervalSec: 10, queueCapacity: 10_000 }),
+    makeFixedStation({ id: 'm2', cycleSec: 52 }),
+    makeBuffer({ params: { capacity: 10 } }),
+    makeFailingStation({
+      id: 'm3',
+      cycleSec: 50,
+      timeToFailureSec: 14_400,
+      repairSec: 3600,
+    }),
+    makeSink(),
+  ],
+  makeScenario({ durationSec: 28_800 }),
+);
+
 const reworkTiePlant = makeGraphPlant(
   [
     makeFixedSource({ id: 'src1', intervalSec: 100, queueCapacity: 20 }),
@@ -931,6 +947,47 @@ describe('simulateReplication', () => {
     expect(result.indicators.throughputPerHour).toBeLessThan(30);
   });
 
+  it('RN-SIM-019: a part keeps the destination it drew while other parts enter its buffer', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 10, queueCapacity: 20 }),
+        makeBuffer({
+          params: { capacity: 5 },
+          routing: {
+            rule: 'byPercentage',
+            shares: [
+              { to: 'm1', sharePct: 50 },
+              { to: 'm2', sharePct: 50 },
+            ],
+          },
+        }),
+        makeFixedStation({ id: 'm1', cycleSec: 1000 }),
+        makeFixedStation({ id: 'm2', cycleSec: 1 }),
+        makeSink(),
+      ],
+      [
+        ['src1', 'b1'],
+        ['b1', 'm1'],
+        ['b1', 'm2'],
+        ['m1', 'snk1'],
+        ['m2', 'snk1'],
+      ],
+      makeScenario({ durationSec: 1200 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(selectLogEvents(result.log, 'move')).toContainEqual({
+      tSec: 1010,
+      type: 'move',
+      partId: 2,
+      fromId: 'b1',
+      toId: 'm1',
+    });
+  });
+
   it('RN-SIM-005: percentage routing splits 70/30 within the 95% interval', () => {
     const plant = makeGraphPlant(
       [
@@ -1539,6 +1596,35 @@ describe('simulateReplication', () => {
     },
   );
 
+  it('UC-SIM-002: the final state of a station under repair with no part shows no processing left', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 100, queueCapacity: 10 }),
+        makeFailingStation({
+          cycleSec: 10,
+          timeToFailureSec: 60,
+          repairSec: 30,
+        }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 80 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(result.finalState.stations).toEqual([
+      {
+        elementId: 'm1',
+        status: 'down',
+        remainingSec: null,
+        repairRemainingSec: 10,
+        nextFailureSec: null,
+      },
+    ]);
+  });
+
   it('RN-SIM-015: a part that finishes at the instant of a failure counts at that instant and leaves at the end of the repair', () => {
     const plant = makeLinePlant(
       [
@@ -1811,31 +1897,58 @@ describe('simulateReplication', () => {
   });
 
   it('RN-SIM-020: the bottleneck is the highest active fraction, not the highest utilization', () => {
-    const plant = makeLinePlant(
-      [
-        makeFixedSource({ intervalSec: 10, queueCapacity: 10_000 }),
-        makeFixedStation({ id: 'm2', cycleSec: 52 }),
-        makeBuffer({ params: { capacity: 10 } }),
-        makeFailingStation({
-          id: 'm3',
-          cycleSec: 50,
-          timeToFailureSec: 14_400,
-          repairSec: 3600,
-        }),
-        makeSink(),
-      ],
-      makeScenario({ durationSec: 28_800 }),
-    );
     const options: RunOptions = { limits: testLimits, recordLog: false };
+    const compiled = compilePlant(activeBottleneckPlant, 'base', options);
 
-    const result = requireCompleted(
-      simulateReplication(compilePlant(plant, 'base', options), 0, options),
-    );
+    const result = requireCompleted(simulateReplication(compiled, 0, options));
 
     expect(result.indicators.bottleneckId).toBe('m3');
     expect(itemAt(result.indicators.stations, 0).busyRatio).toBeGreaterThan(
       itemAt(result.indicators.stations, 1).busyRatio,
     );
+  });
+
+  it("RN-SIM-020: the line OEE is the bottleneck's, even when it is not the first station", () => {
+    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const compiled = compilePlant(activeBottleneckPlant, 'base', options);
+
+    const result = requireCompleted(simulateReplication(compiled, 0, options));
+
+    expect(result.indicators.oee).toEqual(
+      itemAt(result.indicators.stations, 1).oee,
+    );
+  });
+
+  it('RN-SIM-020: a station counts its defective finishes, and its quality falls with them', () => {
+    const plant = makeGraphPlant(
+      [
+        makeFixedSource({ intervalSec: 100, queueCapacity: 10 }),
+        makeQualityStation({
+          id: 'm1',
+          cycleSec: 10,
+          defectRate: 1,
+          good: 'snk1',
+          rework: null,
+          scrap: 'scr1',
+        }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'scr1'],
+      ],
+      makeScenario({ durationSec: 300 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(result.indicators.stations).toMatchObject([
+      { finishCount: 2, defectCount: 2, oee: { quality: 0, oee: 0 } },
+    ]);
   });
 
   it('RN-SIM-020: stations with the same active time tie to the first in the plant, whatever the rounding of their ratios', () => {

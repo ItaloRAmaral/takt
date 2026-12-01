@@ -2,8 +2,10 @@ import { catchError } from './catch-error.js';
 import type { LogEvent } from '../../replication/replication-result.js';
 import {
   countUnaccountedParts,
+  eventTimesSec,
   exitShare,
   exitTimesSec,
+  selectDefectFlags,
   selectLogEvents,
   selectPartIds,
   selectConveyorEvents,
@@ -22,10 +24,13 @@ const log: LogEvent[] = [
   { tSec: 40, type: 'arrive', sourceId: 'src1', partId: 3 },
   { tSec: 40, type: 'move', partId: 3, fromId: 'src1', toId: 'm1' },
   { tSec: 45, type: 'fail', stationId: 'm1' },
+  { tSec: 46, type: 'fail', stationId: 'm2' },
+  { tSec: 47, type: 'finish', stationId: 'm2', partId: 4, defective: true },
   { tSec: 48, type: 'repair', stationId: 'm1' },
   { tSec: 49, type: 'conveyorStop', conveyorId: 'cv1' },
   { tSec: 50, type: 'move', partId: 3, fromId: 'm1', toId: 'snk2' },
   { tSec: 50, type: 'conveyorStart', conveyorId: 'cv1' },
+  { tSec: 52, type: 'finish', stationId: 'm2', partId: 5, defective: false },
   { tSec: 55, type: 'conveyorStop', conveyorId: 'cv2' },
 ];
 
@@ -77,6 +82,30 @@ describe('log queries', () => {
       { tSec: 45, type: 'fail', stationId: 'm1' },
       { tSec: 48, type: 'repair', stationId: 'm1' },
     ]);
+  });
+
+  it('eventTimesSec gives the times of one type of event of one station, in order', () => {
+    const times = eventTimesSec(log, 'fail', 'm1');
+
+    expect(times).toEqual([45]);
+  });
+
+  it('selectDefectFlags gives whether the first finishes of a station were defective', () => {
+    const flags = selectDefectFlags(log, 'm2', 2);
+
+    expect(flags).toEqual([true, false]);
+  });
+
+  it('selectDefectFlags keeps only the first finishes asked for', () => {
+    const flags = selectDefectFlags(log, 'm2', 1);
+
+    expect(flags).toEqual([true]);
+  });
+
+  it('selectDefectFlags throws when the station finished fewer parts than asked', () => {
+    const error = catchError(() => selectDefectFlags(log, 'm2', 3));
+
+    expect(error).toBeInstanceOf(Error);
   });
 
   it('selectConveyorEvents keeps the stops and starts of one conveyor, in order', () => {
