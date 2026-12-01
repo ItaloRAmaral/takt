@@ -23,6 +23,7 @@ Atualizado em 26/11/2026.
 | [Medição da D4 e `log`/`exp` do motor (sub-plano 2)](2026-11-18-motor-d4-log-exp.md) | Concluído (18/11/2026) | 18/11/2026 |
 | [Esquema da planta v1 (sub-plano 3)](2026-11-25-esquema-da-planta-v1.md) | Concluído (25/11/2026) | 25/11/2026 |
 | [Núcleo de eventos e linha simples (sub-plano 4)](2026-11-26-motor-nucleo-e-linha-simples.md) | Concluído (26/11/2026) | 26/11/2026 |
+| [Falhas, defeitos, esteira, roteamento e retrabalho (sub-plano 5)](2026-11-26-motor-falhas-defeitos-esteira-roteamento.md) | Concluído (30/11/2026) | 26/11/2026 |
 
 ## Medição do revisor
 
@@ -36,3 +37,4 @@ O revisor fica só se achar o que a autorrevisão não acha. Depois de cinco pla
 | [Medição da D4 e `log`/`exp`](2026-11-18-motor-d4-log-exp.md) | 18/11/2026 | 5 (determinismo do motor) | 6 | 5 / 10 | 1 |
 | [Esquema da planta v1](2026-11-25-esquema-da-planta-v1.md) | 25/11/2026 | 2 e 3 (regras RN; validação da entrada) | 11 | 5 / 13 | 0 |
 | [Núcleo de eventos e linha simples](2026-11-26-motor-nucleo-e-linha-simples.md) | 26/11/2026 | 2 e 5 (regras RN; determinismo do motor) | 7 | 9 / 10 | 0 |
+| [Falhas, defeitos, esteira, roteamento e retrabalho](2026-11-26-motor-falhas-defeitos-esteira-roteamento.md) | 26/11/2026 | 2 e 5 (regras RN; determinismo do motor) | 10 | 4 / 7 | 0 |

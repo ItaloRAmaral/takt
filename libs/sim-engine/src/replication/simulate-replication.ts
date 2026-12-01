@@ -1,106 +1,76 @@
 import { itemAt } from '../collections/item-at.js';
-import { drawTimeSec } from '../distributions/variability.js';
-import { SimulationError } from '../errors/simulation-error.js';
 import {
   createEventQueue,
   nextEventTimeSec,
-  scheduleSlot,
-  slotTimeSec,
   takeNextSlot,
-  type EventQueue,
 } from '../events/event-queue.js';
 import type {
   CompiledElement,
   CompiledPlant,
 } from '../model/compiled-plant.js';
 import { createRandomStream, type RandomStream } from '../rng/mrg32k3a.js';
+import { addWipArea, createSeries, summarizeSeries } from '../stats/series.js';
+import { createTimeWeightedValue } from '../stats/time-weighted.js';
 import {
-  addWipArea,
-  createSeries,
-  recordSeriesExit,
-  summarizeSeries,
-  type SeriesTotals,
-} from '../stats/series.js';
-import {
-  changeTimeWeightedValue,
-  createTimeWeightedValue,
-  timeWeightedAverage,
-  type TimeWeightedValue,
-} from '../stats/time-weighted.js';
-import { chooseInput } from './choose-input.js';
-import type {
-  FinalStation,
-  FinalState,
-  LogEvent,
-  ReplicationIndicators,
-  ReplicationResult,
-  StationStatus,
-} from './replication-result.js';
+  openConveyorEntry,
+  reachConveyorEnd,
+  settleConveyors,
+} from './conveyors.js';
+import { countStuck, describeWaits, findDeadlockCycle } from './deadlock.js';
+import { acceptsHead, hasRoom, moveParts } from './move-parts.js';
+import type { ReplicationResult } from './replication-result.js';
+import { UNDECIDED } from './routing.js';
 import type { RunOptions } from './run-options.js';
-
-type Source = Extract<CompiledElement, { kind: 'source' }>;
-type Station = Extract<CompiledElement, { kind: 'station' }>;
-
-/** How long a station has been in each state, each as a 0 or 1 value. */
-type StatusClock = Readonly<Record<StationStatus, TimeWeightedValue>>;
-
-/** The counters of a replication. */
-interface Counts {
-  exitCount: number;
-  leadTimeSumSec: number;
-}
-
-/** The mutable state of one replication, created once and never shared. */
-interface Run {
-  readonly plant: CompiledPlant;
-  readonly queue: EventQueue;
-  /** The element of each event slot: the sources and stations, in document order. */
-  readonly slotElements: readonly (Source | Station)[];
-  /** The random stream of each event slot. */
-  readonly streams: readonly RandomStream[];
-  /** The event slot of each element, or −1 for buffers and sinks. */
-  readonly slotByElement: readonly number[];
-  /** The parts each element holds, in queue order; sinks hold none. */
-  readonly partsByElement: readonly number[][];
-  /** Since when the next part of each element can move, in seconds; `Infinity` when none. */
-  readonly availableSinceSec: number[];
-  /** When part `n` arrived, at index `n − 1`, in seconds. */
-  readonly arrivalSecByPart: number[];
-  /** When part `n` entered the element that holds it, at index `n − 1`, in seconds. */
-  readonly entrySecByPart: number[];
-  /** The parts in the line. */
-  readonly wip: TimeWeightedValue;
-  /** The totals of each slice of 60 s. */
-  readonly series: SeriesTotals;
-  /** The arrivals of each element; only sources count. */
-  readonly arrivalCountByElement: number[];
-  /** The lost arrivals of each element; only sources count. */
-  readonly lostCountByElement: number[];
-  /** The state clock of each element; only stations change theirs. */
-  readonly statusClockByElement: readonly StatusClock[];
-  readonly counts: Counts;
-  readonly log: LogEvent[] | null;
-}
+import {
+  changeWip,
+  countStep,
+  record,
+  refreshHeadAvailability,
+  scheduleDrawn,
+  type Conveyor,
+  type ConveyorSlot,
+  type DrawnSlot,
+  type Run,
+  type Source,
+  type Station,
+} from './run-state.js';
+import { failStation, finishProcessing, repairStation } from './stations.js';
+import {
+  describeFinalState,
+  summarizeIndicators,
+} from './summarize-replication.js';
 
 /**
  * Runs one replication of a shift: parts arrive at the sources, wait in
  * their queues, are processed one at a time by the stations, wait in the
- * buffers and leave at the sinks (RN-SIM-013, RN-SIM-014). The events of
- * one instant all run first, by kind, then by scheduling order; then the
- * elements with room pull, in document order, until a whole pass moves
- * nothing, and a source queue left above its capacity loses its newest
- * arrival (RN-SIM-018). An event at or after the end of the shift is not
- * processed.
+ * buffers, ride the conveyors and leave at the sinks or the scraps
+ * (RN-SIM-013, RN-SIM-014, RN-SIM-016). Each part chooses where to go by its
+ * element's routing rule when it is ready to leave (RN-SIM-019); at the end
+ * of processing, a station draws whether the part is defective, and a
+ * defective part goes to rework while it has reworks left, then to scrap
+ * (RN-SIM-006). A station with failures fails on the calendar clock from 0,
+ * and nothing enters or leaves it until the repair ends (RN-SIM-015). The
+ * events of one instant all run first, by kind, then by scheduling order;
+ * then the elements with room pull, in document order, until a whole pass
+ * moves nothing; a source queue left above its capacity loses its newest
+ * arrival (RN-SIM-018); and a belt whose first part is at the end stops,
+ * while a stopped belt whose first part left moves again. An event at or
+ * after the end of the shift is not processed.
  *
  * @param plant - The plant, from `compilePlant`.
  * @param replication - The replication number, which picks the substream of
  *   every stream.
  * @param options - The run options: the event limit and whether to log.
- * @returns The indicators, the series of 60 s, the final state and, when
- *   asked, the log.
+ * @returns Either the completed replication, with the indicators, the series
+ *   of 60 s, the final state and, when asked, the log; or, when parts came
+ *   to wait on each other in a cycle, the deadlocked replication, stopped at
+ *   that instant with the cycle and the log so far (RN-SIM-017). The search
+ *   for a cycle runs at the end of every instant in which a station finished,
+ *   a repair ended, a part entered a buffer or a stopped conveyor, or a belt
+ *   stopped, and only when at least two elements are stuck.
  * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` with `limit:
- *   'eventCount'` when the replication would process more events than the
- *   limit.
+ *   'eventCount'` when the replication would process more events and part
+ *   moves than the limit.
  * @throws {RangeError} When `replication` is outside 0 to 2^51 − 1.
  *
  * @example
@@ -111,12 +81,11 @@ export function simulateReplication(
   replication: number,
   options: RunOptions,
 ): ReplicationResult {
-  const run = createRun(plant, replication, options.recordLog);
-  let eventCount = 0;
+  const run = createRun(plant, replication, options);
 
-  run.slotElements.forEach((element, slot) => {
-    if (element.kind === 'source') {
-      scheduleArrival(run, element, slot, 0);
+  run.drawnSlots.forEach(({ kind }, slot) => {
+    if (kind === 'arrival' || kind === 'failure') {
+      scheduleDrawn(run, slot, 0);
     }
   });
 
@@ -124,26 +93,33 @@ export function simulateReplication(
     const tSec = nextEventTimeSec(run.queue);
 
     while (nextEventTimeSec(run.queue) === tSec) {
-      eventCount += 1;
-
-      if (eventCount > options.limits.eventCount) {
-        throw new SimulationError(
-          'SIMULATION_LIMIT_EXCEEDED',
-          { limit: 'eventCount' },
-          `The replication passed the limit of ${String(options.limits.eventCount)} events.`,
-        );
-      }
-
+      countStep(run);
       handleEvent(run, takeNextSlot(run.queue), tSec);
     }
 
     moveParts(run, tSec);
     loseOverflows(run, tSec);
+    settleConveyors(run, tSec);
+
+    const cycle = findDeadlock(run);
+
+    if (cycle.length > 0) {
+      return {
+        outcome: 'deadlocked',
+        replication,
+        deadlock: {
+          tSec,
+          elementIds: cycle.map((index) => itemAt(plant.elements, index).id),
+        },
+        log: run.log,
+      };
+    }
   }
 
   addWipArea(run.series, run.wip.sinceSec, plant.durationSec, run.wip.value);
 
   return {
+    outcome: 'completed',
     replication,
     indicators: summarizeIndicators(run),
     series: summarizeSeries(run.series),
@@ -155,74 +131,311 @@ export function simulateReplication(
 function createRun(
   plant: CompiledPlant,
   replication: number,
-  recordLog: boolean,
+  options: RunOptions,
 ): Run {
-  const slotElements = plant.elements.filter(
-    (element): element is Source | Station =>
-      element.kind === 'source' || element.kind === 'station',
+  const drawnSlots = plant.elements.flatMap(drawnSlotsOf);
+  const conveyors = plant.elements.filter(
+    (element): element is Conveyor => element.kind === 'conveyor',
   );
-
-  return {
+  const conveyorSlots = conveyors.flatMap((element): ConveyorSlot[] => [
+    { kind: 'conveyorExit', element },
+    { kind: 'conveyorSpace', element },
+  ]);
+  const slotIndices = indexSlots(plant, [...drawnSlots, ...conveyorSlots]);
+  const run: Run = {
     plant,
     queue: createEventQueue(
-      slotElements.map(({ kind }) =>
-        kind === 'source' ? 'arrival' : 'finishProcessing',
-      ),
+      [...drawnSlots, ...conveyorSlots].map(({ kind }) => kind),
     ),
-    slotElements,
-    streams: slotElements.map(({ streamStart }) =>
+    sources: plant.elements.filter(
+      (element): element is Source => element.kind === 'source',
+    ),
+    stations: plant.elements.filter(
+      (element): element is Station => element.kind === 'station',
+    ),
+    conveyors,
+    drawnSlots,
+    conveyorSlots,
+    streams: drawnSlots.map(({ streamStart }) =>
       createRandomStream(streamStart, replication),
     ),
-    slotByElement: plant.elements.map((element) =>
-      slotElements.findIndex(({ index }) => index === element.index),
-    ),
+    ...slotIndices,
+    beltRunningByElement: plant.elements.map(() => true),
+    beltSecByElement: plant.elements.map(() => 0),
+    beltSinceSecByElement: plant.elements.map(() => 0),
+    entryOpenByElement: plant.elements.map(() => true),
+    lastEntryBeltSecByElement: plant.elements.map(() => 0),
+    entryBeltSecByPart: [],
+    downByElement: plant.elements.map(() => false),
+    pausedRemainingSecByElement: plant.elements.map(() => 0),
     partsByElement: plant.elements.map(() => []),
     availableSinceSec: plant.elements.map(() => Infinity),
     arrivalSecByPart: [],
     entrySecByPart: [],
+    destinationByPart: [],
+    reworkCountByPart: [],
+    decidedPartByElement: plant.elements.map(() => 0),
+    routingStreams: createRoutingStreams(plant, replication),
+    defectStreams: createDefectStreams(plant, replication),
+    shortestQueueTargetsByElement: plant.elements.map((element) =>
+      'routing' in element && element.routing.rule === 'shortestQueue'
+        ? element.routing.toIndices
+        : [],
+    ),
+    acceptsFromByElement: plant.elements.map(
+      ({ index }) =>
+        (fromIndex: number) =>
+          acceptsHead(run, fromIndex, index),
+    ),
+    hasRoomAt: (index) => hasRoom(run, itemAt(plant.elements, index)),
+    headReworkedAt: (index) => {
+      const head = itemAt(itemAt(run.partsByElement, index), 0);
+
+      return itemAt(run.reworkCountByPart, head - 1) > 0;
+    },
+    stepLimit: options.limits.eventCount,
+    deadlockCheckDue: false,
     wip: createTimeWeightedValue(0),
     series: createSeries(plant.durationSec),
     arrivalCountByElement: plant.elements.map(() => 0),
     lostCountByElement: plant.elements.map(() => 0),
+    finishCountByElement: plant.elements.map(() => 0),
+    defectCountByElement: plant.elements.map(() => 0),
     statusClockByElement: plant.elements.map(() => ({
       busy: createTimeWeightedValue(0),
       blocked: createTimeWeightedValue(0),
       starved: createTimeWeightedValue(1),
+      down: createTimeWeightedValue(0),
     })),
-    counts: { exitCount: 0, leadTimeSumSec: 0 },
-    log: recordLog ? [] : null,
+    counts: {
+      stepCount: 0,
+      exitCount: 0,
+      leadTimeSumSec: 0,
+      scrapCount: 0,
+      reworkCount: 0,
+    },
+    log: options.recordLog ? [] : null,
+  };
+
+  return run;
+}
+
+function drawnSlotsOf(element: CompiledElement): DrawnSlot[] {
+  switch (element.kind) {
+    case 'source':
+      return [
+        {
+          kind: 'arrival',
+          element,
+          time: element.interarrival,
+          streamStart: element.streamStart,
+        },
+      ];
+
+    case 'station': {
+      const finish: DrawnSlot = {
+        kind: 'finishProcessing',
+        element,
+        time: element.cycle,
+        streamStart: element.streamStart,
+      };
+
+      if (element.failure === null) {
+        return [finish];
+      }
+
+      return [
+        finish,
+        {
+          kind: 'failure',
+          element,
+          time: element.failure.timeToFailure,
+          streamStart: element.failure.failureStreamStart,
+        },
+        {
+          kind: 'repair',
+          element,
+          time: element.failure.repairTime,
+          streamStart: element.failure.repairStreamStart,
+        },
+      ];
+    }
+
+    case 'buffer':
+    case 'conveyor':
+    case 'sink':
+    case 'scrap':
+      return [];
+  }
+}
+
+function indexSlots(
+  plant: CompiledPlant,
+  slots: readonly (DrawnSlot | ConveyorSlot)[],
+): Pick<
+  Run,
+  | 'slotByElement'
+  | 'failureSlotByElement'
+  | 'repairSlotByElement'
+  | 'exitSlotByElement'
+  | 'spaceSlotByElement'
+> {
+  const slotByElement = plant.elements.map(() => -1);
+  const failureSlotByElement = plant.elements.map(() => -1);
+  const repairSlotByElement = plant.elements.map(() => -1);
+  const exitSlotByElement = plant.elements.map(() => -1);
+  const spaceSlotByElement = plant.elements.map(() => -1);
+
+  slots.forEach(({ kind, element }, slot) => {
+    switch (kind) {
+      case 'arrival':
+      case 'finishProcessing':
+        slotByElement[element.index] = slot;
+
+        return;
+
+      case 'failure':
+        failureSlotByElement[element.index] = slot;
+
+        return;
+
+      case 'repair':
+        repairSlotByElement[element.index] = slot;
+
+        return;
+
+      case 'conveyorExit':
+        exitSlotByElement[element.index] = slot;
+
+        return;
+
+      case 'conveyorSpace':
+        spaceSlotByElement[element.index] = slot;
+
+        return;
+    }
+  });
+
+  return {
+    slotByElement,
+    failureSlotByElement,
+    repairSlotByElement,
+    exitSlotByElement,
+    spaceSlotByElement,
   };
 }
 
-function handleEvent(run: Run, slot: number, tSec: number): void {
-  const element = itemAt(run.slotElements, slot);
+function createRoutingStreams(
+  plant: CompiledPlant,
+  replication: number,
+): Map<number, RandomStream> {
+  const streams = new Map<number, RandomStream>();
 
-  if (element.kind === 'source') {
-    arrive(run, element, slot, tSec);
+  for (const element of plant.elements) {
+    if ('routing' in element && element.routing.rule === 'byPercentage') {
+      streams.set(
+        element.index,
+        createRandomStream(element.routing.streamStart, replication),
+      );
+    }
+  }
+
+  return streams;
+}
+
+function createDefectStreams(
+  plant: CompiledPlant,
+  replication: number,
+): Map<number, RandomStream> {
+  const streams = new Map<number, RandomStream>();
+
+  for (const element of plant.elements) {
+    if (element.kind === 'station') {
+      streams.set(
+        element.index,
+        createRandomStream(element.defectStreamStart, replication),
+      );
+    }
+  }
+
+  return streams;
+}
+
+function findDeadlock(run: Run): number[] {
+  if (!run.deadlockCheckDue) {
+    return [];
+  }
+
+  run.deadlockCheckDue = false;
+
+  if (countStuck(run) < 2) {
+    return [];
+  }
+
+  return findDeadlockCycle(describeWaits(run));
+}
+
+function handleEvent(run: Run, slot: number, tSec: number): void {
+  const event = run.drawnSlots[slot];
+
+  if (event === undefined) {
+    handleConveyorEvent(
+      run,
+      itemAt(run.conveyorSlots, slot - run.drawnSlots.length),
+      tSec,
+    );
 
     return;
   }
 
-  finishProcessing(run, element, tSec);
+  switch (event.kind) {
+    case 'arrival':
+      arrive(run, event.element, slot, tSec);
+
+      return;
+
+    case 'finishProcessing':
+      finishProcessing(run, event.element, tSec);
+
+      return;
+
+    case 'failure':
+      failStation(run, event.element, tSec);
+
+      return;
+
+    case 'repair':
+      repairStation(run, event.element, tSec);
+
+      return;
+  }
 }
 
-function scheduleArrival(
+function handleConveyorEvent(
   run: Run,
-  source: Source,
-  slot: number,
+  event: ConveyorSlot,
   tSec: number,
 ): void {
-  scheduleSlot(
-    run.queue,
-    slot,
-    tSec + drawTimeSec(source.interarrival, itemAt(run.streams, slot)),
-  );
+  switch (event.kind) {
+    case 'conveyorExit':
+      reachConveyorEnd(run, event.element, tSec);
+
+      return;
+
+    case 'conveyorSpace':
+      openConveyorEntry(run, event.element);
+
+      return;
+  }
 }
 
 function arrive(run: Run, source: Source, slot: number, tSec: number): void {
-  scheduleArrival(run, source, slot, tSec);
+  scheduleDrawn(run, slot, tSec);
   run.arrivalSecByPart.push(tSec);
   run.entrySecByPart.push(tSec);
+  run.entryBeltSecByPart.push(0);
+  run.destinationByPart.push(UNDECIDED);
+  run.reworkCountByPart.push(0);
 
   const partId = run.arrivalSecByPart.length;
 
@@ -231,14 +444,12 @@ function arrive(run: Run, source: Source, slot: number, tSec: number): void {
     itemAt(run.arrivalCountByElement, source.index) + 1;
   changeWip(run, tSec, 1);
   record(run, { tSec, type: 'arrive', sourceId: source.id, partId });
-  refreshHeadAvailability(run, source.index);
+  refreshHeadAvailability(run, source);
 }
 
 function loseOverflows(run: Run, tSec: number): void {
-  for (const element of run.slotElements) {
-    if (element.kind === 'source') {
-      loseOverflow(run, element, tSec);
-    }
+  for (const source of run.sources) {
+    loseOverflow(run, source, tSec);
   }
 }
 
@@ -256,240 +467,5 @@ function loseOverflow(run: Run, source: Source, tSec: number): void {
     itemAt(run.lostCountByElement, source.index) + 1;
   changeWip(run, tSec, -1);
   record(run, { tSec, type: 'lose', sourceId: source.id, partId });
-  refreshHeadAvailability(run, source.index);
-}
-
-function finishProcessing(run: Run, station: Station, tSec: number): void {
-  run.availableSinceSec[station.index] = tSec;
-  changeStatus(run, station, 'blocked', tSec);
-  record(run, {
-    tSec,
-    type: 'finish',
-    stationId: station.id,
-    partId: itemAt(itemAt(run.partsByElement, station.index), 0),
-  });
-}
-
-function moveParts(run: Run, tSec: number): void {
-  let moved = true;
-
-  while (moved) {
-    moved = false;
-
-    for (const element of run.plant.elements) {
-      if (pullInto(run, element, tSec)) {
-        moved = true;
-      }
-    }
-  }
-}
-
-function pullInto(run: Run, element: CompiledElement, tSec: number): boolean {
-  if (element.kind === 'source' || !hasRoom(run, element)) {
-    return false;
-  }
-
-  const fromIndex = chooseInput(element.inputIndices, run.availableSinceSec);
-
-  if (fromIndex === -1) {
-    return false;
-  }
-
-  movePart(run, itemAt(run.plant.elements, fromIndex), element, tSec);
-
-  return true;
-}
-
-function hasRoom(run: Run, element: Exclude<CompiledElement, Source>): boolean {
-  const heldCount = itemAt(run.partsByElement, element.index).length;
-
-  switch (element.kind) {
-    case 'station':
-      return heldCount === 0;
-
-    case 'buffer':
-      return heldCount < element.capacity;
-
-    case 'sink':
-      return true;
-  }
-}
-
-function movePart(
-  run: Run,
-  from: CompiledElement,
-  to: CompiledElement,
-  tSec: number,
-): void {
-  const fromParts = itemAt(run.partsByElement, from.index);
-  const partId = itemAt(fromParts, 0);
-
-  fromParts.shift();
-
-  // A station holds one part, so after it moves the station has none.
-  refreshHeadAvailability(run, from.index);
-
-  if (from.kind === 'station') {
-    changeStatus(run, from, 'starved', tSec);
-  }
-
-  record(run, { tSec, type: 'move', partId, fromId: from.id, toId: to.id });
-
-  if (to.kind === 'sink') {
-    leaveLine(run, partId, tSec);
-
-    return;
-  }
-
-  itemAt(run.partsByElement, to.index).push(partId);
-  run.entrySecByPart[partId - 1] = tSec;
-
-  if (to.kind === 'station') {
-    startProcessing(run, to, partId, tSec);
-  } else {
-    refreshHeadAvailability(run, to.index);
-  }
-}
-
-function startProcessing(
-  run: Run,
-  station: Station,
-  partId: number,
-  tSec: number,
-): void {
-  const slot = itemAt(run.slotByElement, station.index);
-
-  changeStatus(run, station, 'busy', tSec);
-  record(run, { tSec, type: 'start', stationId: station.id, partId });
-  scheduleSlot(
-    run.queue,
-    slot,
-    tSec + drawTimeSec(station.cycle, itemAt(run.streams, slot)),
-  );
-}
-
-function leaveLine(run: Run, partId: number, tSec: number): void {
-  const leadTimeSec = tSec - itemAt(run.arrivalSecByPart, partId - 1);
-
-  run.counts.exitCount += 1;
-  run.counts.leadTimeSumSec += leadTimeSec;
-  recordSeriesExit(run.series, tSec, leadTimeSec);
-  changeWip(run, tSec, -1);
-}
-
-function changeWip(run: Run, tSec: number, change: number): void {
-  addWipArea(run.series, run.wip.sinceSec, tSec, run.wip.value);
-  changeTimeWeightedValue(run.wip, tSec, run.wip.value + change);
-}
-
-function changeStatus(
-  run: Run,
-  station: Station,
-  status: StationStatus,
-  tSec: number,
-): void {
-  const clock = itemAt(run.statusClockByElement, station.index);
-
-  changeTimeWeightedValue(clock.busy, tSec, status === 'busy' ? 1 : 0);
-  changeTimeWeightedValue(clock.blocked, tSec, status === 'blocked' ? 1 : 0);
-  changeTimeWeightedValue(clock.starved, tSec, status === 'starved' ? 1 : 0);
-}
-
-function refreshHeadAvailability(run: Run, index: number): void {
-  const [head] = itemAt(run.partsByElement, index);
-
-  run.availableSinceSec[index] =
-    head === undefined ? Infinity : itemAt(run.entrySecByPart, head - 1);
-}
-
-function record(run: Run, event: LogEvent): void {
-  run.log?.push(event);
-}
-
-function describeFinalState(run: Run): FinalState {
-  const { plant, queue } = run;
-
-  return {
-    parts: plant.elements.flatMap((element) =>
-      itemAt(run.partsByElement, element.index).map((partId) => ({
-        partId,
-        elementId: element.id,
-        arrivalSec: itemAt(run.arrivalSecByPart, partId - 1),
-      })),
-    ),
-    stations: run.slotElements
-      .filter((element) => element.kind === 'station')
-      .map((station): FinalStation => {
-        const slot = itemAt(run.slotByElement, station.index);
-
-        if (itemAt(run.partsByElement, station.index).length === 0) {
-          return {
-            elementId: station.id,
-            status: 'starved',
-            remainingSec: null,
-          };
-        }
-
-        if (itemAt(run.availableSinceSec, station.index) !== Infinity) {
-          return {
-            elementId: station.id,
-            status: 'blocked',
-            remainingSec: null,
-          };
-        }
-
-        return {
-          elementId: station.id,
-          status: 'busy',
-          remainingSec: slotTimeSec(queue, slot) - plant.durationSec,
-        };
-      }),
-    sources: run.slotElements
-      .filter((element) => element.kind === 'source')
-      .map((source) => ({
-        elementId: source.id,
-        nextArrivalSec: slotTimeSec(
-          queue,
-          itemAt(run.slotByElement, source.index),
-        ),
-      })),
-  };
-}
-
-function summarizeIndicators(run: Run): ReplicationIndicators {
-  const { plant, counts } = run;
-  const durationSec = plant.durationSec;
-  const sources = run.slotElements
-    .filter((element) => element.kind === 'source')
-    .map((source) => ({
-      elementId: source.id,
-      arrivalCount: itemAt(run.arrivalCountByElement, source.index),
-      lostArrivalCount: itemAt(run.lostCountByElement, source.index),
-    }));
-
-  return {
-    throughputPerHour: (counts.exitCount * 3600) / durationSec,
-    wipAverage: timeWeightedAverage(run.wip, durationSec),
-    leadTimeAverageSec:
-      counts.exitCount === 0 ? null : counts.leadTimeSumSec / counts.exitCount,
-    arrivalCount: run.arrivalSecByPart.length,
-    lostArrivalCount: sources.reduce(
-      (total, { lostArrivalCount }) => total + lostArrivalCount,
-      0,
-    ),
-    exitCount: counts.exitCount,
-    stations: run.slotElements
-      .filter((element) => element.kind === 'station')
-      .map((station) => {
-        const clock = itemAt(run.statusClockByElement, station.index);
-
-        return {
-          elementId: station.id,
-          busyRatio: timeWeightedAverage(clock.busy, durationSec),
-          blockedRatio: timeWeightedAverage(clock.blocked, durationSec),
-          starvedRatio: timeWeightedAverage(clock.starved, durationSec),
-        };
-      }),
-    sources,
-  };
+  refreshHeadAvailability(run, source);
 }

@@ -21,6 +21,26 @@ export function exitTimesSec(
 }
 
 /**
+ * The share of the parts that left through some exits that left through one
+ * of them.
+ *
+ * @param log - The replication log; `null` is an error of the test.
+ * @param exitId - The exit whose share is wanted.
+ * @param exitIds - Every exit counted.
+ * @returns The share, from 0 to 1.
+ *
+ * @example
+ * const share = exitShare(result.log, 'snkA', ['snkA', 'snkB']);
+ */
+export function exitShare(
+  log: readonly LogEvent[] | null,
+  exitId: string,
+  exitIds: readonly string[],
+): number {
+  return exitTimesSec(log, [exitId]).length / exitTimesSec(log, exitIds).length;
+}
+
+/**
  * The events of one type, in log order.
  *
  * @param log - The replication log; `null` is an error of the test.
@@ -30,11 +50,105 @@ export function exitTimesSec(
  * @example
  * const starts = selectLogEvents(result.log, 'start');
  */
-export function selectLogEvents(
+export function selectLogEvents<Type extends LogEvent['type']>(
   log: readonly LogEvent[] | null,
-  type: LogEvent['type'],
+  type: Type,
+): Extract<LogEvent, { type: Type }>[] {
+  return requireLog(log).filter(
+    (event): event is Extract<LogEvent, { type: Type }> => event.type === type,
+  );
+}
+
+/**
+ * The events of one station, in log order: its starts, finishes, failures
+ * and repairs.
+ *
+ * @param log - The replication log; `null` is an error of the test.
+ * @param stationId - The station id.
+ * @returns The events of that station.
+ *
+ * @example
+ * const events = selectStationEvents(result.log, 'm1');
+ */
+export function selectStationEvents(
+  log: readonly LogEvent[] | null,
+  stationId: string,
 ): LogEvent[] {
-  return requireLog(log).filter((event) => event.type === type);
+  return requireLog(log).filter(
+    (event) => 'stationId' in event && event.stationId === stationId,
+  );
+}
+
+/**
+ * The stops and starts of one conveyor's belt, in log order.
+ *
+ * @param log - The replication log; `null` is an error of the test.
+ * @param conveyorId - The conveyor id.
+ * @returns The events of that conveyor.
+ *
+ * @example
+ * const events = selectConveyorEvents(result.log, 'cv1');
+ */
+export function selectConveyorEvents(
+  log: readonly LogEvent[] | null,
+  conveyorId: string,
+): LogEvent[] {
+  return requireLog(log).filter(
+    (event) => 'conveyorId' in event && event.conveyorId === conveyorId,
+  );
+}
+
+/**
+ * The times of one type of event of one station, in log order.
+ *
+ * @param log - The replication log; `null` is an error of the test.
+ * @param type - The event type to keep.
+ * @param stationId - The station id.
+ * @returns The times, in seconds.
+ *
+ * @example
+ * const failSec = eventTimesSec(result.log, 'fail', 'm1');
+ */
+export function eventTimesSec(
+  log: readonly LogEvent[] | null,
+  type: Extract<LogEvent, { stationId: string }>['type'],
+  stationId: string,
+): number[] {
+  return selectLogEvents(log, type)
+    .filter((event) => event.stationId === stationId)
+    .map(({ tSec }) => tSec);
+}
+
+/**
+ * Whether each of the first finishes of a station came out defective, in log
+ * order.
+ *
+ * @param log - The replication log; `null` is an error of the test.
+ * @param stationId - The station id.
+ * @param count - How many finishes to read.
+ * @returns One flag per finish, `count` of them.
+ * @throws {Error} When the station finished fewer than `count` parts, so a
+ *   comparison never passes on two short lists.
+ *
+ * @example
+ * const flags = selectDefectFlags(result.log, 'm1', 10);
+ */
+export function selectDefectFlags(
+  log: readonly LogEvent[] | null,
+  stationId: string,
+  count: number,
+): boolean[] {
+  const flags = selectLogEvents(log, 'finish')
+    .filter((event) => event.stationId === stationId)
+    .map(({ defective }) => defective);
+
+  if (flags.length < count) {
+    throw new Error(
+      `The station ${stationId} finished ${String(flags.length)} parts, fewer than ${String(count)}.`,
+    );
+  }
+
+  return flags.slice(0, count);
 }
 
 /**
@@ -49,7 +163,7 @@ export function selectLogEvents(
  */
 export function selectPartIds(
   log: readonly LogEvent[] | null,
-  type: LogEvent['type'],
+  type: Extract<LogEvent, { partId: number }>['type'],
 ): number[] {
   return selectLogEvents(log, type).map(({ partId }) => partId);
 }

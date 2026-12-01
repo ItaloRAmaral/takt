@@ -2,7 +2,7 @@
 
 > **Resumo.** O motor é determinístico com semente fixa, e a cena 3D só reproduz o que ele calculou. Os indicadores vêm de replicações, com média e intervalo de confiança. O roteamento entre elementos segue regras definidas pelo usuário.
 
-Atualizado em 25/11/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md).
+Atualizado em 30/11/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md).
 
 ### RN-SIM-001: Determinismo
 
@@ -42,7 +42,7 @@ Atualizado em 25/11/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-repr
 
 ### RN-SIM-006: Limite de retrabalho
 
-- **Enunciado:** cada peça tem um único contador de retrabalhos, somado em todas as estações por onde passa. O limite é o número de retrabalhos permitidos: uma peça que sai defeituosa depois de já ter usado todos eles vai para o refugo. A regra por qualidade tem três saídas: boa, retrabalho (opcional) e refugo, esta sempre um elemento de refugo. Enquanto o contador estiver abaixo do limite, a peça defeituosa vai para o retrabalho, e o contador sobe nesse envio; sem saída de retrabalho, ela vai direto para o refugo. Em cada passagem vale a taxa de defeito da estação onde a peça é processada.
+- **Enunciado:** cada peça tem um único contador de retrabalhos, somado em todas as estações por onde passa. O limite é o número de retrabalhos permitidos: uma peça que sai defeituosa depois de já ter usado todos eles vai para o refugo. A regra por qualidade tem três saídas: boa, retrabalho (opcional) e refugo, esta sempre um elemento de refugo. Enquanto o contador estiver abaixo do limite, a peça defeituosa vai para o retrabalho, e o contador sobe nesse envio, no fim do processamento em que a regra manda a peça ao retrabalho; sem saída de retrabalho, ela vai direto para o refugo. Em cada passagem vale a taxa de defeito da estação onde a peça é processada.
 - **Origem:** PDR-0014; saídas da regra por qualidade e teto: PDR-0022.
 - **Exemplo:** com limite 2, uma peça defeituosa pela terceira vez vira refugo, mesmo que os defeitos tenham sido em estações diferentes (1 na M1 e 2 na M2). Com probabilidade de defeito p, a chance de refugo é p³ e a peça é processada no máximo 3 vezes.
 - **Quando violada:** é um invariante do motor.
@@ -77,7 +77,7 @@ Origem: [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md). Base: [p
 
 ### RN-SIM-010: Comparação justa de cenários
 
-- **Enunciado:** dois cenários só são comparados se usarem o mesmo modo, a mesma semente, o mesmo aquecimento e a mesma duração. Cada fonte e cada estação tem a própria sequência de números aleatórios (números aleatórios comuns), para que a diferença venha do que mudou e não do sorteio.
+- **Enunciado:** dois cenários só são comparados se usarem o mesmo modo, a mesma semente, o mesmo aquecimento e a mesma duração. Cada elemento tem uma sequência própria de números aleatórios por propósito (chegada, ciclo, falha, reparo, defeito, roteamento) (números aleatórios comuns), para que a diferença venha do que mudou e não do sorteio.
 - **Origem:** PDR-0020; números aleatórios comuns aprovados na discussão do motor.
 - **Exemplo:** ao reduzir o tempo de M3, as falhas de M1 acontecem nos mesmos instantes nos dois cenários.
 - **Quando violada:** a comparação é bloqueada, com o motivo.
@@ -118,7 +118,7 @@ Origem: [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md). Base: [pesquisa
 
 ### RN-SIM-015: Falhas no relógio de calendário
 
-- **Enunciado:** o tempo até a falha conta desde o fim do reparo anterior, com a máquina trabalhando ou parada. O MTBF é o tempo de funcionamento, e a disponibilidade esperada é MTBF/(MTBF + MTTR). Tempo até a falha e tempo de reparo são distribuições, como o ciclo. Se a falha acontece durante o processamento, a peça termina o tempo que faltava depois do reparo. Durante o reparo, nenhuma peça entra nem sai da máquina.
+- **Enunciado:** o tempo até a falha conta desde o fim do reparo anterior, com a máquina trabalhando ou parada. O MTBF é o tempo de funcionamento, e a disponibilidade esperada é MTBF/(MTBF + MTTR). Tempo até a falha e tempo de reparo são distribuições, como o ciclo. A primeira falha conta desde o instante 0, com a máquina recém-reparada. Se a falha acontece durante o processamento, a peça termina o tempo que faltava depois do reparo. Durante o reparo, nenhuma peça entra nem sai da máquina: uma peça terminada fica na máquina até o fim do reparo.
 - **Origem:** PDR-0022.
 - **Exemplo:** MTBF de 240 min e MTTR de 15 min dão disponibilidade de 94,1% em regime estável.
 - **Quando violada:** é um invariante do motor.
@@ -134,14 +134,37 @@ Origem: [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md). Base: [pesquisa
 
 ### RN-SIM-017: Linha travada
 
-- **Enunciado:** se peças bloqueadas passam a esperar umas pelas outras em ciclo, sem saída possível, a execução para. O resultado mostra os elementos do ciclo e o instante, informa quantas replicações travaram e não mostra indicadores; nunca se faz a média só das replicações que não travaram.
+- **Enunciado:** se peças bloqueadas passam a esperar umas pelas outras em ciclo, sem saída possível, a execução para. Um elemento está preso quando não tem vaga e a peça da frente está pronta para sair, mas nenhum destino possível dela tem vaga: a estação bloqueada, o buffer cheio, a esteira parada sem vaga. Uma máquina em reparo não conta como presa, porque volta a andar: a trava é detectada quando o reparo acaba. Os elementos que só esperam pelo ciclo, sem fazer parte dele, não aparecem no resultado. O resultado mostra os elementos do ciclo e o instante, informa quantas replicações travaram e não mostra indicadores; nunca se faz a média só das replicações que não travaram.
 - **Origem:** PDR-0022.
 - **Exemplo:** "A linha travou em 2h13: M1 e RW esperam uma pela outra (7 de 30 replicações)."
 - **Quando violada:** `PLANT_DEADLOCK`.
 
 ### RN-SIM-018: Ordem no mesmo instante e de onde se puxa
 
-- **Enunciado:** num mesmo instante, um fim de processamento vem antes de uma chegada, e a vaga que ele libera serve à chegada daquele instante. A primeira chegada de uma fonte acontece depois do primeiro intervalo sorteado, não no instante 0. Uma replicação cobre do instante 0 até a duração, sem ela: um evento exatamente no fim não acontece. Todo elemento com mais de uma entrada (estação, buffer ou expedição) puxa a peça que espera há mais tempo; no empate, a da conexão que vem primeiro na planta. O retrabalho na frente no empate (RN-SIM-014) vale antes da ordem das conexões.
-- **Origem:** ADR-0011 (item 3) e PDR-0022 (item 3); decisão do fundador em 26/11/2026.
+- **Enunciado:** num mesmo instante, um fim de processamento vem antes de uma chegada, e a vaga que ele libera serve à chegada daquele instante. A primeira chegada de uma fonte acontece depois do primeiro intervalo sorteado, não no instante 0. Uma replicação cobre do instante 0 até a duração, sem ela: um evento exatamente no fim não acontece. Todo elemento com mais de uma entrada (estação, buffer ou expedição) puxa a peça que espera há mais tempo; no empate, a da conexão que vem primeiro na planta. O retrabalho na frente no empate (RN-SIM-014) vale antes da ordem das conexões; peça retrabalhada é a que tem o contador de retrabalho acima de 0 (RN-SIM-006).
+- **Origem:** ADR-0011 (item 3) e PDR-0022 (item 3); decisões do fundador em 26/11/2026 (ordem das conexões; peça retrabalhada pelo contador).
 - **Exemplo:** a estação termina às 60 s com a fila da fonte cheia, e a chegada das 60 s entra na fila. Duas fontes têm peças esperando desde 60 s: a estação puxa a da fonte cuja conexão vem primeiro.
 - **Quando violada:** é um invariante do motor.
+
+### RN-SIM-019: Roteamento na execução
+
+- **Enunciado:** a peça escolhe o destino quando fica pronta para sair do elemento: no fim do processamento, na estação; ao chegar à frente da fila, na fonte e no buffer; ao chegar ao fim, na esteira. Escolhe uma vez em cada passagem pelo elemento.
+  - **Por qualidade:** a peça boa vai à saída boa; a defeituosa vai ao retrabalho enquanto o contador estiver abaixo do limite e houver saída de retrabalho, senão ao refugo (RN-SIM-006).
+  - **Por percentual:** a peça sorteia o destino uma vez e espera por ele, mesmo que outro destino tenha vaga, para que os percentuais valham.
+  - **Fila mais curta:** a peça escolhe na hora de andar, entre os destinos com vaga naquele instante, o que guarda menos peças: no buffer, as peças; na estação, 0 ou 1, contando a peça bloqueada; na esteira, as peças na correia; na expedição e no refugo, 0. No empate, vale a ordem das conexões de saída na planta.
+- **Origem:** PDR-0014 e PDR-0022; decisões do fundador em 26/11/2026 (fila mais curta; espera pelo destino sorteado).
+- **Exemplo:** uma fonte com fila mais curta para duas estações livres manda a primeira peça à estação da primeira conexão e a segunda à outra. Com 70/30, a peça que sorteou a linha A espera a linha A abrir vaga.
+- **Quando violada:** é um invariante do motor.
+
+### RN-SIM-020: OEE e gargalo
+
+- **Enunciado:** o OEE de cada estação é D × P × Q, no turno de duração T:
+  - **disponibilidade** D = (T − tempo em reparo) / T;
+  - **desempenho** P = tempo de ciclo ideal × peças terminadas / (T − tempo em reparo), sem teto em 1: faminto e bloqueado viram perda de desempenho;
+  - **qualidade** Q = peças terminadas sem defeito / peças terminadas na estação: a peça mandada ao retrabalho conta como perda onde o defeito ocorreu (qualidade de primeira passagem);
+  - **OEE** = D × P × Q = tempo de ciclo ideal × peças terminadas sem defeito / T. Sem nenhuma peça terminada, Q fica vazio e o OEE é 0; sem tempo disponível, P fica vazio e o OEE é 0.
+  - O **gargalo** é a estação de maior fração ativa (processando ou em reparo), com empate para a primeira na planta. O OEE da linha é o do gargalo. Sem estação, não há gargalo nem OEE da linha.
+- **Origem:** PDR-0022, item 8; decisão do fundador em 26/11/2026; qualidade de primeira passagem da [OEE.com](https://oee.com/oee-glossary); fração ativa de [Roser, Nakano e Tanaka (2001)](https://www.allaboutlean.com/wp-content/uploads/2014/05/2001_Roser_WSC-A-Practical-Bottleneck-Detection-Method_Preprint.pdf).
+- **Exemplo:** estação com 60 s em reparo num turno de 400 s, duas peças terminadas, ciclo ideal de 80 s e nenhum defeito: D = 0,85, P = 160/340 ≈ 0,47, Q = 1, OEE = 0,4.
+- **Quando violada:** não se aplica (definição de indicador).
+- **Em aberto:** a incerteza do gargalo entre replicações (sub-plano 6 do motor).

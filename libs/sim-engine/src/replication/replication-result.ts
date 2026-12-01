@@ -1,3 +1,4 @@
+import type { StationOee } from '../stats/oee.js';
 import type { SeriesSlice } from '../stats/series.js';
 
 /**
@@ -8,7 +9,15 @@ import type { SeriesSlice } from '../stats/series.js';
  * - `lose`: the source queue was full, so the arrived part is lost.
  * - `move`: a part moves from one element to the next.
  * - `start`: a station starts processing a part.
- * - `finish`: a station finishes a part, which waits there until it moves.
+ * - `finish`: a station finishes a part, defective or not, which waits there
+ *   until it moves.
+ * - `fail`: a station fails; nothing enters or leaves it until the repair.
+ * - `repair`: the repair of a station ends.
+ * - `conveyorStop`: a conveyor's belt stops, because its first part is at the
+ *   end and cannot leave.
+ * - `conveyorStart`: the belt moves again, because that part left.
+ *
+ * A belt that stops and starts again at the same instant logs neither.
  */
 export type LogEvent =
   | {
@@ -26,16 +35,35 @@ export type LogEvent =
     }
   | {
       readonly tSec: number;
-      readonly type: 'start' | 'finish';
+      readonly type: 'start';
       readonly stationId: string;
       readonly partId: number;
+    }
+  | {
+      readonly tSec: number;
+      readonly type: 'finish';
+      readonly stationId: string;
+      readonly partId: number;
+      /** Whether the part came out defective (RN-SIM-006). */
+      readonly defective: boolean;
+    }
+  | {
+      readonly tSec: number;
+      readonly type: 'fail' | 'repair';
+      readonly stationId: string;
+    }
+  | {
+      readonly tSec: number;
+      readonly type: 'conveyorStop' | 'conveyorStart';
+      readonly conveyorId: string;
     };
 
 /**
  * What a station is doing: processing a part, holding a finished part that
- * cannot move on, or waiting for a part (RN-SIM-014).
+ * cannot move on, waiting for a part (RN-SIM-014), or under repair
+ * (RN-SIM-015).
  */
-export type StationStatus = 'busy' | 'blocked' | 'starved';
+export type StationStatus = 'busy' | 'blocked' | 'starved' | 'down';
 
 /** A part still in the line at the end of the replication. */
 export interface PartInLine {
@@ -45,6 +73,8 @@ export interface PartInLine {
   readonly elementId: string;
   /** When it arrived at its source, in seconds. */
   readonly arrivalSec: number;
+  /** How many times it was sent to rework (RN-SIM-006). */
+  readonly reworkCount: number;
 }
 
 /** A station at the end of the replication. */
@@ -53,8 +83,33 @@ export interface FinalStation {
   readonly elementId: string;
   /** What it is doing. */
   readonly status: StationStatus;
-  /** How long the part in process still needs, in seconds; `null` unless busy. */
+  /**
+   * How long the part in process still needs, in seconds, also when the
+   * station is under repair; `null` when it holds no part in process.
+   */
   readonly remainingSec: number | null;
+  /** How long the repair still takes, in seconds; `null` unless down. */
+  readonly repairRemainingSec: number | null;
+  /**
+   * When the next failure happens, in seconds, at or after the end; `null`
+   * for a station without failures or under repair.
+   */
+  readonly nextFailureSec: number | null;
+}
+
+/** A conveyor at the end of the replication (RN-SIM-016). */
+export interface FinalConveyor {
+  /** The conveyor id. */
+  readonly elementId: string;
+  /** Whether the belt is moving. */
+  readonly running: boolean;
+  /**
+   * The seconds of belt movement each part still needs to reach the end,
+   * from the front to the back; 0 for a part at the end.
+   */
+  readonly partRemainingSec: readonly number[];
+  /** The seconds of belt movement until a part may enter; 0 when one may now. */
+  readonly nextEntryInSec: number;
 }
 
 /** A source at the end of the replication. */
@@ -74,6 +129,8 @@ export interface FinalState {
   readonly parts: readonly PartInLine[];
   /** Every station. */
   readonly stations: readonly FinalStation[];
+  /** Every conveyor. */
+  readonly conveyors: readonly FinalConveyor[];
   /** Every source. */
   readonly sources: readonly FinalSource[];
 }
@@ -88,6 +145,14 @@ export interface StationIndicators {
   readonly blockedRatio: number;
   /** Waiting for a part. */
   readonly starvedRatio: number;
+  /** Under repair, whatever it held (RN-SIM-015). */
+  readonly downRatio: number;
+  /** The parts it finished, defective ones and rework passes included. */
+  readonly finishCount: number;
+  /** The finished parts that came out defective. */
+  readonly defectCount: number;
+  /** The OEE and its factors (RN-SIM-020). */
+  readonly oee: StationOee;
 }
 
 /** The arrivals of one source. */
@@ -106,7 +171,7 @@ export interface ReplicationIndicators {
   readonly throughputPerHour: number;
   /**
    * The time-weighted average of the parts in the line: source queues,
-   * buffers and stations, blocked ones included (RN-SIM-013).
+   * buffers, stations, blocked ones included, and conveyors (RN-SIM-013).
    */
   readonly wipAverage: number;
   /**
@@ -120,14 +185,27 @@ export interface ReplicationIndicators {
   readonly lostArrivalCount: number;
   /** The parts that left at the sinks. */
   readonly exitCount: number;
+  /** The parts that left at the scraps. */
+  readonly scrapCount: number;
+  /** The parts sent to rework (RN-SIM-006). */
+  readonly reworkCount: number;
   /** Every station, in document order. */
   readonly stations: readonly StationIndicators[];
+  /**
+   * The station with the highest active fraction, processing or under
+   * repair; `null` without stations (RN-SIM-020).
+   */
+  readonly bottleneckId: string | null;
+  /** The line's OEE: the bottleneck's; `null` without stations. */
+  readonly oee: StationOee | null;
   /** Every source, in document order. */
   readonly sources: readonly SourceIndicators[];
 }
 
-/** What one replication gives. */
-export interface ReplicationResult {
+/** What a replication that ran to the end of the shift gives. */
+export interface CompletedReplication {
+  /** The replication ran to the end. */
+  readonly outcome: 'completed';
   /** The replication number, which picks the substream of every stream. */
   readonly replication: number;
   /** The indicators over the whole shift. */
@@ -139,3 +217,29 @@ export interface ReplicationResult {
   /** Every step, when the run asked for the log; `null` otherwise. */
   readonly log: readonly LogEvent[] | null;
 }
+
+/** Where and when the line deadlocked (RN-SIM-017). */
+export interface Deadlock {
+  /** The instant the cycle formed, in seconds. */
+  readonly tSec: number;
+  /** The elements of the cycle, in the order of the plant document. */
+  readonly elementIds: readonly string[];
+}
+
+/**
+ * What a replication whose parts came to wait on each other in a cycle
+ * gives: it stopped at that instant, with no indicators (RN-SIM-017).
+ */
+export interface DeadlockedReplication {
+  /** The replication stopped at a deadlock. */
+  readonly outcome: 'deadlocked';
+  /** The replication number, which picks the substream of every stream. */
+  readonly replication: number;
+  /** The cycle and its instant. */
+  readonly deadlock: Deadlock;
+  /** Every step up to the deadlock, when asked; `null` otherwise. */
+  readonly log: readonly LogEvent[] | null;
+}
+
+/** What one replication gives: it completed or it deadlocked. */
+export type ReplicationResult = CompletedReplication | DeadlockedReplication;

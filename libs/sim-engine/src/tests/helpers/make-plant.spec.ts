@@ -3,10 +3,13 @@ import {
   makeBuffer,
   makeConveyor,
   makeDefaultLinePlant,
+  makeFailingStation,
   makeFixedSource,
+  makeGraphPlant,
   makeFixedStation,
   makeLinePlant,
   makePlant,
+  makeQualityStation,
   makeScenario,
   makeScrap,
   makeSink,
@@ -21,6 +24,119 @@ describe('engine test plants', () => {
     const validation = validatePlant(plant);
 
     expect(validation.valid).toBe(true);
+  });
+
+  it('makeGraphPlant builds a valid plant with the links in the given order', () => {
+    const plant = makeGraphPlant(
+      [
+        makeSource({ routing: { rule: 'shortestQueue' } }),
+        makeStation({ id: 'mA' }),
+        makeStation({ id: 'mB' }),
+        makeSink(),
+      ],
+      [
+        ['src1', 'mB'],
+        ['src1', 'mA'],
+        ['mA', 'snk1'],
+        ['mB', 'snk1'],
+      ],
+      makeScenario({ durationSec: 600 }),
+    );
+
+    const validation = validatePlant(plant);
+
+    expect(validation).toMatchObject({
+      valid: true,
+      plant: {
+        connections: [
+          { id: 'c1', from: 'src1', to: 'mB', kind: 'direct' },
+          { id: 'c2', from: 'src1', to: 'mA', kind: 'direct' },
+          { id: 'c3', from: 'mA', to: 'snk1', kind: 'direct' },
+          { id: 'c4', from: 'mB', to: 'snk1', kind: 'direct' },
+        ],
+        scenarios: [{ durationH: 600 / 3600 }],
+      },
+    });
+  });
+
+  it('makeFailingStation builds a station with fixed cycle, time to failure and repair', () => {
+    const station = makeFailingStation({
+      id: 'm2',
+      cycleSec: 80,
+      timeToFailureSec: 150,
+      repairSec: 30,
+    });
+
+    const fields = { id: station.id, params: station.params };
+
+    expect(fields).toEqual({
+      id: 'm2',
+      params: {
+        cycle: { dist: 'fixed', valueSec: 80 },
+        idealCycleSec: 80,
+        defectRate: 0,
+        failure: {
+          timeToFailure: { dist: 'fixed', valueSec: 150 },
+          repairTime: { dist: 'fixed', valueSec: 30 },
+        },
+      },
+    });
+  });
+
+  it('makeFailingStation defaults to the id m1', () => {
+    const station = makeFailingStation({
+      cycleSec: 80,
+      timeToFailureSec: 150,
+      repairSec: 30,
+    });
+
+    const id = station.id;
+
+    expect(id).toBe('m1');
+  });
+
+  it('makeQualityStation builds a station that a valid plant accepts', () => {
+    const plant = makeGraphPlant(
+      [
+        makeSource(),
+        makeQualityStation({
+          id: 'm1',
+          cycleSec: 10,
+          defectRate: 0.25,
+          good: 'snk1',
+          rework: 'm2',
+          scrap: 'scr1',
+        }),
+        makeStation({ id: 'm2' }),
+        makeSink(),
+        makeScrap(),
+      ],
+      [
+        ['src1', 'm1'],
+        ['m1', 'snk1'],
+        ['m1', 'm2'],
+        ['m1', 'scr1'],
+        ['m2', 'snk1'],
+      ],
+    );
+
+    const validation = validatePlant(plant);
+
+    expect(validation.valid).toBe(true);
+    expect(plant.elements[1]).toMatchObject({
+      params: {
+        cycle: { dist: 'fixed', valueSec: 10 },
+        idealCycleSec: 10,
+        defectRate: 0.25,
+        failure: null,
+      },
+      routing: {
+        rule: 'byQuality',
+        good: 'snk1',
+        rework: 'm2',
+        scrap: 'scr1',
+      },
+    });
   });
 
   it('makeLinePlant builds a valid line connected in the given order', () => {

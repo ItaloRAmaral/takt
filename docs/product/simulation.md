@@ -2,7 +2,7 @@
 
 > **Resumo.** O motor é o principal ativo técnico: simulação de eventos discretos, determinística com semente fixa, com replicações e intervalo de confiança. A cena 3D só reproduz o log de eventos. Antes de aparecer em aula, o motor precisa reproduzir resultados conhecidos da literatura.
 
-Atualizado em 26/11/2026 · Decisões: [PDR-0008](../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md) · Regras: [rules/simulation.md](rules/simulation.md).
+Atualizado em 30/11/2026 · Decisões: [PDR-0008](../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md) · Regras: [rules/simulation.md](rules/simulation.md).
 
 ## Como funciona
 
@@ -37,9 +37,10 @@ O usuário escolhe; cada modo é explicado na interface ([PDR-0020](../pdr/0020-
 - **WIP:** peças no sistema, em média.
 - **Lead time:** tempo médio de uma peça da chegada à fonte até a expedição, contando a espera na fila da fonte (RN-SIM-013). Conta só as peças que saíram no turno: as que ainda estão na linha no fim ficam de fora (o turno corta o tempo delas), e o indicador é vazio quando nenhuma saiu. A interface diz isso no marco 2.
 - **Utilização:** fração do tempo em que cada estação está processando.
-- **OEE** = D × P × Q: disponibilidade (tempo produzindo / tempo planejado), desempenho (ritmo real / ritmo ideal) e qualidade (peças boas / total).
-- **Gargalo:** a estação de maior fração ativa (processando ou em reparo), com a incerteza entre replicações; só a utilização (processando) aponta a estação errada quando há falhas (ver a [pesquisa do modelo de fluxo](../research/modelo-de-fluxo-da-planta.md)). Definição fechada no sub-plano 5 do motor.
+- **OEE** de cada estação = D × P × Q ([RN-SIM-020](rules/simulation.md)): disponibilidade D = (T − tempo em reparo) / T; desempenho P = ciclo ideal × peças terminadas / (T − tempo em reparo), com faminto e bloqueado como perda de desempenho; qualidade Q = peças sem defeito / peças terminadas, contando o retrabalho como perda (primeira passagem). O OEE da linha é o do gargalo. Só esta definição de D reproduz MTBF/(MTBF + MTTR) no caso de validação; a leitura da ISO 22400-2 pelos fornecedores (tempo processando / tempo planejado) pune o faminto ([pesquisa da literatura do motor](../research/literatura-do-motor.md)).
+- **Gargalo:** a estação de maior fração ativa (processando ou em reparo), com empate para a primeira na planta ([RN-SIM-020](rules/simulation.md)), e a incerteza entre replicações; só a utilização (processando) aponta a estação errada quando há falhas (ver a [pesquisa do modelo de fluxo](../research/modelo-de-fluxo-da-planta.md)).
 - **Pedidos não atendidos:** chegadas perdidas com a fila da fonte cheia (RN-SIM-013).
+- **Refugo e retrabalho:** peças que foram ao refugo e envios ao retrabalho (RN-SIM-006).
 
 Todos com média e intervalo de confiança de 95%.
 

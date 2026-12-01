@@ -24,7 +24,7 @@ export function sumTimeInWindowSec(
   const lostIds = new Set(selectPartIds(log, 'lose'));
   const exitSecById = new Map(
     selectLogEvents(log, 'move')
-      .filter((event) => event.type === 'move' && sinkIds.includes(event.toId))
+      .filter(({ toId }) => sinkIds.includes(toId))
       .map(({ partId, tSec }) => [partId, tSec]),
   );
 

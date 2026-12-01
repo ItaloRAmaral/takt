@@ -1,4 +1,5 @@
 import {
+  cancelSlot,
   createEventQueue,
   scheduleSlot,
   takeNextSlot,
@@ -12,11 +13,23 @@ export interface ScheduledEvent {
   readonly kind: EventKind;
   /** When the event happens, in seconds. */
   readonly tSec: number;
+  /** Whether the event is cancelled after every event is scheduled. */
+  readonly cancelled?: boolean;
 }
 
+const KIND_ORDER: readonly EventKind[] = [
+  'finishProcessing',
+  'repair',
+  'failure',
+  'conveyorExit',
+  'conveyorSpace',
+  'arrival',
+];
+
 /**
- * Creates a queue with one slot per event and schedules slot `i` at the time
- * of event `i`, in the order of the list.
+ * Creates a queue with one slot per event, schedules slot `i` at the time of
+ * event `i`, in the order of the list, and then cancels the slots of the
+ * cancelled events, in the order of the list.
  *
  * @param events - The events, in scheduling order.
  * @returns The queue with every slot scheduled.
@@ -29,6 +42,12 @@ export function scheduleSlots(events: readonly ScheduledEvent[]): EventQueue {
 
   events.forEach(({ tSec }, slot) => {
     scheduleSlot(queue, slot, tSec);
+  });
+
+  events.forEach(({ cancelled }, slot) => {
+    if (cancelled === true) {
+      cancelSlot(queue, slot);
+    }
   });
 
   return queue;
@@ -59,8 +78,9 @@ export function takeAllSlots(queue: EventQueue): number[] {
 
 /**
  * The order a queue must give the slots of {@link scheduleSlots}, computed
- * without a heap: by time, then the end of processing before the arrival,
- * then scheduling order (the stable sort keeps the list order).
+ * without a heap: the cancelled events left out, then by time, then by kind
+ * (end of processing, repair, failure, conveyor exit, conveyor space,
+ * arrival), then scheduling order (the stable sort keeps the list order).
  *
  * @param events - The events, in scheduling order.
  * @returns The slots, in the order they must be taken.
@@ -71,11 +91,11 @@ export function takeAllSlots(queue: EventQueue): number[] {
 export function sortSlotsByEventOrder(
   events: readonly ScheduledEvent[],
 ): number[] {
-  const rank = (kind: EventKind): number =>
-    kind === 'finishProcessing' ? 0 : 1;
+  const rank = (kind: EventKind): number => KIND_ORDER.indexOf(kind);
 
   return events
     .map((event, slot) => ({ ...event, slot }))
+    .filter(({ cancelled }) => cancelled !== true)
     .sort((a, b) => a.tSec - b.tSec || rank(a.kind) - rank(b.kind))
     .map(({ slot }) => slot);
 }

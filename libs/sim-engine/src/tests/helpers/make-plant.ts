@@ -269,6 +269,38 @@ export function makeLinePlant(
 }
 
 /**
+ * A plant with the given elements and one connection per link, in the order
+ * of the links. Elements are placed two cells apart, twenty to a row.
+ *
+ * @param elements - The elements, in document order.
+ * @param links - The connections, as `[from, to]` element ids.
+ * @param scenario - The plant's only scenario.
+ * @returns The plant.
+ *
+ * @example
+ * const plant = makeGraphPlant([makeSource(), makeStation(), makeSink()], [['src1', 'm1'], ['m1', 'snk1']]);
+ */
+export function makeGraphPlant(
+  elements: readonly PlantElement[],
+  links: readonly (readonly [string, string])[],
+  scenario: Scenario = makeScenario(),
+): Plant {
+  return makePlant({
+    elements: elements.map((element, i) => ({
+      ...element,
+      pos: [(2 * i) % 40, 2 * Math.floor((2 * i) / 40)],
+    })),
+    connections: links.map(([from, to], i) => ({
+      id: `c${String(i + 1)}`,
+      from,
+      to,
+      kind: 'direct',
+    })),
+    scenarios: [scenario],
+  });
+}
+
+/**
  * A source whose parts arrive at a fixed interval.
  *
  * @param fields - The interval, the queue capacity and, optionally, the id.
@@ -313,6 +345,72 @@ export function makeFixedStation(fields: {
       cycle: { dist: 'fixed', valueSec: fields.cycleSec },
     },
   };
+}
+
+/**
+ * A station with fixed cycle, time to failure and repair times, an ideal
+ * cycle equal to its cycle and no defects.
+ *
+ * @param fields - The times in seconds and, optionally, the id.
+ * @returns The station.
+ *
+ * @example
+ * const station = makeFailingStation({ cycleSec: 80, timeToFailureSec: 150, repairSec: 30 });
+ */
+export function makeFailingStation(fields: {
+  readonly id?: string;
+  readonly cycleSec: number;
+  readonly timeToFailureSec: number;
+  readonly repairSec: number;
+}): StationElement {
+  return makeStation({
+    id: fields.id ?? 'm1',
+    params: {
+      cycle: { dist: 'fixed', valueSec: fields.cycleSec },
+      idealCycleSec: fields.cycleSec,
+      defectRate: 0,
+      failure: {
+        timeToFailure: { dist: 'fixed', valueSec: fields.timeToFailureSec },
+        repairTime: { dist: 'fixed', valueSec: fields.repairSec },
+      },
+    },
+  });
+}
+
+/**
+ * A station with a fixed cycle, an ideal cycle equal to it, a defect rate
+ * and a quality rule (RN-SIM-004, RN-SIM-006), with no failures.
+ *
+ * @param fields - The id, the cycle in seconds, the defect rate and the
+ *   rule's exits (`rework` is `null` for no rework exit).
+ * @returns The station.
+ *
+ * @example
+ * const station = makeQualityStation({ id: 'm1', cycleSec: 10, defectRate: 1, good: 'snk1', rework: null, scrap: 'scr1' });
+ */
+export function makeQualityStation(fields: {
+  readonly id: string;
+  readonly cycleSec: number;
+  readonly defectRate: number;
+  readonly good: string;
+  readonly rework: string | null;
+  readonly scrap: string;
+}): StationElement {
+  return makeStation({
+    id: fields.id,
+    params: {
+      cycle: { dist: 'fixed', valueSec: fields.cycleSec },
+      idealCycleSec: fields.cycleSec,
+      defectRate: fields.defectRate,
+      failure: null,
+    },
+    routing: {
+      rule: 'byQuality',
+      good: fields.good,
+      rework: fields.rework,
+      scrap: fields.scrap,
+    },
+  });
 }
 
 /**

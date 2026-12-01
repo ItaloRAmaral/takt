@@ -2,7 +2,7 @@
 
 > **Resumo.** Como o motor é construído hoje. O motor é um núcleo funcional em TypeScript puro, sem React, Three.js nem DOM, que roda num Web Worker do `takt-web-app`. O porquê está no [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) e no [ADR-0013](../adr/0013-erros-esperados.md); o plano que o constrói é o [roteiro do motor](../plans/2026-11-04-roteiro-motor.md). Este documento cresce a cada sub-plano.
 
-Atualizado em 26/11/2026 (sub-plano 4 concluído: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
+Atualizado em 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
 
 ## Estrutura
 
@@ -11,7 +11,7 @@ Pastas por conceito ([guia de estilo](code-style.md), seção 7), dentro de `lib
 | Pasta | O que tem | Sub-plano |
 | --- | --- | --- |
 | `errors/` | `SimulationError`, o erro esperado do motor | 1 |
-| `tests/helpers/` | Auxiliares só de teste (`catchError`, `drawUniforms`, `summarizeUniforms`, `drawTimesSec`, `sampleMean`, `sampleVariance`, `relativeError`; e, do sub-plano 2, `toBits`, `fromBits`, `ulpDistance`, `findFdlibmMismatches` e `maxUlpDistance`), cada um com o spec ao lado; do sub-plano 4, `makePlant` e os construtores de elementos e cenário, `testLimits`, `withUncheckedOverride`, `scheduleSlots`, `takeAllSlots`, `sortSlotsByEventOrder`, as consultas ao log (`exitTimesSec`, `selectLogEvents`, `selectPartIds`, `countUnaccountedParts`), `sumTimeInWindowSec` e `arbitraryLine` (plantas geradas pelo fast-check); não saem pelo `index.ts`, não entram no *build* (`exclude` do `tsconfig.lib.json`) nem na mutação (`mutate` da Stryker), mas contam na cobertura; o lint do motor proíbe importá-los fora dos specs (`no-restricted-imports`, com caso no teste de conformidade) | 1 |
+| `tests/helpers/` | Auxiliares só de teste (`catchError`, `drawUniforms`, `summarizeUniforms`, `drawTimesSec`, `sampleMean`, `sampleVariance`, `relativeError`; e, do sub-plano 2, `toBits`, `fromBits`, `ulpDistance`, `findFdlibmMismatches` e `maxUlpDistance`), cada um com o spec ao lado; do sub-plano 4, `makePlant` e os construtores de elementos e cenário, `testLimits`, `withUncheckedOverride`, `scheduleSlots`, `takeAllSlots`, `sortSlotsByEventOrder`, as consultas ao log (`exitTimesSec`, `selectLogEvents`, `selectPartIds`, `countUnaccountedParts`), `sumTimeInWindowSec` e `arbitraryLine` (plantas geradas pelo fast-check); do sub-plano 5, `makeConveyor`, `makeScrap`, `makeGraphPlant`, `makeFixedSource`, `makeFixedStation`, `makeFailingStation`, `makeQualityStation`, `requireCompleted`, `requireValidPlant`, `meanOverReplications`, `exitShare`, `selectStationEvents`, `selectConveyorEvents`, `eventTimesSec`, `selectDefectFlags`, `passesPerLeftPart`, `scrapShare` e `arbitraryPlant`; não saem pelo `index.ts`, não entram no *build* (`exclude` do `tsconfig.lib.json`) nem na mutação (`mutate` da Stryker), mas contam na cobertura; o lint do motor proíbe importá-los fora dos specs (`no-restricted-imports`, com caso no teste de conformidade) | 1 |
 | `math/` | `log` (`log.ts`) e `exp` (`exp.ts`), ports do fdlibm 5.3 que dá os mesmos bits em todo motor JavaScript ([ADR-0014](../adr/0014-log-e-exp-proprios-no-motor.md)); bits altos e baixos de um `double` (`float-words.ts`) | 2 |
 | `tests/fixtures/` | Casos de referência de `log` e `exp` (`fdlibm-cases.ts`, gerado; tipos em `fdlibm-case.ts`); ver "Casos de referência de `log` e `exp`" | 2 |
 | `rng/` | Gerador MRG32k3a (`mrg32k3a.ts`), saltos por potência de matriz (`jump.ts`), índice da sequência por chave (`stream-index.ts`) | 1 |
@@ -19,8 +19,8 @@ Pastas por conceito ([guia de estilo](code-style.md), seção 7), dentro de `lib
 | `collections/` | `itemAt`, leitura de vetor que lança defeito fora do tamanho (o `noUncheckedIndexedAccess` tipa a leitura como `T \| undefined`, e escrever fora de um vetor tipado é ignorado em silêncio) | 4 |
 | `model/` | `compilePlant` (`compile-plant.ts`), `CompiledPlant` e `CompiledElement` (`compiled-plant.ts`), `toVariability` (`to-variability.ts`) | 4 |
 | `events/` | A lista de eventos (`event-queue.ts`) | 4 |
-| `replication/` | `simulateReplication` (`simulate-replication.ts`), `chooseInput` (`choose-input.ts`), os tipos do resultado (`replication-result.ts`) e das opções (`run-options.ts`) | 4 |
-| `stats/` | Valor ponderado pelo tempo (`time-weighted.ts`) e séries por fatia (`series.ts`) | 4 |
+| `replication/` | `simulateReplication` e `createRun` (`simulate-replication.ts`), `chooseInput` (`choose-input.ts`), os tipos do resultado (`replication-result.ts`) e das opções (`run-options.ts`); do sub-plano 5, por conceito: o estado da replicação (`run-state.ts`), processamento, falha e reparo (`stations.ts`), esteira (`conveyors.ts`), movimento das peças (`move-parts.ts`), roteamento (`routing.ts`), sequência de um elemento (`stream-of.ts`), linha travada (`deadlock.ts`), indicadores e estado final (`summarize-replication.ts`) | 4 e 5 |
+| `stats/` | Valor ponderado pelo tempo (`time-weighted.ts`) e séries por fatia (`series.ts`); OEE e gargalo (`oee.ts`, sub-plano 5) | 4 e 5 |
 
 O `src/index.ts` é a API pública: hoje só `SimulationError` e os tipos que aparecem nele (`SimulationErrorCode`, `SimulationErrorDetails`, `SimulationLimit`, `RunIssue`, `RunIssueCode`). O resto é interno; a função pública `run`, com `RunOptions`, é do sub-plano 6.
 
@@ -359,7 +359,7 @@ print("bounds: mean 10 +-", 1.96 * se_mean, "variance", float(var) - 1.96 * se_v
 6. **Sequências:** chaves `<id>:interarrival` (fonte) e `<id>:cycle` (estação), com a semente do cenário; colisão → `INVALID_PLANT` com `STREAM_COLLISION`.
 7. **Elementos**, na ordem do documento, discriminados por `kind`: `source` (`interarrival`, `queueCapacity`, `streamStart`, `outputIndex`), `station` (`cycle`, `streamStart`, `inputIndices`, `outputIndex`), `buffer` (`capacity`, `inputIndices`, `outputIndex`) e `sink` (`inputIndices`). As entradas ficam na ordem das conexões no documento. `TimeDistribution` vira `Variability` por `toVariability` (`dist` → `kind`; `maxSec: null` → `Infinity`).
 
-**Fora do escopo até o sub-plano 5:** esteira, refugo, estação com `defectRate > 0` ou `failure`, e qualquer `routing` diferente de `null` são defeito na compilação. Sem roteamento, todo elemento tem uma saída só; entradas, várias.
+Desde o sub-plano 5, a compilação aceita toda a planta v1; o que mudou está em "Compilação de toda a planta (sub-plano 5)".
 
 ## Lista de eventos (sub-plano 4)
 
@@ -425,6 +425,110 @@ Rodada completa em 26/11/2026 (`pnpm nx run sim-engine:mutate`, 28 min, `concurr
 - `truncated-normal.ts`, `lower >= 0` por `lower > 0`: em a = 0 os dois ramos dão o mesmo valor matemático (Q(0) − Q(b) = Φ(b) − Φ(0)), como o `x >= 0` de Φ.
 
 Os demais sobreviventes são os já registrados nos sub-planos 1 e 2 (gerador, normal, triangular, `log` e `exp`).
+
+## Compilação de toda a planta (sub-plano 5)
+
+- **Elementos novos:** `conveyor` (`transitSec = lengthM × 60 / speedMPerMin`, `spacingSec = transitSec / capacity`, `capacity`, entradas e roteamento) e `scrap` (só entradas). A estação ganha `idealCycleSec`, `defectRate`, `defectStreamStart` e `failure` (`CompiledFailure`: `timeToFailure`, `repairTime` e as duas sequências) ou `null`. `CompiledPlant` ganha `reworkLimit`, o do cenário aplicado (RN-SIM-006).
+- **Roteamento compilado** (`CompiledRouting`): `single` (`toIndex`, sem regra e uma saída), `byQuality` (`goodIndex`, `reworkIndex` ou −1, `scrapIndex`), `byPercentage` (`toIndices` e `cumulativePct` na ordem de `shares`, com a sequência) e `shortestQueue` (`toIndices` na ordem das conexões). Sem regra e com mais de uma saída é defeito, que o esquema não deixa passar.
+- **Sequências por chave** (RN-SIM-010): além de `<id>:interarrival` e `<id>:cycle`, `<id>:defect` em **toda** estação, `<id>:failure` e `<id>:repair` em toda estação que falha, e `<id>:routing` em todo elemento por percentual. Cada propósito tem a própria sequência, então mudar um elemento não desloca os sorteios de outro (números aleatórios comuns).
+- **`EMPTY_TRUNCATION`** vale também para o tempo até a falha e o reparo, no elemento ou na sobreposição.
+
+## Lista de eventos (sub-plano 5)
+
+- **Seis tipos,** nesta ordem no mesmo instante: `finishProcessing`, `repair`, `failure`, `conveyorExit`, `conveyorSpace`, `arrival`. O fim antes da falha é obrigatório: a peça que termina no instante da falha conta no `finishCount` e espera desde t. Com a falha antes, o fim seria cancelado com 0 s restantes, e isso mudaria quem espera há mais tempo e, com um reparo que passa do fim do turno, o OEE. Entre os outros tipos, a ordem só muda o log.
+- **`cancelSlot(fila, posição)`** tira uma posição agendada do *heap* (defeito se ela não está agendada), e a posição pode ser agendada de novo. Usos: a falha cancela o fim pendente, e a correia que para cancela o espaço na entrada.
+- **Posições:** primeiro as sorteadas (`DrawnSlot`: chegada, fim, falha e reparo, cada uma com o tempo que sorteia e o início da sequência), depois as duas de cada esteira (`ConveyorSlot`: `conveyorExit` e `conveyorSpace`). `indexSlots` preenche numa passada os vetores de posição por elemento; `scheduleDrawn` agenda uma posição sorteada.
+
+## Uma replicação (sub-plano 5)
+
+- **Laço, por instante:** os eventos do instante (cada um soma 1 ao teto); as peças andam (`moveParts`, cada movimento também soma 1, então uma peça que vai e volta entre dois buffers no mesmo instante para em `SIMULATION_LIMIT_EXCEEDED`); as filas das fontes acima da capacidade perdem a chegada mais nova; as correias assentam (`settleConveyors`); e, se algo pode ter prendido peças, procura-se a linha travada.
+- **Desfecho:** `{ outcome: 'completed', replication, indicators, series, finalState, log }` ou `{ outcome: 'deadlocked', replication, deadlock: { tSec, elementIds }, log }`, sem indicadores. O log vem só com `recordLog: true`; travada, vem até o instante da trava. O sub-plano 6 conta as travadas e lança `PLANT_DEADLOCK` uma vez.
+- **Estado da estação:** `statusOf` dá `down`, `starved`, `blocked` ou `busy`, regra única usada pela falha, pelo reparo, pela linha travada e pelo estado final.
+- **Log:** os eventos novos `fail`, `repair` (com `stationId`), `conveyorStop` e `conveyorStart` (com `conveyorId`); `finish` ganha `defective`.
+- **Estado final:** cada estação ganha o reparo que falta e a próxima falha; cada esteira, se a correia anda, quanto de correia cada peça ainda precisa e quanto falta para a próxima entrada; cada peça, o contador de retrabalho.
+
+### Falhas e reparos (RN-SIM-015)
+
+- **Relógio de calendário:** a primeira falha conta desde 0, com a máquina como recém-reparada; cada reparo agenda a próxima falha a partir do fim dele. O tempo até a falha corre faminta, bloqueada ou processando.
+- **Falha:** cancela o fim pendente e guarda o restante. Uma peça já terminada fica na estação: `acceptsHead` recusa a peça de uma estação em reparo, e `hasRoom` recusa a entrada. O `availableSinceSec` não muda, então, depois do reparo, a peça volta a disputar pela hora em que terminou.
+- **Reparo:** devolve o estado por `statusOf`, agenda o fim em "fim do reparo + restante" e a próxima falha, e liga a procura da linha travada. Um reparo de 0 s volta ao estado anterior no mesmo instante, sem nenhuma peça andar no meio.
+- O restante não passa por `Math.max(0, …)`: no mesmo instante o fim roda antes da falha, então o fim pendente vem sempre depois dela, e `a − b` com `a ≥ b` nunca é negativo em IEEE 754.
+
+### Defeito, retrabalho e refugo (RN-SIM-004, 006 e 014)
+
+- **Sorteio do defeito:** toda estação sorteia um uniforme da sequência `<id>:defect` em cada fim de processamento, mesmo com `defectRate` 0, sem ramo no código. A peça é defeituosa com u < `defectRate`.
+- **Regra por qualidade:** a boa vai à saída boa; a defeituosa vai ao retrabalho enquanto o contador da peça está abaixo do limite e há saída de retrabalho, senão ao refugo. O contador é da peça, somado entre estações, e sobe no envio ao retrabalho, qualquer que seja o elemento de destino (estação, buffer ou esteira).
+- **Peça retrabalhada:** toda peça com contador acima de 0. No empate de quem espera há mais tempo, ela é puxada primeiro, em todo elemento por onde passar depois (`chooseInput` recebe o predicado `headReworkedAt`).
+- **Refugo:** a peça que entra sai da linha e soma em `scrapCount`, não em `exitCount` nem na vazão.
+
+### Roteamento (RN-SIM-005 e 019)
+
+- **Quando a peça escolhe:** quando fica pronta para sair do elemento: na estação, no fim do processamento; na fonte e no buffer, quando chega à frente da fila; na esteira, quando chega ao fim. Uma vez por passagem (`decideDestination`).
+- **Percentual:** o destino é o primeiro `i` de `shares` com 100·u < soma acumulada até `i` (`pickShare`). A peça **espera** o destino sorteado, mesmo com outro livre, para que os percentuais valham.
+- **Fila mais curta:** decidida na hora de andar (`SHORTEST_QUEUE`), entre os destinos com vaga naquele instante, pelo menor número de peças guardadas (buffer: as peças; estação: 0 ou 1, contando a bloqueada; esteira: as peças na correia; expedição e refugo: 0); empate pela ordem das conexões (`chooseShortestQueue`).
+- **Fonte com fila 0 e regra por percentual:** a chegada sorteia o destino ao chegar à frente da fila, antes de saber se fica. Se ela se perde, o sorteio já foi gasto. É determinístico e só acontece com fila 0.
+
+### Esteira (RN-SIM-016)
+
+- **Relógio de correia:** os segundos em que a correia andou. Lido em t, é `beltSec + (t − beltSinceSec)` com a correia andando, senão `beltSec`. Cada peça guarda a leitura ao entrar e chega ao fim quando a correia andou `transitSec` desde então. A entrada exige menos de `capacity` peças e uma correia que andou `spacingSec` desde a última entrada.
+- **Invariante da correia andando:** o espaço na entrada está agendado se e só se a entrada está fechada, e a chegada ao fim está agendada se e só se há peça e a primeira não está no fim. Com a correia parada, nada está agendado.
+- **Assentamento no fim do instante** (`settleConveyors`): a correia que anda com a primeira peça no fim para (cancela o espaço pendente, registra `conveyorStop` e liga a procura da linha travada); a parada cuja primeira peça saiu volta a andar e reagenda os dois eventos pelas leituras do relógio (`conveyorStart`). Assim o log só mostra a correia que termina o instante em outro estado, e a parada não guarda restante: os espaços entre as peças não se desfazem.
+- **Atrasos recalculados** passam por `Math.max(0, …)` (`beltToEndSec`, `beltToEntrySec`), para que um arredondamento nunca agende no passado; o estado final usa as mesmas contas.
+- Uma peça pode entrar com a correia parada, se o espaço já estava liberado; essa entrada liga a procura da linha travada, porque pode deixar a esteira sem vaga sem nenhuma parada nova.
+
+### Linha travada (RN-SIM-017)
+
+- **Preso:** um elemento sem vaga cuja primeira peça está pronta, mas nenhum destino possível dela tem vaga: estação bloqueada fora de reparo, buffer cheio, esteira parada sem vaga (por capacidade ou espaçamento). Não contam: estação processando ou em reparo, esteira andando, fonte, expedição e refugo. Destinos possíveis: o escolhido, ou todas as saídas na fila mais curta (`isStuck`, regra única).
+- **Ciclo** (`findDeadlockCycle`): de `S`, os presos, tira-se todo elemento com um destino possível fora de `S`, até nada mudar; a linha travou se sobrar um ciclo, e o resultado mostra os elementos dele na ordem do documento. Um buffer cheio que só alimenta o ciclo fica fora da lista.
+- **Quando procurar:** no fim do instante em que uma estação terminou, uma peça entrou num buffer, um reparo acabou, uma correia parou ou uma peça entrou numa correia parada (`deadlockCheckDue`), e só com pelo menos dois presos (`countStuck`, sem alocação, antes de montar o `waitsOn` em `describeWaits`). Saída de peça só abre vaga, e entrada em estação, expedição ou refugo não prende ninguém.
+
+## Indicadores do sub-plano 5
+
+| Indicador | Definição |
+| --- | --- |
+| `scrapCount`, `reworkCount` | Peças que entraram num refugo e envios ao retrabalho |
+| `stations[].downRatio` | Fração do turno em reparo; agora `busyRatio + blockedRatio + starvedRatio + downRatio = 1` |
+| `stations[].finishCount`, `defectCount` | Fins em [0, T) e fins defeituosos, passagens de retrabalho inclusive |
+| `stations[].oee` | `{ availability, performance, quality, oee }` (RN-SIM-020, abaixo) |
+| `bottleneckId` | A estação de maior tempo ativo; `null` sem estação |
+| `oee` | O OEE da estação gargalo; `null` sem estação |
+
+- **OEE por estação** (`computeOee`): D = (T − tempo em reparo) / T; P = `idealCycleSec` × fins / (T − tempo em reparo), sem teto em 1, `null` sem tempo disponível; Q = fins sem defeito / fins, `null` sem fins. O OEE vem da forma fechada D × P × Q = `idealCycleSec` × fins sem defeito / T, que nunca divide por 0: é 0 quando P ou Q é `null`. O tempo em reparo é a área do relógio `down` (`timeWeightedArea`), não `downRatio × T`, que arredondaria de novo.
+- **Gargalo** (`findBottleneck`): a maior soma, em **segundos**, das áreas processando e em reparo, com empate para a primeira estação no documento. Somar as frações arredondadas desfaz empates (100/1000 + 200/1000 dá 0,30000000000000004, maior que 300/1000), e a segunda estação ganharia contra a RN-SIM-020. A incerteza do gargalo entre replicações é do sub-plano 6.
+
+## Testes do sub-plano 5
+
+- **Plantas de referência** com tempos fixos e valores calculados à mão para cada foco de revisão do [plano](../plans/2026-11-26-motor-falhas-defeitos-esteira-roteamento.md): falha no instante do fim, reparo de 0 s, falha com a estação bloqueada, faminta ou processando, reparo além do turno; refugo sem retrabalho e com limite 0; percentual com destino cheio; fila mais curta com destinos cheios e com expedição; esteira de capacidade 1, parada e retomada; linha travada num laço de retrabalho, em buffers que se enchem num instante de chegadas, com estação em reparo e com esteira parada; OEE e gargalo.
+- **Estatísticos** com semente fixa e intervalo de 95%: percentual 70/30; passagens por peça (1 − pⁿ⁺¹)/(1 − p) e refugo pⁿ⁺¹; disponibilidade de 0,94291 em 1.000 turnos de 480 min com MTBF 240 min e MTTR 15 min. Cada um roda em menos de 1 s.
+- **Propriedades** (`properties.spec.ts`, `seed: 42`): conservação (chegadas = perdidas + saídas + refugadas + peças dentro) e LL.2, com o refugo como saída, sobre 100 plantas de `arbitraryPlant` (uma ou duas fontes; uma estação que junta, com ou sem falha; de 1 a 3 estações com ou sem falha, buffers ou esteiras; um buffer que divide por percentual ou fila mais curta entre duas estações paralelas; uma estação de qualidade com defeito, refugo e, às vezes, retrabalho para a frente; limite de retrabalho de 0 a 3; 1 h). Uma sonda temporária sobre as 100 plantas da semente 42 achou refugo em 49, retrabalho em 33, falhas em 89, correia parada em 23, percentual em 53 e nenhuma travada. Determinismo (RN-SIM-001) numa planta fixa de 8 h com falha, defeito, retrabalho, esteira e percentual. Números aleatórios comuns (RN-SIM-010, `numRuns: 50`): com semente de 0 a 2³² − 1 e ciclo de `m3` de 61 a 120 s (acima do intervalo de 60 s da fonte, então `m1` bloqueia), os instantes das falhas de `m1` e os 10 primeiros defeitos sorteados por ela não mudam.
+- **Testes da mutação:** quatro testes novos fecharam as lacunas da seção seguinte.
+- **Planta de exemplo** (`demo-line.spec.ts`, `libs/plant-schema/examples/demo-line.json`, 30 replicações por cenário): a vazão média de `m3_faster` é maior que a de `base`, e a de `with_failures` é menor; na replicação 0, o gargalo é `m3` em `base` e `m4` em `m3_faster`.
+
+## Mutação (sub-plano 5)
+
+Rodada completa em 30/11/2026 (`pnpm nx run sim-engine:mutate`, **130 min**, `concurrency: 4`, que a Stryker divide em 2 verificadores de tipo e 2 executores de teste): **93,47%** no motor (1.196 mortos, 50 por tempo esgotado, 81 sobreviventes e 6 sem cobertura, sobre 1.848 mutantes), acima do corte de 80%. A primeira tentativa parou na rodada inicial, porque os testes da planta de exemplo passaram dos 5 s do Vitest com a instrumentação (1 a 1,8 s sem ela); o `demo-line.spec.ts` ganhou `{ timeout: 30_000 }`, como os specs das distribuições.
+
+**Lacunas achadas e fechadas** (testes escritos depois do código; uma rodada da Stryker só nas linhas, `--mutate <arquivo>:<linha>-<linha>`, matou cada mutante):
+
+- **Contagem de defeitos** (`stations.ts`): nenhum teste da replicação tinha `defectCount` acima de 0. Teste novo: `RN-SIM-020: a station counts its defective finishes, and its quality falls with them` (taxa 1, dois fins, `defectCount` 2, Q = 0).
+- **OEE da linha** (`summarize-replication.ts`): em todo teste com OEE da linha, o gargalo era a primeira estação, e trocar a busca pela primeira estação sobrevivia. Teste novo: `RN-SIM-020: the line OEE is the bottleneck's, even when it is not the first station`.
+- **Estação em reparo sem peça** (`summarize-replication.ts`): o estado final só tinha a estação em reparo com peça. Teste novo: `UC-SIM-002: the final state of a station under repair with no part shows no processing left`.
+- **Sorteio por passagem** (`run-state.ts`): sortear de novo a cada entrada no buffer sobrevivia ao teste do foco 10, porque o buffer enche em 60 s e a vazão do mutante continua abaixo do limite folgado de 30/h. Teste novo: `RN-SIM-019: a part keeps the destination it drew while other parts enter its buffer`. O esperado vem dos uniformes da sequência `b1:routing` (semente 42, replicação 0: 0,409, 0,053, 0,175, 0,297, 0,953, …), que conferem um a um com o log: `p2` sorteia `m1` e só sai aos 1.010 s; com o mutante, gastaria u₃ a u₅ nas entradas de 30, 40 e 50 s e iria a `m2` aos 50 s.
+
+**Sobreviventes equivalentes dos arquivos do sub-plano 5:**
+
+- Mensagens de erro trocadas por texto vazio (`event-queue.ts` no `cancelSlot`, `compile-plant.ts`, `run-state.ts`, `stream-of.ts`): os testes não verificam mensagens (ADR-0013).
+- **Só desempenho, sem mudar resultado:** `deadlockCheckDue` começando ligado, nunca desligado ou sempre testado, e a contagem prévia trocada por `false` (`simulate-replication.ts`), e `countStuck` contando todo elemento (`deadlock.ts`). A procura do ciclo roda mais vezes, e com menos de dois presos não há ciclo. Também `compile-plant.ts`: chaves de falha, reparo e roteamento atribuídas a elementos que não as usam; uma sequência sem uso não muda nenhum sorteio, e só mudaria o resultado numa colisão de chaves (palpite: probabilidade desprezível com o FNV-1a de 64 bits).
+- **Valor inicial nunca lido:** o `chosenReworked` inicial em `chooseInput`, que o primeiro candidato sempre sobrescreve; as posições −1 por elemento (`indexSlots`), lidas só nos elementos que têm aquela posição; `UNDECIDED` com o sinal trocado, nunca lido antes da decisão; e os `push` iniciais de `entryBeltSecByPart` e `destinationByPart`, que a atribuição seguinte faz crescer do mesmo jeito.
+- **Caminhos que levam ao mesmo valor:** `defective` verdadeiro na decisão da esteira, da fonte e do buffer, que nunca têm regra por qualidade (o esquema só a aceita em estação); o caso `buffer` apagado em `hasRoom` e em `isStuck`, que cai no da esteira e dá o mesmo valor, porque o buffer nunca fecha a entrada e um buffer cheio tem peça à frente; `true && holdsPartInProcess` no estado final, porque uma estação bloqueada ou faminta nunca guarda peça em processo.
+- **Espaço reagendado com a entrada já aberta** (`startBelt`): agenda um evento no mesmo instante, que abre uma entrada já aberta. Só muda a contagem do teto de eventos.
+- **`u <= defectRate`** em vez de `<`: o uniforme fica estritamente em (0, 1), então as taxas 0 e 1 dão o mesmo resultado; nas outras, a igualdade exata só é possível em teoria.
+- **Sinal da linha travada na entrada em correia parada** (`enterConveyor`): previsto no plano. A entrada só acontece com espaço já liberado, e a análise não achou trava que só esse gatilho detecte (palpite). O gatilho fica como defesa.
+- Os de `event-queue.ts` (`comesBefore` e `siftDown`, agora também `right <= queue.size`) e `compile-plant.ts` (cenário inexistente) já registrados no sub-plano 4.
+
+**Sem cobertura,** por defesa inalcançável com uma planta válida: `hasRoom` de uma fonte, peça entrando numa fonte ou saindo de expedição ou refugo (`move-parts.ts`), e sequência ausente (`stream-of.ts`).
+
+Os dois `Math.max(0, …)` da esteira não sobreviveram: a Stryker não apaga a chamada, e a troca por `Math.min` morre. A previsão do plano, de que seriam equivalentes, não se confirmou para os operadores que a ferramenta aplica.
 
 ## Casos de referência de `log` e `exp` (sub-plano 2)
 
