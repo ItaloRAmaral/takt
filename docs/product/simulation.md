@@ -2,7 +2,7 @@
 
 > **Resumo.** O motor é o principal ativo técnico: simulação de eventos discretos, determinística com semente fixa, com replicações e intervalo de confiança. A cena 3D só reproduz o log de eventos. Antes de aparecer em aula, o motor precisa reproduzir resultados conhecidos da literatura.
 
-Atualizado em 30/11/2026 · Decisões: [PDR-0008](../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md) · Regras: [rules/simulation.md](rules/simulation.md).
+Atualizado em 01/12/2026 · Decisões: [PDR-0008](../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md) · Regras: [rules/simulation.md](rules/simulation.md).
 
 ## Como funciona
 
@@ -13,7 +13,7 @@ Uma fila de eventos ordenada pelo tempo (chegada, início e fim de processo, fal
 
 ## Decisões que protegem a credibilidade
 
-- **Determinismo:** mesma planta, cenário, semente e versão do motor = mesmos resultados.
+- **Determinismo:** mesma planta, cenário, semente e versão do motor = mesmos resultados. O resultado registra a versão do motor, o gerador (`MRG32k3a`), a semente e o modo (RN-SIM-001).
 - **Replicações:** falhas e defeitos são aleatórios, então uma rodada só engana. Padrão: 30 replicações (ajustáveis de 5 a 100), semente 42.
 - **Log de eventos como saída:** a cena 3D só reproduz; nunca calcula.
 
@@ -29,7 +29,7 @@ O usuário escolhe; cada modo é explicado na interface ([PDR-0020](../pdr/0020-
 
 **Por que importa (fato, Law; Banks et al.):** começar vazio subestima filas e WIP, e mais replicações não corrigem esse viés. No M/M/1 com ρ = 0,8, a média de L num turno de 480 unidades de tempo é 3,79, não 4.
 
-**Aviso:** no modo turno, acima de ρ ≈ 0,85 no gargalo, o resultado avisa que o turno mede sobretudo o enchimento da linha.
+**Aviso:** no modo turno, com a fração ativa média do gargalo (processando ou em reparo) acima de 0,85, o resultado avisa que o turno mede sobretudo o enchimento da linha ([RN-SIM-011](rules/simulation.md)). O 0,85 é uma estimativa que só vale para ciclo de cerca de 60 s com variabilidade exponencial (Whitt, 1989); o sub-plano 7 do motor o troca pelo corte do MSER-5 na série de WIP do turno.
 
 ## Indicadores do MVP
 
@@ -38,11 +38,11 @@ O usuário escolhe; cada modo é explicado na interface ([PDR-0020](../pdr/0020-
 - **Lead time:** tempo médio de uma peça da chegada à fonte até a expedição, contando a espera na fila da fonte (RN-SIM-013). Conta só as peças que saíram no turno: as que ainda estão na linha no fim ficam de fora (o turno corta o tempo delas), e o indicador é vazio quando nenhuma saiu. A interface diz isso no marco 2.
 - **Utilização:** fração do tempo em que cada estação está processando.
 - **OEE** de cada estação = D × P × Q ([RN-SIM-020](rules/simulation.md)): disponibilidade D = (T − tempo em reparo) / T; desempenho P = ciclo ideal × peças terminadas / (T − tempo em reparo), com faminto e bloqueado como perda de desempenho; qualidade Q = peças sem defeito / peças terminadas, contando o retrabalho como perda (primeira passagem). O OEE da linha é o do gargalo. Só esta definição de D reproduz MTBF/(MTBF + MTTR) no caso de validação; a leitura da ISO 22400-2 pelos fornecedores (tempo processando / tempo planejado) pune o faminto ([pesquisa da literatura do motor](../research/literatura-do-motor.md)).
-- **Gargalo:** a estação de maior fração ativa (processando ou em reparo), com empate para a primeira na planta ([RN-SIM-020](rules/simulation.md)), e a incerteza entre replicações; só a utilização (processando) aponta a estação errada quando há falhas (ver a [pesquisa do modelo de fluxo](../research/modelo-de-fluxo-da-planta.md)).
+- **Gargalo:** a estação de maior fração ativa (processando ou em reparo), com empate para a primeira na planta ([RN-SIM-020](rules/simulation.md)). Entre replicações, é a de maior fração ativa média, com o número de replicações em que cada estação foi o gargalo, e o resultado diz se ele é distinguível da segunda estação pelo intervalo de confiança da diferença pareada; só a utilização (processando) aponta a estação errada quando há falhas (ver a [pesquisa do modelo de fluxo](../research/modelo-de-fluxo-da-planta.md)).
 - **Pedidos não atendidos:** chegadas perdidas com a fila da fonte cheia (RN-SIM-013).
 - **Refugo e retrabalho:** peças que foram ao refugo e envios ao retrabalho (RN-SIM-006).
 
-Todos com média e intervalo de confiança de 95%.
+Todos com média e intervalo de confiança de 95%, sobre as replicações em que o indicador tem valor, com o número delas ("k de N"); com menos de 2, só a média ([RN-SIM-003](rules/simulation.md)). O OEE médio de uma estação é a média dos OEE de cada replicação. As séries médias trazem, em cada fatia, a média e o intervalo de cada campo, também com "k de N".
 
 **Séries por intervalo:** cada replicação devolve também os indicadores em fatias de 1 minuto simulado, a partir do instante 0; a última fatia é menor quando a duração não é múltipla de 1 minuto. Em cada fatia: saídas, WIP médio da fatia e lead time médio das peças que **saíram nela**, vazio quando nenhuma saiu ([ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md)).
 

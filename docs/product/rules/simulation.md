@@ -2,14 +2,14 @@
 
 > **Resumo.** O motor é determinístico com semente fixa, e a cena 3D só reproduz o que ele calculou. Os indicadores vêm de replicações, com média e intervalo de confiança. O roteamento entre elementos segue regras definidas pelo usuário.
 
-Atualizado em 30/11/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md).
+Atualizado em 01/12/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md).
 
 ### RN-SIM-001: Determinismo
 
-- **Enunciado:** a mesma planta, com o mesmo cenário, a mesma semente e a mesma versão do motor, produz exatamente os mesmos resultados.
-- **Origem:** PDR-0008.
-- **Exemplo:** o professor e o aluno rodam a mesma planta com a semente 42 e veem os mesmos números.
-- **Quando violada:** é um invariante; um teste compara duas execuções.
+- **Enunciado:** a mesma planta, com o mesmo cenário, a mesma semente e a mesma versão do motor, produz exatamente os mesmos resultados. O resultado registra a versão do motor, o gerador de números aleatórios (`MRG32k3a`), a semente e o modo. Um resultado diferente para a mesma entrada exige subir a versão do motor.
+- **Origem:** PDR-0008; versão e gerador no resultado: STRESS-DES, itens 5.1 e 5.2 ([pesquisa da saída das replicações](../../research/saida-das-replicacoes.md), seção 6); decisão do fundador em 30/11/2026.
+- **Exemplo:** o professor e o aluno rodam a mesma planta com a semente 42 e veem os mesmos números. Um resultado da versão 0.1.0 do motor diz "motor 0.1.0, MRG32k3a, semente 42, modo turno".
+- **Quando violada:** é um invariante; um teste compara duas execuções, e um teste de resultado fixo por versão falha quando o resultado muda sem que a versão suba.
 
 ### RN-SIM-002: A cena 3D só reproduz
 
@@ -20,9 +20,9 @@ Atualizado em 30/11/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-repr
 
 ### RN-SIM-003: Indicadores com intervalo de confiança
 
-- **Enunciado:** os indicadores mostram a média das replicações e o intervalo de confiança de 95%.
-- **Origem:** PDR-0008.
-- **Exemplo:** "Vazão: 118 peças/h (IC 95%: 114 a 122)".
+- **Enunciado:** os indicadores mostram a média das replicações e o intervalo de confiança de 95% pela t de Student, X̄ ± t₀,₉₇₅;ₖ₋₁ · S/√k. Um indicador que não tem valor numa replicação (lead time sem peça saída, desempenho sem tempo disponível, qualidade sem peça terminada) entra só nas replicações em que tem valor, e o resultado diz quantas foram ("k de N"). Com menos de 2 replicações com valor, não há intervalo. O OEE médio de uma estação é a média dos OEE de cada replicação, e não o produto das médias de D, P e Q, que podem vir de conjuntos diferentes de replicações.
+- **Origem:** PDR-0008; método das replicações de Law (WSC 2004 e 2023); decisões do fundador em 30/11/2026 e 01/12/2026, conferidas na [pesquisa da saída das replicações](../../research/saida-das-replicacoes.md), seções 1 e 2.
+- **Exemplo:** "Vazão: 118 peças/h (IC 95%: 114 a 122)". "Lead time: 412 s (IC 95%: 380 a 444; 28 de 30 replicações)".
 - **Quando violada:** não se aplica (formato de apresentação).
 - **Padrões:** 30 replicações, ajustáveis de 5 a 100; semente 42, editável. **Estimativa:** 30 é um ponto de partida comum; ajustar pela precisão desejada (Law) fica para depois.
 
@@ -84,11 +84,14 @@ Origem: [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md). Base: [p
 
 ### RN-SIM-011: Aviso de utilização do gargalo
 
-- **Enunciado:** no modo turno, se a utilização do gargalo passar do limite, o resultado avisa que o turno mede sobretudo o enchimento da linha e sugere o modo regime estável.
-- **Origem:** PDR-0020.
-- **Exemplo:** "Utilização do gargalo: 0,91. Neste turno, a linha mal saiu do enchimento; para a capacidade de longo prazo, use o regime estável."
+- **Enunciado:** no modo turno, se a fração ativa média do gargalo (processando ou em reparo, média entre as replicações, RN-SIM-020) passar de 0,85, o resultado avisa que o turno mede sobretudo o enchimento da linha e sugere o modo regime estável. Exatamente 0,85 não avisa.
+- **Origem:** PDR-0020; limite e fração ativa: decisão do fundador em 01/12/2026, a partir da [pesquisa da saída das replicações](../../research/saida-das-replicacoes.md), seção 5.
+- **Exemplo:** "Fração ativa do gargalo: 0,91. Neste turno, a linha mal saiu do enchimento; para a capacidade de longo prazo, use o regime estável."
 - **Quando violada:** não se aplica (aviso).
-- **Em aberto:** o limite (proposta: 0,85).
+- **Padrão:** 0,85.
+  - **Estimativa:** o transiente de uma fila cresce como (1 − ρ)⁻² (Whitt, WSC 1989). Pela aproximação de tráfego pesado, 0,85 corresponde a cerca de 10% de viés na média só com variabilidade exponencial e ciclo de cerca de 60 s num turno de 8 h; com ciclo de 120 s, o mesmo viés aparece em cerca de 0,80, e com 30 s, em cerca de 0,90.
+  - **Palpite:** a fração ativa, e não só a processando, porque com falhas a carga que governa a fila é a do tempo efetivo de processo (*Factory Physics*, não conferido).
+- **Em aberto:** o sub-plano 7 do motor, que traz o MSER-5, troca o limite fixo pelo corte do MSER-5 na série média de WIP do turno (proposta da pesquisa: avisar quando o corte passa de um quarto do turno).
 
 ### RN-SIM-012: Resultado diz a que pergunta responde
 
@@ -134,9 +137,9 @@ Origem: [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md). Base: [pesquisa
 
 ### RN-SIM-017: Linha travada
 
-- **Enunciado:** se peças bloqueadas passam a esperar umas pelas outras em ciclo, sem saída possível, a execução para. Um elemento está preso quando não tem vaga e a peça da frente está pronta para sair, mas nenhum destino possível dela tem vaga: a estação bloqueada, o buffer cheio, a esteira parada sem vaga. Uma máquina em reparo não conta como presa, porque volta a andar: a trava é detectada quando o reparo acaba. Os elementos que só esperam pelo ciclo, sem fazer parte dele, não aparecem no resultado. O resultado mostra os elementos do ciclo e o instante, informa quantas replicações travaram e não mostra indicadores; nunca se faz a média só das replicações que não travaram.
-- **Origem:** PDR-0022.
-- **Exemplo:** "A linha travou em 2h13: M1 e RW esperam uma pela outra (7 de 30 replicações)."
+- **Enunciado:** se peças bloqueadas passam a esperar umas pelas outras em ciclo, sem saída possível, a execução para. Um elemento está preso quando não tem vaga e a peça da frente está pronta para sair, mas nenhum destino possível dela tem vaga: a estação bloqueada, o buffer cheio, a esteira parada sem vaga. Uma máquina em reparo não conta como presa, porque volta a andar: a trava é detectada quando o reparo acaba. Os elementos que só esperam pelo ciclo, sem fazer parte dele, não aparecem no resultado. Todas as replicações rodam, para contar quantas travaram. O resultado informa quantas das N travaram, mostra os elementos do ciclo e o instante da primeira replicação que travou (a de menor número) e não mostra indicadores; nunca se faz a média só das replicações que não travaram.
+- **Origem:** PDR-0022; contagem e primeira replicação: decisão do fundador em 30/11/2026.
+- **Exemplo:** "A linha travou em 2h13 na replicação 4: M1 e RW esperam uma pela outra (7 de 30 replicações)."
 - **Quando violada:** `PLANT_DEADLOCK`.
 
 ### RN-SIM-018: Ordem no mesmo instante e de onde se puxa
@@ -164,7 +167,7 @@ Origem: [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md). Base: [pesquisa
   - **qualidade** Q = peças terminadas sem defeito / peças terminadas na estação: a peça mandada ao retrabalho conta como perda onde o defeito ocorreu (qualidade de primeira passagem);
   - **OEE** = D × P × Q = tempo de ciclo ideal × peças terminadas sem defeito / T. Sem nenhuma peça terminada, Q fica vazio e o OEE é 0; sem tempo disponível, P fica vazio e o OEE é 0.
   - O **gargalo** é a estação de maior fração ativa (processando ou em reparo), com empate para a primeira na planta. O OEE da linha é o do gargalo. Sem estação, não há gargalo nem OEE da linha.
-- **Origem:** PDR-0022, item 8; decisão do fundador em 26/11/2026; qualidade de primeira passagem da [OEE.com](https://oee.com/oee-glossary); fração ativa de [Roser, Nakano e Tanaka (2001)](https://www.allaboutlean.com/wp-content/uploads/2014/05/2001_Roser_WSC-A-Practical-Bottleneck-Detection-Method_Preprint.pdf).
-- **Exemplo:** estação com 60 s em reparo num turno de 400 s, duas peças terminadas, ciclo ideal de 80 s e nenhum defeito: D = 0,85, P = 160/340 ≈ 0,47, Q = 1, OEE = 0,4.
+  - **Entre replicações**, o gargalo é a estação de maior fração ativa média, com empate para a primeira na planta, e o resultado diz em quantas replicações cada estação foi o gargalo. A segunda estação é a de segunda maior média. Quando o intervalo de confiança de 95% da diferença pareada de fração ativa entre o gargalo e a segunda contém 0, o resultado diz que o gargalo não é distinguível da segunda, em vez de desempatar em silêncio. Com uma só estação, o gargalo é distinguível. O OEE da linha é o OEE médio da estação gargalo (RN-SIM-003).
+- **Origem:** PDR-0022, item 8; decisão do fundador em 26/11/2026; qualidade de primeira passagem da [OEE.com](https://oee.com/oee-glossary); fração ativa de [Roser, Nakano e Tanaka (2001)](https://www.allaboutlean.com/wp-content/uploads/2014/05/2001_Roser_WSC-A-Practical-Bottleneck-Detection-Method_Preprint.pdf); entre replicações: diferença pareada de Law (WSC 2023, seção 6) e decisão do fundador em 01/12/2026 ([pesquisa da saída das replicações](../../research/saida-das-replicacoes.md), seção 4).
+- **Exemplo:** estação com 60 s em reparo num turno de 400 s, duas peças terminadas, ciclo ideal de 80 s e nenhum defeito: D = 0,85, P = 160/340 ≈ 0,47, Q = 1, OEE = 0,4. Entre replicações: "Gargalo: M3 (fração ativa 0,82; gargalo em 21 de 30 replicações). Não distinguível de M2 (0,80)."
 - **Quando violada:** não se aplica (definição de indicador).
-- **Em aberto:** a incerteza do gargalo entre replicações (sub-plano 6 do motor).
