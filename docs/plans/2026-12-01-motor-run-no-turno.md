@@ -248,7 +248,7 @@ Nenhuma.
   - `summarizeBottleneck(stations: readonly { readonly elementId: string; readonly activeRatios: readonly number[] }[], leaderIds: readonly (string | null)[]): BottleneckSummary`. `stations` vem na ordem da planta. `leaderIds` é o `bottleneckId` de cada replicação, e `leaderCounts` vem na ordem da planta, só com as estações que lideraram;
   - `StationIndicators.activeRatio: number`.
 
-- [ ] **Passo 1: testes que falham.**
+- [x] **Passo 1: testes que falham.**
   - **`estimateMean`**, numa tabela de literais:
     - [1, 2, 3, 4, 5] → média 3, meia-largura 1,9632431614775576, contagem 5;
     - [null, null] → `null`, `null`, 0;
@@ -264,9 +264,18 @@ Nenhuma.
     - nenhuma estação;
     - duas estações idênticas (empate para a primeira, não distinguível).
   - **`activeRatio`**, pela planta das falhas de 400 s (`failingPlantElements`): (230 + 60)/400 = 0,725.
-- [ ] **Passo 2: rodar** · Esperado: FALHA, porque os módulos e o campo não existem.
-- [ ] **Passo 3: implementar.** `activeRatio` = (`timeWeightedArea(busy)` + `timeWeightedArea(down)`) / T, a mesma soma que o `findBottleneck` já usa.
-- [ ] **Passo 4: rodar** · Esperado: PASSA. Os testes existentes que comparam `stations` com `toEqual` ganham o campo novo.
+- [x] **Passo 2: rodar** · Esperado: FALHA, porque os módulos e o campo não existem.
+- [x] **Passo 3: implementar.** `activeRatio` = (`timeWeightedArea(busy)` + `timeWeightedArea(down)`) / T, a mesma soma que o `findBottleneck` já usa.
+- [x] **Passo 4: rodar** · Esperado: PASSA. Os testes existentes que comparam `stations` com `toEqual` ganham o campo novo.
+
+**Diferenças na execução (01/12/2026):**
+- **Ordem da meia-largura:** a ordem fixada nas decisões técnicas, `t * (S / Math.sqrt(k))`, não reproduz o literal de [1, 2, 3, 4, 5]: dá 1,9632431614775578. O literal 1,9632431614775576 sai de `(t * S) / Math.sqrt(k)`, que também reproduz os outros dois e lê t·S/√k da esquerda para a direita. O código usa essa ordem.
+- **Valores grandes:** os dados passaram de [10⁹ + 1, 10⁹ + 2, 10⁹ + 3] para [10⁹ + 1, 10⁹ + 2, 10⁹ + 4], com média 1000000002,3333334 e meia-largura 3,794583033596763. Com média inteira, (v + m)(v − m) também é exato, então os mutantes que trocam um `−` por `+` na soma dos quadrados sobreviviam. Com os dados novos, eles dão `NaN` e a conta ingênua Σx² − k·x̄² dá 0. Esta mudança foi feita depois do código, pela mutação.
+- **Testes a mais**, escritos depois do código, pela cobertura e pela mutação:
+  - uma quarta estação no primeiro teste do gargalo, abaixo do segundo colocado, que não toma o lugar dele;
+  - `RN-SIM-020: a tie for the runner-up goes to the first in the plant`, que mata o `>=` no segundo colocado;
+  - `a station without any replication is a defect`, porque a média de uma estação sem replicação seria `null`.
+- **Mutação dos arquivos** (`estimate.ts`, `bottleneck-summary.ts` e as linhas do `activeRatio` em `summarize-replication.ts`): só a mensagem do defeito sobrevive, a classe de equivalentes já listada em `sim-engine.md`.
 
 **Commit sugerido:** `feat(sim-engine): estimate means with t intervals and summarize the bottleneck across replications`.
 

@@ -1559,6 +1559,19 @@ describe('simulateReplication', () => {
     });
   });
 
+  it("RN-SIM-020: a station's active ratio is its busy and down time over the shift", () => {
+    const plant = makeLinePlant(
+      failingPlantElements,
+      makeScenario({ durationSec: 400 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(itemAt(result.indicators.stations, 0).activeRatio).toBe(290 / 400);
+  });
+
   it.each([
     {
       durationSec: 400,

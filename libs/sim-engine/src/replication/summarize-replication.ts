@@ -92,7 +92,15 @@ export function summarizeIndicators(run: Run): ReplicationIndicators {
     arrivalCount: itemAt(run.arrivalCountByElement, source.index),
     lostArrivalCount: itemAt(run.lostCountByElement, source.index),
   }));
-  const stations = run.stations.map((station) => {
+  const activeSecByStation = run.stations.map((station) => {
+    const clock = itemAt(run.statusClockByElement, station.index);
+
+    return (
+      timeWeightedArea(clock.busy, durationSec) +
+      timeWeightedArea(clock.down, durationSec)
+    );
+  });
+  const stations = run.stations.map((station, position) => {
     const clock = itemAt(run.statusClockByElement, station.index);
     const finishCount = itemAt(run.finishCountByElement, station.index);
     const defectCount = itemAt(run.defectCountByElement, station.index);
@@ -103,6 +111,7 @@ export function summarizeIndicators(run: Run): ReplicationIndicators {
       blockedRatio: timeWeightedAverage(clock.blocked, durationSec),
       starvedRatio: timeWeightedAverage(clock.starved, durationSec),
       downRatio: timeWeightedAverage(clock.down, durationSec),
+      activeRatio: itemAt(activeSecByStation, position) / durationSec,
       finishCount,
       defectCount,
       oee: computeOee({
@@ -115,16 +124,10 @@ export function summarizeIndicators(run: Run): ReplicationIndicators {
     };
   });
   const bottleneckId = findBottleneck(
-    run.stations.map((station) => {
-      const clock = itemAt(run.statusClockByElement, station.index);
-
-      return {
-        elementId: station.id,
-        activeSec:
-          timeWeightedArea(clock.busy, durationSec) +
-          timeWeightedArea(clock.down, durationSec),
-      };
-    }),
+    run.stations.map((station, position) => ({
+      elementId: station.id,
+      activeSec: itemAt(activeSecByStation, position),
+    })),
   );
 
   return {

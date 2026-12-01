@@ -147,6 +147,11 @@ export interface StationIndicators {
   readonly starvedRatio: number;
   /** Under repair, whatever it held (RN-SIM-015). */
   readonly downRatio: number;
+  /**
+   * Processing or under repair, from the summed seconds in one division: the
+   * fraction that picks the bottleneck (RN-SIM-020).
+   */
+  readonly activeRatio: number;
   /** The parts it finished, defective ones and rework passes included. */
   readonly finishCount: number;
   /** The finished parts that came out defective. */
