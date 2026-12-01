@@ -537,7 +537,22 @@ describe('simulateReplication', () => {
 
     expect(error).toMatchObject({
       code: 'SIMULATION_LIMIT_EXCEEDED',
-      details: { limit: 'eventCount' },
+      details: { limit: 'eventCount', replication: 0 },
+    });
+  });
+
+  it('UC-SIM-002: the event limit names its replication', () => {
+    const options: RunOptions = {
+      limits: { ...testLimits, eventCount: 44 },
+      recordLog: false,
+    };
+    const compiled = compilePlant(plantA, 'base', options);
+
+    const error = catchError(() => simulateReplication(compiled, 3, options));
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'eventCount', replication: 3 },
     });
   });
 
@@ -1134,7 +1149,7 @@ describe('simulateReplication', () => {
 
     expect(error).toMatchObject({
       code: 'SIMULATION_LIMIT_EXCEEDED',
-      details: { limit: 'eventCount' },
+      details: { limit: 'eventCount', replication: 0 },
     });
   });
 
@@ -1814,7 +1829,7 @@ describe('simulateReplication', () => {
 
     expect(error).toMatchObject({
       code: 'SIMULATION_LIMIT_EXCEEDED',
-      details: { limit: 'eventCount' },
+      details: { limit: 'eventCount', replication: 0 },
     });
   });
 

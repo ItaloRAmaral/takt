@@ -295,14 +295,20 @@ Nenhuma.
   - `type AnySimulationError = { [C in SimulationErrorCode]: SimulationError<C> }[SimulationErrorCode]`;
   - `isSimulationError(error: unknown): error is AnySimulationError`, que é `error instanceof SimulationError`.
 
-- [ ] **Passo 1: testes que falham.**
+- [x] **Passo 1: testes que falham.**
   - o teto de elementos com `replication: null`;
   - o de eventos com `replication` igual ao número passado ao `simulateReplication`, usando a replicação 3 numa planta que passa do teto;
   - a tabela da guarda: verdadeiro para os três códigos; falso para `new Error()`, `{ code: 'INVALID_PLANT' }`, `null` e `'x'`;
   - `expectTypeOf` do estreitamento por `code`.
-- [ ] **Passo 2: rodar** · Esperado: FALHA.
-- [ ] **Passo 3: implementar.** `Run` ganha `replication: number`, que o `countStep` lê.
-- [ ] **Passo 4: rodar** · Esperado: PASSA. Os testes do teto que conferem `details` ganham `replication`.
+- [x] **Passo 2: rodar** · Esperado: FALHA.
+- [x] **Passo 3: implementar.** `Run` ganha `replication: number`, que o `countStep` lê.
+- [x] **Passo 4: rodar** · Esperado: PASSA. Os testes do teto que conferem `details` ganham `replication`.
+
+**Diferenças na execução (01/12/2026):**
+- **Guarda:** o `new Error()` saiu da tabela dos recusados para um teste próprio, porque a tabela só pode ter literais. Os três códigos aceitos ficam numa tabela de código e `details` literais, com o erro construído no corpo.
+- **Estreitamento:** o teste confere `Extract<AnySimulationError, { code: 'PLANT_DEADLOCK' }>['details']` com `expectTypeOf`, sem `if` no teste. O typecheck do projeto cobre os specs, e uma sonda temporária, já apagada, que esperava os `details` de `INVALID_PLANT` falhou com TS2344.
+- **Documentação:** a seção "Erros" do `sim-engine.md` já descreve o `replication`, o `PLANT_DEADLOCK` e a guarda, achado da revisão de código, para o documento não ficar atrás do código até a tarefa 8.
+- **Mutação dos trechos mudados:** `simulation-error.ts` com 100%. Os sobreviventes de `compile-plant.ts`, `run-state.ts` e `simulate-replication.ts` são os equivalentes já listados em `sim-engine.md`: mensagens, a guarda do cenário inexistente e o `deadlockCheckDue`.
 
 **Commit sugerido:** `feat(sim-engine): name the replication in limit errors and add PLANT_DEADLOCK with a narrowing guard`.
 

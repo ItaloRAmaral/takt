@@ -169,6 +169,8 @@ export interface Run {
   readonly headReworkedAt: (index: number) => boolean;
   /** The most events and moves the replication may take. */
   readonly stepLimit: number;
+  /** The replication number, which the event limit error names. */
+  readonly replication: number;
   /**
    * Whether, in the current instant, a station finished, a repair ended, a
    * part entered a buffer or a stopped conveyor, or a belt stopped: the only
@@ -344,7 +346,7 @@ export function refreshHeadAvailability(run: Run, element: QueueElement): void {
  *
  * @param run - The replication; its step count grows.
  * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` with `limit:
- *   'eventCount'` when the count passes the limit.
+ *   'eventCount'` and the replication number when the count passes the limit.
  *
  * @example
  * countStep(run);
@@ -355,7 +357,7 @@ export function countStep(run: Run): void {
   if (run.counts.stepCount > run.stepLimit) {
     throw new SimulationError(
       'SIMULATION_LIMIT_EXCEEDED',
-      { limit: 'eventCount' },
+      { limit: 'eventCount', replication: run.replication },
       `The replication passed the limit of ${String(run.stepLimit)} events and moves.`,
     );
   }

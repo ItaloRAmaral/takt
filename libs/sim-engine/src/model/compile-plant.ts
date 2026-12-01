@@ -55,7 +55,7 @@ export function compilePlant(
   if (plant.elements.length > limits.elementCount) {
     throw new SimulationError(
       'SIMULATION_LIMIT_EXCEEDED',
-      { limit: 'elementCount' },
+      { limit: 'elementCount', replication: null },
       `The plant has ${String(plant.elements.length)} elements, above the limit of ${String(limits.elementCount)}.`,
     );
   }
@@ -82,7 +82,7 @@ export function compilePlant(
   if (durationSec > limits.durationSec) {
     throw new SimulationError(
       'SIMULATION_LIMIT_EXCEEDED',
-      { limit: 'durationSec' },
+      { limit: 'durationSec', replication: null },
       `The scenario runs ${String(durationSec)} s, above the limit of ${String(limits.durationSec)} s.`,
     );
   }

@@ -617,7 +617,7 @@ describe('compilePlant', () => {
 
     expect(error).toMatchObject({
       code: 'SIMULATION_LIMIT_EXCEEDED',
-      details: { limit: 'elementCount' },
+      details: { limit: 'elementCount', replication: null },
     });
   });
 
@@ -633,7 +633,7 @@ describe('compilePlant', () => {
 
     expect(error).toMatchObject({
       code: 'SIMULATION_LIMIT_EXCEEDED',
-      details: { limit: 'durationSec' },
+      details: { limit: 'durationSec', replication: null },
     });
   });
 

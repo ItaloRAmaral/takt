@@ -194,6 +194,7 @@ function createRun(
       return itemAt(run.reworkCountByPart, head - 1) > 0;
     },
     stepLimit: options.limits.eventCount,
+    replication,
     deadlockCheckDue: false,
     wip: createTimeWeightedValue(0),
     series: createSeries(plant.durationSec),
