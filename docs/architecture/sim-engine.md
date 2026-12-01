@@ -528,6 +528,8 @@ Rodada completa em 30/11/2026 (`pnpm nx run sim-engine:mutate`, **130 min**, `co
 
 **Sem cobertura,** por defesa inalcançável com uma planta válida: `hasRoom` de uma fonte, peça entrando numa fonte ou saindo de expedição ou refugo (`move-parts.ts`), e sequência ausente (`stream-of.ts`).
 
+**Rodada mais leve** (30/11/2026, depois do sub-plano 5): sem o `demo-line.spec.ts` na mutação ([workspace.md](workspace.md#testes-cobertura-e-mutação)), a rodada completa levou **37 min**, contra 130, e deu **93,86%** (1.201 mortos, 53 por tempo esgotado, 76 sobreviventes e 6 sem cobertura), já com os quatro testes acima. Os sobreviventes são os mesmos da rodada anterior, menos os seis que esses testes matam e mais um: `left <= queue.size` no `siftDown`, já listado como equivalente no sub-plano 4. Ele vale também para o `cancelSlot`, que desce a última posição do mesmo jeito. Na rodada anterior, ele contou como morto pela planta de exemplo (palpite: o teste passou do tempo-limite do Vitest com o mutante, e a Stryker conta isso como morto).
+
 Os dois `Math.max(0, …)` da esteira não sobreviveram: a Stryker não apaga a chamada, e a troca por `Math.min` morre. A previsão do plano, de que seriam equivalentes, não se confirmou para os operadores que a ferramenta aplica.
 
 ## Casos de referência de `log` e `exp` (sub-plano 2)

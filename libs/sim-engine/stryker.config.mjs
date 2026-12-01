@@ -11,8 +11,12 @@ export default {
   testRunner: 'vitest',
   // `related: false` so specs that import no source file (the lint
   // conformance spec) still run; with perTest coverage analysis each mutant
-  // still runs only the tests that cover it.
-  vitest: { configFile: 'libs/sim-engine/vitest.config.mts', related: false },
+  // still runs only the tests that cover it. The mutation config leaves out
+  // the demo plant spec (see the file).
+  vitest: {
+    configFile: 'libs/sim-engine/vitest.mutation.config.mts',
+    related: false,
+  },
   checkers: ['typescript'],
   tsconfigFile: 'libs/sim-engine/tsconfig.lib.json',
   // Test helpers are not engine code: no mutants there.
