@@ -103,7 +103,7 @@ Todas conferidas na [pesquisa da saída das replicações](../research/saida-das
 | Ameaça (ADR de origem) | Como este plano trata | Tarefa e teste |
 | --- | --- | --- |
 | Planta desenhada para travar o motor (ADR-0011) | Cada replicação respeita o teto de eventos, e o esquema limita N a 100, então o trabalho total fica em até 100 vezes o teto. A linha travada vira `PLANT_DEADLOCK` | 6: `UC-SIM-002: a run whose replication 3 passes the event limit throws SIMULATION_LIMIT_EXCEEDED for replication 3`; `RN-SIM-017: a run where some replications deadlock throws PLANT_DEADLOCK with the count and the first deadlock` |
-| Log de eventos muito grande (ADR-0011) | Log só da replicação 0 | 6: `UC-SIM-002: only the first replication records the log` |
+| Log de eventos muito grande (ADR-0011) | Log só da replicação 0 | 6: `UC-SIM-002: the log of a run is the log of replication 0` |
 | Dado do usuário em erro, log ou aviso (ADR-0007) | Os erros e avisos levam só IDs, que o esquema restringe a ASCII, e números | Revisão de código |
 | Erro esperado que perde o `code` no `postMessage` (ADR-0013) | `details` são dados simples e serializáveis; a guarda estreita por código | 4: testes da guarda |
 | Poluição de protótipo (ADR-0008) | Sem mudança: o `run` usa o `compilePlant`, que aplica o cenário campo a campo | Teste existente do 4 |
@@ -119,7 +119,7 @@ Todas conferidas na [pesquisa da saída das replicações](../research/saida-das
 | `activeRatio` por replicação | unitário | `RN-SIM-020: a station's active ratio is its busy and down time over the shift` (planta das falhas: 290/400) | 3 |
 | Erros (focos 5, 6 e 17) | unitário | `UC-SIM-002: a compile limit has no replication`; `UC-SIM-002: the event limit names its replication`; tabela da guarda; teste de tipo do estreitamento (`expectTypeOf`) | 4 |
 | Resumo das replicações (RN-SIM-003 e 020) | unitário | `RN-SIM-003: a run of deterministic replications has half-widths of 0`; `RN-SIM-003: lead time counts only the replications with exits`; `RN-SIM-020: the station OEE is the mean of the replication OEEs`; `RN-SIM-003: the mean series has one estimate per slice` | 5 |
-| `run` (UC-SIM-002; focos 4, 5, 5a, 7, 10 a 12) | unitário | `UC-SIM-002: a run returns the version, generator, seed and mode`; `UC-SIM-002: a limit after a deadlock throws the limit error`; `RN-SIM-020: a run of a plant without stations has no bottleneck, no line OEE and no warning`; `UC-SIM-002: only the first replication records the log`; `UC-SIM-002: a replication alone equals the same replication in the run`; `RN-SIM-017: a run where some replications deadlock throws PLANT_DEADLOCK with the count and the first deadlock`; `UC-SIM-002: a run whose replication 3 passes the event limit throws SIMULATION_LIMIT_EXCEEDED for replication 3`; tabela `RN-SIM-011: warns above an active fraction of 0.85: $activeSec s` (casos acima e exatamente em 0,85) | 6 |
+| `run` (UC-SIM-002; focos 4, 5, 5a, 7, 10 a 12) | unitário | `UC-SIM-002: a run returns the version, generator, seed and mode`; `UC-SIM-002: a limit after a deadlock throws the limit error`; `RN-SIM-020: a run of a plant without stations has no bottleneck, no line OEE and no warning`; `UC-SIM-002: the log of a run is the log of replication 0`; `UC-SIM-002: a replication alone equals the same replication in the run`; `RN-SIM-017: a run where some replications deadlock throws PLANT_DEADLOCK with the count and the first deadlock`; `UC-SIM-002: a run whose replication 3 passes the event limit throws SIMULATION_LIMIT_EXCEEDED for replication 3`; tabela `RN-SIM-011: warns above an active fraction of 0.85: $activeSec s` (casos acima e exatamente em 0,85) | 6 |
 | Versão (RN-SIM-001; focos 15 e 16) | unitário | `RN-SIM-001: the engine version equals the package version`; `RN-SIM-001: a run gives the fingerprint recorded for this engine version`; `fingerprintRun ignores key order` | 7 |
 | Determinismo do `run` (RN-SIM-001) | propriedade | `RN-SIM-001: two runs of the same plant give identical results` (`arbitraryPlant`, 5 replicações, `numRuns` 20) | 8 |
 | Literatura no turno (UC-SIM-002; roteiro) | estatístico | `UC-SIM-002: M/M/1 with ρ = 0.8 over 480 time units from empty averages 3.7918, not 4`; `UC-SIM-002: M/M/1 with ρ = 0.8 holds 2.030 parts at 10 time units from empty` | 8 |
@@ -378,7 +378,7 @@ Nenhuma.
   - `run(plant: Plant, scenarioId: string, options: RunOptions): RunResult`;
   - o `index.ts` exporta `run`, `isSimulationError`, `ENGINE_VERSION`, `SHIFT_LOAD_WARNING_RATIO` e os tipos de `run-result.ts`, `Estimate`, `BottleneckSummary`, `RunOptions`, `SimulationLimits` e `AnySimulationError`.
 
-- [ ] **Passo 1: testes que falham** (nomes no plano de testes).
+- [x] **Passo 1: testes que falham** (nomes no plano de testes).
   - **Metadados:** `engineVersion`, `rng: 'MRG32k3a'`, `seed`, `mode: 'shift'`, `replicationCount` e `durationSec` do cenário pedido.
   - **Log:** só a replicação 0 o grava. Com `recordLog: false`, é `null`.
   - **Replicação sozinha:** a replicação 3 de `simulateReplication` tem os mesmos `indicators`, `series` e `finalState` que `result.replications[3]`.
@@ -387,14 +387,32 @@ Nenhuma.
   - **Planta sem estação:** fonte → expedição, validada por `requireValidPlant`. `warnings` é `[]`, `indicators.oee` é `null` e o gargalo é `null`.
   - **Teto de eventos:** um teto que só a replicação 3 passa. A planta e o teto são escolhidos no passo pela contagem de passos de cada replicação, medida numa sonda temporária que é apagada depois. O erro é `{ limit: 'eventCount', replication: 3 }`.
   - **Aviso:** uma estação com falhas fixas num turno de 400 s, cuja fração ativa é 360/400 = 0,9 num caso e 340/400 = 0,85 no outro, calculadas à mão. Há aviso só no primeiro. A média de cinco valores 340/400 dá o literal 0,85 (conferido no Node durante o planejamento), então o caso de fronteira é exato.
-- [ ] **Passo 2: rodar** · Esperado: FALHA ao carregar.
-- [ ] **Passo 3: implementar.**
+- [x] **Passo 2: rodar** · Esperado: FALHA ao carregar.
+- [x] **Passo 3: implementar.**
   - compila;
   - roda as replicações de 0 a N − 1, com `recordLog` só na 0;
   - junta as travadas e, se houver, lança o `PLANT_DEADLOCK` depois do laço;
   - resume as completas;
   - monta o aviso.
-- [ ] **Passo 4: rodar** · Esperado: PASSA.
+- [x] **Passo 4: rodar** · Esperado: PASSA.
+
+**Diferenças na execução (01/12/2026):**
+- **Plantas de teste:** `reworkLoopPlant` passou a receber um objeto com `replicationCount`, `defectRate`, `durationSec` e `seed`, com os padrões 30, 1, 100 e 42 de antes. O spec dela confere os quatro campos.
+- **Linha travada:** o teste usa `reworkLoopPlant` com taxa de defeito de 0,2, 300 s e semente 4, no lugar de `reworkLoopPlant(5)`, em que as 5 replicações travam e `deadlockedCount` seria igual a `replicationCount`. Nessa planta, as replicações 0, 1, 2 e 4 travam, aos 75, 35, 200 e 45 s, em `m1` e `rw1`, e a 3 completa. Os valores vieram de uma sonda temporária, já apagada. O esperado é `{ deadlockedCount: 4, replicationCount: 5, first: { replication: 0, tSec: 75, elementIds: ['m1', 'rw1'] } }`. A replicação 1 trava antes da 0 no tempo, então o teste também prova que a primeira é a de menor número.
+- **Trava e teto juntos:** a mesma planta com o teto de eventos de 100. Pela sonda, as replicações 0 a 2 param na trava com 28, 12 e 85 passos, e a 3 precisaria de 120. O erro é `{ limit: 'eventCount', replication: 3 }`.
+- **Teto de eventos:** a linha padrão (fonte exponencial de 60 s, estação fixa de 50 s), com 600 s e semente 4. Pela sonda, as replicações 0 a 3 dão 20, 42, 44 e 46 passos, e o teto é 45. Com a semente 42, nenhuma linha testada deixou a replicação 3 com mais passos que as anteriores (durações de 300 a 3.600 s e médias da fonte de 30 a 120 s).
+- **Metadados:** a planta tem dois cenários, e o teste roda o segundo (`fast`, semente 7, 5 replicações, 300 s), então nenhum valor coincide com os padrões do primeiro.
+- **Log:** o caso `recordLog: false` ficou num teste à parte, `UC-SIM-002: a run that does not ask for the log has none`.
+- **Aviso, escrito depois do código, pela mutação:** a primeira versão tinha uma só estação, e o mutante do `find` sempre verdadeiro sobreviveu. As plantas passaram a ter uma estação rápida `m1` de 10 s antes da estação com falhas `m2`. A `m2` recebe a primeira peça em I + 10 s e não fica mais faminta, então os intervalos de 30 e 50 s dão as frações 360/400 e 340/400, calculadas à mão e confirmadas pelo teste.
+- **Implementação:** o laço separa as replicações completas das travadas, e o `replicationCount` do erro vem do cenário. Um filtro das completas depois do `throw` gerava um mutante equivalente, porque ali toda replicação é completa.
+- **Mutação de `run.ts`:** 25 mortos e 3 sobreviventes (89,29%).
+  - Dois ligam o log nas outras replicações (`recordLog: true` em `unlogged`, e `true ? options : unlogged`). Esses logs são descartados, então os mutantes só gastam tempo e memória: são equivalentes.
+  - O terceiro é a mensagem do erro, equivalente como nas tarefas anteriores.
+  - O `ENGINE_VERSION` vazio sobrevive em `version.ts` até o `version.spec.ts` da tarefa 7.
+- **`summarize-run.ts`:** o ramo `?? null` passou a ser coberto pelo teste da planta sem estação.
+- **Revisão do código:**
+  - **Nome do teste do log:** passou a `UC-SIM-002: the log of a run is the log of replication 0`. O teste prova só que o log do resultado é o da replicação 0. Não prova que as outras replicações não gravam log, que é o que os dois mutantes equivalentes mostram.
+  - **Exportações:** o `index.ts` passou a exportar também os tipos que o resultado usa: `ReplicationIndicators`, `StationIndicators`, `SourceIndicators`, `StationOee`, `SeriesSlice`, `FinalState`, `PartInLine`, `FinalStation`, `FinalConveyor`, `FinalSource`, `StationStatus` e `LogEvent`. Sem eles, a casca do Worker e a cena 3D não teriam como dar nome aos tipos do resultado.
 
 **Commit sugerido:** `feat(sim-engine): run every replication of a shift and return estimates, the bottleneck and the warning`.
 

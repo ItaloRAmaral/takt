@@ -40,23 +40,39 @@ export const failingPlantElements: readonly PlantElement[] = [
 ];
 
 /**
- * A station that makes every part defective and sends it to a rework
- * station that feeds it back, so the two lock up at 35 s.
+ * A quality station that sends its defective parts to a rework station that
+ * feeds them back. With the default defect rate of 1, every part is
+ * defective and the two lock up at 35 s.
  *
- * @param replicationCount - The replications of the scenario.
- * @returns The plant, over 100 s.
+ * @param changes - The replications, the defect rate, the duration in
+ *   seconds and the seed of the scenario; by default 30, 1, 100 and 42.
+ * @returns The plant.
  *
  * @example
- * const plant = reworkLoopPlant(5);
+ * const plant = reworkLoopPlant({ replicationCount: 5 });
  */
-export function reworkLoopPlant(replicationCount = 30): Plant {
+export function reworkLoopPlant(
+  changes: {
+    readonly replicationCount?: number;
+    readonly defectRate?: number;
+    readonly durationSec?: number;
+    readonly seed?: number;
+  } = {},
+): Plant {
+  const {
+    replicationCount = 30,
+    defectRate = 1,
+    durationSec = 100,
+    seed = 42,
+  } = changes;
+
   return makeGraphPlant(
     [
       makeFixedSource({ intervalSec: 10, queueCapacity: 10 }),
       makeQualityStation({
         id: 'm1',
         cycleSec: 5,
-        defectRate: 1,
+        defectRate,
         good: 'snk1',
         rework: 'rw1',
         scrap: 'scr1',
@@ -72,7 +88,7 @@ export function reworkLoopPlant(replicationCount = 30): Plant {
       ['m1', 'scr1'],
       ['rw1', 'm1'],
     ],
-    makeScenario({ durationSec: 100, replicationCount }),
+    makeScenario({ durationSec, replicationCount, seed }),
   );
 }
 
