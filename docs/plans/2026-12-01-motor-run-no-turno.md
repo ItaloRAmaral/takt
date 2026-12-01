@@ -120,7 +120,7 @@ Todas conferidas na [pesquisa da saída das replicações](../research/saida-das
 | Erros (focos 5, 6 e 17) | unitário | `UC-SIM-002: a compile limit has no replication`; `UC-SIM-002: the event limit names its replication`; tabela da guarda; teste de tipo do estreitamento (`expectTypeOf`) | 4 |
 | Resumo das replicações (RN-SIM-003 e 020) | unitário | `RN-SIM-003: a run of deterministic replications has half-widths of 0`; `RN-SIM-003: lead time counts only the replications with exits`; `RN-SIM-020: the station OEE is the mean of the replication OEEs`; `RN-SIM-003: the mean series has one estimate per slice` | 5 |
 | `run` (UC-SIM-002; focos 4, 5, 5a, 7, 10 a 12) | unitário | `UC-SIM-002: a run returns the version, generator, seed and mode`; `UC-SIM-002: a limit after a deadlock throws the limit error`; `RN-SIM-020: a run of a plant without stations has no bottleneck, no line OEE and no warning`; `UC-SIM-002: the log of a run is the log of replication 0`; `UC-SIM-002: a replication alone equals the same replication in the run`; `RN-SIM-017: a run where some replications deadlock throws PLANT_DEADLOCK with the count and the first deadlock`; `UC-SIM-002: a run whose replication 3 passes the event limit throws SIMULATION_LIMIT_EXCEEDED for replication 3`; tabela `RN-SIM-011: warns above an active fraction of 0.85: $activeSec s` (casos acima e exatamente em 0,85) | 6 |
-| Versão (RN-SIM-001; focos 15 e 16) | unitário | `RN-SIM-001: the engine version equals the package version`; `RN-SIM-001: a run gives the fingerprint recorded for this engine version`; `fingerprintRun ignores key order` | 7 |
+| Versão (RN-SIM-001; focos 15 e 16) | unitário | `RN-SIM-001: the engine version equals the package version`; `RN-SIM-001: a run gives the fingerprint recorded for this engine version`; tabela `hashes the JSON with sorted keys with 64-bit FNV-1a: $label` | 7 |
 | Determinismo do `run` (RN-SIM-001) | propriedade | `RN-SIM-001: two runs of the same plant give identical results` (`arbitraryPlant`, 5 replicações, `numRuns` 20) | 8 |
 | Literatura no turno (UC-SIM-002; roteiro) | estatístico | `UC-SIM-002: M/M/1 with ρ = 0.8 over 480 time units from empty averages 3.7918, not 4`; `UC-SIM-002: M/M/1 with ρ = 0.8 holds 2.030 parts at 10 time units from empty` | 8 |
 | Planta de exemplo (pendência do sub-plano 3: aviso e história do demo) | unitário | `UC-SIM-002: the demo base scenario warns that the shift mostly measures fill-up`; `RN-SIM-020: the demo bottleneck m3 is distinguishable in base` | 8 |
@@ -429,13 +429,24 @@ Nenhuma.
   - `fingerprintRun(result: RunResult): string`, o FNV-1a de 64 bits do JSON com as chaves ordenadas em todo nível, em hexadecimal de 16 dígitos;
   - `GOLDEN_RUNS: Readonly<Record<string, string>>`.
 
-- [ ] **Passo 1: testes que falham.**
+- [x] **Passo 1: testes que falham.**
   - a versão é igual à do `package.json`, lido com `readFileSync` no spec;
   - `fingerprintRun` dá o mesmo valor para objetos com as chaves em outra ordem, e outro valor para um número diferente;
   - `GOLDEN_RUNS[ENGINE_VERSION]` é igual a `fingerprintRun(run(plantaFixa, 'base', ...))`. A impressão digital entra no mapa depois da primeira execução, e o teste falha antes disso.
-- [ ] **Passo 2: rodar** · Esperado: FALHA.
-- [ ] **Passo 3: implementar** o auxiliar e gravar a impressão digital da versão `0.1.0`.
-- [ ] **Passo 4: rodar** · Esperado: PASSA.
+- [x] **Passo 2: rodar** · Esperado: FALHA.
+- [x] **Passo 3: implementar** o auxiliar e gravar a impressão digital da versão `0.1.0`.
+- [x] **Passo 4: rodar** · Esperado: PASSA.
+
+**Diferenças na execução (01/12/2026):**
+- **Auxiliar:** ficou `fingerprintJson(value: unknown): string`, em `tests/helpers/fingerprint-json.ts`, no lugar de `fingerprintRun(result: RunResult)`. O teste da ordem das chaves usa objetos literais pequenos, reordenados em todo nível, sem montar um `RunResult` à mão. As chaves vão em ordem pela comparação de unidades UTF-16 (`<`), que não depende de localidade.
+- **Teste do auxiliar:** é uma tabela com três casos: as chaves em ordem, as chaves em outra ordem em todo nível e um número trocado. Os valores esperados (`9c42b21fdca84fd1` e `e3e03acb6e31258c`) vêm de um FNV-1a de 64 bits escrito à parte em Python, pela RFC 9923, sobre o JSON com as chaves ordenadas (`json.dumps(sort_keys=True)`).
+- **Versão:** o teste passou já na primeira execução, porque `ENGINE_VERSION` e o `package.json` vieram da tarefa 6. A mutação prova que ele pode falhar: o mutante de `ENGINE_VERSION` vazio, que sobrevivia na tarefa 6, agora morre (`version.ts` com 100%).
+- **Resultado fixo:**
+  - a planta é a `fullPlant` com 5 replicações de 1 h, validada por `requireValidPlant`;
+  - o `run` grava o log, então a impressão digital também guarda o log da replicação 0;
+  - o teste falhou com o mapa vazio (`expected 'fe66e2251f2ace1e' to be undefined`);
+  - a impressão digital da versão `0.1.0` é `fe66e2251f2ace1e`, e o teste passou duas vezes seguidas com ela.
+- **Só no Node:** o resultado fixo foi conferido só no Node. Se ele é o mesmo em outros motores JavaScript depende do ADR-0014 e das medições do D4. Não rodei esse teste em outro motor.
 
 **Commit sugerido:** `feat(sim-engine): record the engine version and guard results with a fingerprint per version`.
 
