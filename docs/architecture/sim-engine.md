@@ -2,7 +2,7 @@
 
 > **Resumo.** Como o motor é construído hoje. O motor é um núcleo funcional em TypeScript puro, sem React, Three.js nem DOM, que roda num Web Worker do `takt-web-app`. O porquê está no [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) e no [ADR-0013](../adr/0013-erros-esperados.md); o plano que o constrói é o [roteiro do motor](../plans/2026-11-04-roteiro-motor.md). Este documento cresce a cada sub-plano.
 
-Atualizado em 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
+Atualizado em 01/12/2026 (sub-plano 6a em andamento: quantil da t). Antes: 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
 
 ## Estrutura
 
@@ -531,6 +531,91 @@ Rodada completa em 30/11/2026 (`pnpm nx run sim-engine:mutate`, **130 min**, `co
 **Rodada mais leve** (30/11/2026, depois do sub-plano 5): sem o `demo-line.spec.ts` na mutação ([workspace.md](workspace.md#testes-cobertura-e-mutação)), a rodada completa levou **37 min**, contra 130, e deu **93,86%** (1.201 mortos, 53 por tempo esgotado, 76 sobreviventes e 6 sem cobertura), já com os quatro testes acima. Os sobreviventes são os mesmos da rodada anterior, menos os seis que esses testes matam e mais um: `left <= queue.size` no `siftDown`, já listado como equivalente no sub-plano 4. Ele vale também para o `cancelSlot`, que desce a última posição do mesmo jeito. Na rodada anterior, ele contou como morto pela planta de exemplo (palpite: o teste passou do tempo-limite do Vitest com o mutante, e a Stryker conta isso como morto).
 
 Os dois `Math.max(0, …)` da esteira não sobreviveram: a Stryker não apaga a chamada, e a troca por `Math.min` morre. A previsão do plano, de que seriam equivalentes, não se confirmou para os operadores que a ferramenta aplica.
+
+## Estatística das replicações (sub-plano 6a)
+
+### Quantil da t
+
+`tQuantile975(ν)` (`src/stats/t-quantile.ts`) lê o quantil 0,975 da t de Student numa tabela de 99 constantes, com ν de 1 a 99. Com "k de N" (RN-SIM-003), ν = k − 1 vai de 1 a 99, porque o esquema aceita de 5 a 100 replicações. Um ν fora da tabela, inclusive fracionário, é defeito (`Error` sem `code`). A tabela não chama `Math`, então é igual em todo motor JavaScript (ADR-0014).
+
+- **Fonte:** as formas exatas de A(t | ν) = P(|T| < t) para ν inteiro, Abramowitz e Stegun 26.7.3 (ν ímpar) e 26.7.4 (ν par), p. 948, resolvidas para A = 0,95 ([pesquisa da saída das replicações](../research/saida-das-replicacoes.md), seção 3).
+- **Conferência:**
+  - ν = 1 e 2 batem bit a bit com as formas fechadas tan(π(p − ½)) e (2p − 1)/√(2p(1 − p)) (Hill, Algoritmo 396, 1970), calculadas pelo mesmo script;
+  - ν = 4, 9, 19, 29, 49 e 99 batem com a tabela do NIST/SEMATECH em três casas.
+
+### Script de referência da t
+
+Gera a tabela de `t-quantile.ts` e as formas fechadas de ν = 1 e 2 (Python 3.10.12, `decimal` com 60 algarismos; arco tangente por série, com o argumento reduzido abaixo de 0,1; bissecção em [0, 100] com 220 passos). Para rodar: `python3 -I t_reference.py`.
+
+```python
+from decimal import Decimal as D, getcontext
+
+getcontext().prec = 60
+PI = D("3.14159265358979323846264338327950288419716939937510582097494459")
+
+
+def atan(x):  # odd series after halving the argument until it is below 0.1: atan(x) = 2 atan(x / (1 + sqrt(1 + x^2)))
+    doublings = 0
+    while x > D("0.1"):
+        x = x / (1 + (1 + x * x).sqrt())
+        doublings += 1
+    term, total, n = x, x, 1
+    while abs(term) > D(10) ** -70:
+        term = -term * x * x
+        n += 2
+        total += term / n
+    return total * (2 ** doublings)
+
+
+def two_sided(t, nu):  # A(t | nu) = P(|T| < t), Abramowitz and Stegun 26.7.3 (nu odd) and 26.7.4 (nu even), p. 948
+    cos2 = D(nu) / (nu + t * t)
+    sin = t / (nu + t * t).sqrt()
+    if nu % 2 == 0:
+        term, total = D(1), D(1)
+        for k in range(2, nu - 1, 2):
+            term = term * (k - 1) / k * cos2
+            total += term
+        return sin * total
+    theta = atan(t / D(nu).sqrt())
+    if nu == 1:
+        return 2 * theta / PI
+    cos = cos2.sqrt()
+    term, total = cos, cos
+    for k in range(3, nu - 1, 2):
+        term = term * (k - 1) / k * cos2
+        total += term
+    return 2 / PI * (theta + sin * total)
+
+
+def quantile975(nu):  # bisection on [0, 100] for A(t | nu) = 0.95
+    low, high = D(0), D(100)
+    for _ in range(220):
+        middle = (low + high) / 2
+        if two_sided(middle, nu) < D("0.95"):
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2
+
+
+def tan(x):  # sin / cos by their series
+    sin, cos, term, n = D(0), D(0), D(1), 0
+    while abs(term) > D(10) ** -70:
+        if n % 2 == 0:
+            cos += term if n % 4 == 0 else -term
+        else:
+            sin += term if n % 4 == 1 else -term
+        n += 1
+        term = term * x / n
+    return sin / cos
+
+
+values = [quantile975(nu) for nu in range(1, 100)]
+print("closed form nu = 1, tan(pi (p - 1/2)) (Hill 1970):", repr(float(tan(PI * D("0.475")))))
+print("closed form nu = 2, (2p - 1) / sqrt(2 p (1 - p)) (Hill 1970):", repr(float(D("0.95") / (2 * D("0.975") * D("0.025")).sqrt())))
+print("table:")
+print(", ".join(repr(float(value)) for value in values))
+```
 
 ## Casos de referência de `log` e `exp` (sub-plano 2)
 

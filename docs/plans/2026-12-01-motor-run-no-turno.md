@@ -217,15 +217,17 @@ Nenhuma.
 **Interfaces:**
 - Produz: `tQuantile975(degreesOfFreedom: number): number`, o quantil 0,975 da t de Student com ν de 1 a 99. Um ν fora da faixa ou não inteiro lança defeito (`Error` sem `code`).
 
-- [ ] **Passo 1: testes que falham.**
+- [x] **Passo 1: testes que falham.**
   - ν = 1 e 2 contra as formas fechadas, com `toBe` exato: 12,706204736174705 e 4,302652729749464;
   - a tabela do NIST com três casas (`toBeCloseTo(x, 3)`): ν = 4 → 2,776; 9 → 2,262; 19 → 2,093; 29 → 2,045; 49 → 2,010; 99 → 1,984;
   - ν = 0, 100 e 1,5 → defeito, pelo `catchError`.
-- [ ] **Passo 2: rodar** `pnpm nx test sim-engine` · Esperado: FALHA ao carregar, porque o módulo não existe.
-- [ ] **Passo 3: implementar.**
+- [x] **Passo 2: rodar** `pnpm nx test sim-engine` · Esperado: FALHA ao carregar, porque o módulo não existe.
+- [x] **Passo 3: implementar.**
   - **Script:** em `sim-engine.md`, seção nova "Script de referência da t", com o `decimal` de 60 algarismos, as fórmulas 26.7.3 e 26.7.4 com θ = arctan(t/√ν), cos²θ = ν/(ν + t²) e sin θ = t/√(ν + t²), `atan` por série com redução de argumento, e bissecção em [0, 100] com 220 passos. Ele imprime os 99 valores com `repr(float(...))`.
   - **Código:** a tabela vai para `t-quantile.ts` como `readonly number[]`, com um comentário de uma linha com a fonte (A&S 26.7.3/26.7.4, p. 948) e o nome da seção do script.
-- [ ] **Passo 4: rodar** · Esperado: PASSA.
+- [x] **Passo 4: rodar** · Esperado: PASSA.
+
+**Diferenças na execução (01/12/2026):** a guarda é só `quantile === undefined`. A posição de um ν fracionário já não existe na tabela, então um `Number.isInteger` a mais seria um mutante equivalente. Na mutação do arquivo, só a mensagem do erro sobrevive, a classe de equivalentes já listada em `sim-engine.md`.
 
 **Commit sugerido:** `feat(sim-engine): add the exact 0.975 quantile of Student's t for 1 to 99 degrees of freedom`.
 
