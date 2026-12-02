@@ -2,7 +2,7 @@
 
 > **Resumo.** Planos de implementação: o que vai ser construído, em quais arquivos, com quais testes, quais ameaças são tratadas e quais princípios de estilo são quebrados e por quê. Toda mudança de código ou configuração começa por um plano aprovado: curto, na conversa, para mudanças pequenas e locais; completo, nesta pasta, para o resto. Só texto de documentação, comentários e formatação dispensam plano. Os planos são escritos com a skill `planning-code-changes` (`.claude/skills/planning-code-changes/`).
 
-Atualizado em 26/11/2026.
+Atualizado em 02/12/2026.
 
 ## Como funciona
 
@@ -25,6 +25,7 @@ Atualizado em 26/11/2026.
 | [Núcleo de eventos e linha simples (sub-plano 4)](2026-11-26-motor-nucleo-e-linha-simples.md) | Concluído (26/11/2026) | 26/11/2026 |
 | [Falhas, defeitos, esteira, roteamento e retrabalho (sub-plano 5)](2026-11-26-motor-falhas-defeitos-esteira-roteamento.md) | Concluído (30/11/2026) | 26/11/2026 |
 | [`run` no modo turno (sub-plano 6a)](2026-12-01-motor-run-no-turno.md) | Concluído (01/12/2026) | 01/12/2026 |
+| [`run` no regime estável (sub-plano 6b)](2026-12-02-motor-regime-estavel.md) | Proposto | 02/12/2026 |
 
 ## Medição do revisor
 
@@ -40,3 +41,4 @@ O revisor fica só se achar o que a autorrevisão não acha. Depois de cinco pla
 | [Núcleo de eventos e linha simples](2026-11-26-motor-nucleo-e-linha-simples.md) | 26/11/2026 | 2 e 5 (regras RN; determinismo do motor) | 7 | 9 / 10 | 0 |
 | [Falhas, defeitos, esteira, roteamento e retrabalho](2026-11-26-motor-falhas-defeitos-esteira-roteamento.md) | 26/11/2026 | 2 e 5 (regras RN; determinismo do motor) | 10 | 4 / 7 | 0 |
 | [`run` no modo turno](2026-12-01-motor-run-no-turno.md) | 01/12/2026 | 2 e 5 (regras RN; determinismo do motor) | 4 | 2 / 9 | 0 |
+| [`run` no regime estável](2026-12-02-motor-regime-estavel.md) | 02/12/2026 | 2 e 5 (regras RN; determinismo do motor) | 7 | 2 / 9 | 1 |
