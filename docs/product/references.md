@@ -2,7 +2,7 @@
 
 > **Resumo.** Bibliografia que embasa o Takt e o que cada obra sustenta. A literatura valida a engenharia do motor e a didática; ela não valida a demanda.
 
-Atualizado em 01/12/2026.
+Atualizado em 02/12/2026.
 
 **Regra:** toda referência usada no produto, nos PDRs ou nos ADRs entra neste arquivo, com o que ela embasa. Pesquisas completas ficam em [`../research/`](../research/README.md).
 
@@ -134,6 +134,27 @@ Fonte: pesquisa [Saída das replicações](../research/saida-das-replicacoes.md)
 | Monks, T. et al. STRESS-DES, *Journal of Simulation* 13(1), 2019 (DOI 10.1080/17477778.2018.1442155; [checklist](https://pythonhealthdatascience.github.io/stars/pages/research/stress.html)); Heather, A. et al., *Journal of Simulation*, 2025 ([arXiv](https://arxiv.org/html/2501.13137)) | Versão do motor, gerador e semente no resultado |
 | [Semantic Versioning 2.0.0](https://semver.org/) | Versão ligada a uma API pública declarada: o resultado diferente para a mesma entrada fica declarado como mudança de versão |
 | Ciw, ["How to Detect Deadlock"](https://ciw.readthedocs.io/en/latest/Guides/System/deadlock.html) | Linha travada tratada como medida da execução |
+
+## Corte do aquecimento e testes em regime (sub-plano 6b)
+
+Fonte: pesquisa [Corte do aquecimento e testes em regime](../research/corte-do-aquecimento-e-testes-em-regime.md) (02/12/2026), com as notas completas em `docs/research/notes/regime-estavel/`. Dieker e Warren, Sargent (2010) e Robinson (2002), também usados nela, estão nas seções acima.
+
+| Fonte | O que embasa |
+| --- | --- |
+| Kim, S.-H.; Whitt, W. "Statistical Analysis with Little's Law". *Operations Research* 61(4):1030–1045, 2013 ([PDF](https://www.columbia.edu/~ww2040/LL_OR.pdf)) | Média direta de W por chegada; diferença exata entre L̄/λ̄ e W̄ (Teorema 2); estimador refinado; recomendação de não forçar a igualdade com a visão interna |
+| Little, J. D. C. 2011, *Operations Research* 59(3), cópias lidas: [PDF na UMass](https://people.cs.umass.edu/~emery/classes/cmpsci691st/readings/OS/Littles-Law-50-Years-Later.pdf) e [reimpressão do PPI](https://projectproduction.org/journal/reprint-littles-law-as-viewed-on-its-50th-anniversary/) | LL.2 na janela depois do corte; W como "idade incremental" |
+| Whitt, W. "Simulation Run Length Planning". WSC 1989, p. 106–112 ([digitalização](https://informs-sim.org/wsc89papers/1989_0014.pdf)), lido nas p. 106–109 | σ̄² da M/M/1, comprimento de corrida (ε é a largura total), módulo do viés ρ/(1−ρ)³ citado de Abate e Whitt (1987), aproximação de tráfego pesado |
+| Kelton, W. D.; Sadowski, R. P.; Zupick, N. B. *Simulation with Arena*. 6. ed., 2014, §7.2.1–7.2.2 e cap. 4 ([cópia em servidor de curso](https://eclass.aegean.gr/modules/document/file.php/211226/%CE%94%CE%B9%CE%B4%CE%B1%CE%BA%CF%84%CE%B9%CE%BA%CF%8C%20%CE%A5%CE%BB%CE%B9%CE%BA%CF%8C%20%CE%A7%CE%B5%CE%B9%CE%BC%CE%B5%CF%81%CE%B9%CE%BD%CF%8C%202021-22/Simulation%20with%20Arena-Kelton%206th%202014.pdf)) | Aquecimento zera acumuladores e mantém o estado; tempo no sistema pelo atributo de chegada; um só aquecimento para todas as saídas; duração inclui o aquecimento; séries sem corte para escolher o aquecimento |
+| Joines, J. A.; Roberts, S. D. *Simulation Modeling with Simio: A Workbook*. 6. ed., [cap. 11](https://textbook.simio.com/Workbook6/simulation-output-analysis.html) | Zerar as estatísticas, não o sistema; aquecimento até 10–20% da replicação |
+| Simul8 Help, ["Warm Up Period"](https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/clock/warm-up-period/) | Aquecimento antes de coletar resultados; reinício do relógio exibido |
+| AutoSimOA (Warwick), ["Warm-up methods"](https://warwick.ac.uk/fac/soc/wbs/projects/autosimoa/current_work/website_warmup_methods_total_doc.pdf) | Definição do MSER e do MSER-5 sobre a série desde a primeira observação |
+| AnyLogic Help, [`TimeMeasureEnd`](https://www.anylogic.help/library-reference-guides/process-modeling-library/timemeasureend.html) (só trecho de busca; a página deu 403) | `resetStats()` sem regra documentada para quem atravessa o reset |
+| Fóruns FlexSim/Autodesk (usuários, não documentação oficial): [tracked variables](https://forums.autodesk.com/t5/flexsim-forum/tracked-variables/m-p/13484942), [statistics collector](https://forums.autodesk.com/t5/flexsim-forum/how-can-i-generate-a-statistic-report-only-from-certain-times/m-p/13544008), [experimenter](https://forums.autodesk.com/t5/flexsim-forum/flexsim-experimenter/m-p/13526174) | Duração inclui o aquecimento; acumuladores que o reset não zera como classe de defeito |
+| Modiano, E. "Burke's Theorem and Networks of Queues", MIT 6.263J, 2002 ([aula 7](https://ocw.mit.edu/courses/6-263j-data-communication-networks-fall-2002/42cb7759de031ae20aae04632773fef4_Lecture7.pdf)) | Teorema de Burke e redes de Jackson: alvo M/M/1 por estação na linha em série exponencial |
+| Dutta, S.; Arunachalam, A.; Misailovic, S. "To Seed or Not to Seed?". ICST 2022 ([PDF](https://cs.cornell.edu/~saikatd/papers/seeds-icst22.pdf)) | Semente fixa e registrada; testes intermitentes |
+| Morse, P. M. "Stochastic Properties of Waiting Lines". *Operations Research* 3(3):255–261, 1955 ([IDEAS](https://ideas.repec.org/a/inm/oropre/v3y1955i3p255-261.html), trecho); revisão do CWI ([PDF](https://ir.cwi.nl/pub/6514/6514D.pdf), trecho) | O termo "tempo de relaxação" é de Morse, com outra definição; a fórmula 1/(1−√ρ)² não é dele |
+| Angus, J. E. *Naval Research Logistics Quarterly* 33(3):385–390, 1986 ([IDEAS](https://ideas.repec.org/a/wly/navlog/v33y1986i3p385-390.html), trecho) | Teorema central do limite para o tempo em cada estado de uma renovação alternada (disponibilidade) |
+| Georgia Tech ISyE 6201, [Hw-4](https://www2.isye.gatech.edu/~spyros/courses/IE6201/Spring-07/Hw-4.pdf) (trecho de busca) | Lei do melhor caso de Hopp e Spearman, TH = min(w/T₀, r_b) |
 
 ## Modelo de fluxo da planta (esquema v1)
 
