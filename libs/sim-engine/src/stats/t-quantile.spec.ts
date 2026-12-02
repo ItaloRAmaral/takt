@@ -32,5 +32,6 @@ describe('tQuantile975', () => {
     const error = catchError(() => tQuantile975(degreesOfFreedom));
 
     expect(error).toBeInstanceOf(Error);
+    expect(error).not.toHaveProperty('code');
   });
 });

@@ -135,6 +135,7 @@ Decididas aqui, para cada sub-plano ser detalhado sozinho. Os campos internos de
 | Valores com fonte (AutoSimOA): 5 replicações piloto, série de pelo menos 100 observações, lotes de 5, corte válido só nos primeiros (b₀ − 5)/2 lotes, +10% de lotes por tentativa, pausa depois de 10 cortes inválidos seguidos; falta decidir: a variante (a do AutoSimOA, que a nova tentativa da RN-SIM-009 exige), o empate (menor corte, palpite), guardar o estado ou re-simular na extensão, subsequências distintas para piloto e execução final, como a nova tentativa respeita os tetos ([pesquisa](../research/literatura-do-motor.md)) | RN-SIM-009; ADR-0011, "Em aberto" | 7 |
 | Em qual trecho entra um evento exatamente em t; campos do estado em t | detalhes técnicos tirados dos casos de uso | 8 |
 | Valores dos tetos de segurança (não há literatura; capacidade do navegador) | ADR-0011, "Em aberto" | 9 |
+| Do sub-plano 6a (revisão de código): memória do resultado do `run`, que guarda a série de cada replicação em fatias de 60 s. No extremo do esquema (720 h e 100 replicações) são 4,32 milhões de fatias, que ainda passam pelo `postMessage`; a estimativa, não medida, é de 200 a 350 MB. Medir no extremo e decidir entre um teto e não devolver a série por replicação | ADR-0011, item 8 | 9 |
 
 **Riscos:**
 

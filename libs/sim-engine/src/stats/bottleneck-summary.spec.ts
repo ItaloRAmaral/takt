@@ -109,5 +109,6 @@ describe('summarizeBottleneck', () => {
     const error = catchError(() => summarizeBottleneck(stations, []));
 
     expect(error).toBeInstanceOf(Error);
+    expect(error).not.toHaveProperty('code');
   });
 });
