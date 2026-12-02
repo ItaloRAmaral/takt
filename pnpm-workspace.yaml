@@ -19,3 +19,6 @@ saveExact: true
 # depends on typed-rest-client 3 (qs ^6.16.0).
 overrides:
   qs: 6.16.1
+auditConfig:
+  ignoreGhsas:
+    - GHSA-ghv9-86vm-4v8m
