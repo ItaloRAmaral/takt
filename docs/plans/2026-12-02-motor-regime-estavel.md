@@ -180,15 +180,15 @@ Nenhuma.
   - `RunIssueCode` = `'EMPTY_TRUNCATION' | 'STREAM_COLLISION' | 'MISSING_WARMUP' | 'INVALID_WARMUP'`;
   - `CompiledPlant.warmupSec: number`, o instante do corte em segundos inteiros, 0 no turno e menor que `durationSec`.
 
-- [ ] **Passo 1: testes que falham.**
+- [x] **Passo 1: testes que falham.**
   - regime estável com `warmupMin: null` → `INVALID_PLANT` com `issues` igual a `[{ path: ['scenarios', 0, 'warmupMin'], code: 'MISSING_WARMUP' }]`;
   - `durationSec` 3600 e `warmupMin` 59,995 (59,995 / 60 < 1, mas `Math.round(3599,7)` = 3600) → `INVALID_PLANT` com `INVALID_WARMUP` no mesmo caminho;
   - `warmupMin` 2,5 → `warmupSec` 150; `warmupMin` 0,01 → 1 (0,6 s arredonda para 1);
   - turno → `warmupSec` 0;
   - o teste do modo continuar como defeito continua (a planta do teste troca `steadyState` por `continue`, se for o caso).
-- [ ] **Passo 2: rodar** `pnpm nx test sim-engine` · Esperado: FALHA, porque o regime estável ainda é defeito.
-- [ ] **Passo 3: implementar.** Ordem na `compilePlant`: teto de elementos; cenário; modo continuar como defeito ("The continue mode runs from sub-plan 6c on."); `MISSING_WARMUP`; teto de duração; `INVALID_WARMUP` pelo arredondamento; normais truncadas. Um comentário de uma linha no arredondamento diz por que o segundo erro existe.
-- [ ] **Passo 4: rodar** · Esperado: PASSA.
+- [x] **Passo 2: rodar** `pnpm nx test sim-engine` · Esperado: FALHA, porque o regime estável ainda é defeito.
+- [x] **Passo 3: implementar.** Ordem na `compilePlant`: teto de elementos; cenário; modo continuar como defeito ("The continue mode runs from sub-plan 6c on."); `MISSING_WARMUP`; teto de duração; `INVALID_WARMUP` pelo arredondamento; normais truncadas. Um comentário de uma linha no arredondamento diz por que o segundo erro existe.
+- [x] **Passo 4: rodar** · Esperado: PASSA.
 
 **Commit sugerido:** `feat(sim-engine): compile the steady-state mode with its warm-up in whole seconds`.
 

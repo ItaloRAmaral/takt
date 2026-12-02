@@ -165,6 +165,11 @@ export type CompiledElement =
 export interface CompiledPlant {
   /** How long a replication runs, in whole seconds. */
   readonly durationSec: number;
+  /**
+   * When the warm-up ends and the indicators start, in whole seconds: 0 in
+   * the shift mode, below `durationSec` in the steady state (RN-SIM-008).
+   */
+  readonly warmupSec: number;
   /** The elements, in the order of the plant document. */
   readonly elements: readonly CompiledElement[];
   /** How many reworks each part may have (RN-SIM-006). */
