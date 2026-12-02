@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Aprovado (01/12/2026) |
+| Status | Concluído (01/12/2026) |
 | Data | 01/12/2026 |
 | Pedido | "PR mergeado, pode planejar o sub-plano 6" (30/11/2026), para a linha 6 do roteiro: "`run`: N replicações, média e IC de 95% pela t, log só da primeira, modos turno, continuar e regime estável, aviso do gargalo, versão, semente e modo no resultado (UC-SIM-002 completo)". O usuário dividiu o 6 em 6a (este plano, modo turno) e 6b (regime estável e continuar) e pediu que cada decisão fosse conferida na literatura |
 | Contexto | [Roteiro](2026-11-04-roteiro-motor.md) (linha 6 e pendências do 6); [UC-SIM-002](../product/use-cases/uc-sim-002-executar-simulacao.md) passos 6 a 8 e extensões 2a, 4a, 4b e 7a; [RN-SIM-001, 003, 011, 012, 017 e 020](../product/rules/simulation.md); [códigos](../product/rules/README.md); [PDR-0008](../pdr/0008-simulacao-com-reproducao.md); [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md); [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) itens 8 a 10; [ADR-0013](../adr/0013-erros-esperados.md); [ADR-0009](../adr/0009-estrategia-de-testes.md); [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md); [pesquisa da saída das replicações](../research/saida-das-replicacoes.md); [pesquisa da literatura do motor](../research/literatura-do-motor.md) (IC e alvos do turno); [`simulation.md`](../product/simulation.md); [`sim-engine.md`](../architecture/sim-engine.md); [`code-style.md`](../architecture/code-style.md) seções 3, 5, 7 e 10 |
@@ -458,29 +458,48 @@ Nenhuma.
 - Criar: `libs/sim-engine/src/modes/literature-shift.spec.ts`
 - Modificar: `libs/sim-engine/src/modes/run.spec.ts`, `libs/sim-engine/src/replication/properties.spec.ts`, `libs/sim-engine/src/replication/demo-line.spec.ts`, `libs/sim-engine/vitest.mutation.config.mts`, `docs/architecture/sim-engine.md`, `docs/architecture/workspace.md`, `docs/plans/2026-11-04-roteiro-motor.md`, `docs/plans/README.md`, este plano
 
-- [ ] **Passo 1: literatura no turno.**
+- [x] **Passo 1: literatura no turno.**
   - **Planta:** fonte exponencial de média 75 s com fila de 10.000; estação exponencial de média 60 s; expedição.
   - **WIP:** 1.000 replicações de 28.800 s, por `meanOverReplications`. O WIP médio fica entre 3,6895 e 3,8941 (3,7918 ± 0,1023), o que deixa o 4 de fora.
   - **Peças no instante:** 10.000 replicações de 600 s, com o número de peças no estado final.
     - Antes do teste, uma sonda temporária, depois apagada, mede o desvio-padrão por replicação; a tolerância é 1,96 × desvio/√10.000.
     - O valor medido entra no plano.
     - Se a média ficar fora de 2,030 ± tolerância, o passo para e o assunto vai ao usuário: o alvo vem de cálculo próprio da pesquisa, não de fonte publicada.
-- [ ] **Passo 2: propriedade.** Determinismo do `run` sobre `arbitraryPlant`, com o cenário trocado para 5 replicações e `numRuns` 20.
-- [ ] **Passo 3: planta de exemplo** (pendência do sub-plano 3).
+- [x] **Passo 2: propriedade.** Determinismo do `run` sobre `arbitraryPlant`, com o cenário trocado para 5 replicações e `numRuns` 20.
+- [x] **Passo 3: planta de exemplo** (pendência do sub-plano 3).
   - `run` do cenário `base`: o gargalo é `m3` e distinguível, e há o aviso `HIGH_BOTTLENECK_LOAD`.
   - **Estimativa:** `m3` tem ciclo de 56 s contra chegadas de 45 s em média, então fica saturada e a fração ativa passa de 0,85.
   - Se o resultado divergir, o passo para e o assunto vai ao usuário. A planta de exemplo é do demo (PDR-0022, consequências).
   - Se o aviso aparecer nos três cenários, isso também vai ao usuário, porque muda a história do demo.
-- [ ] **Passo 4: mutação.**
+- [x] **Passo 4: mutação.**
   - **Config:** o `vitest.mutation.config.mts` passa a excluir `['src/replication/demo-line.spec.ts', 'src/modes/literature-shift.spec.ts', 'src/modes/golden-run.spec.ts']`, cada um com a guarda de existência.
   - **Rodada:** `pnpm nx run sim-engine:mutate` · Esperado: pelo menos 80%.
   - **Sobreviventes:** cada um nos arquivos novos e mudados vira um teste ou entra na lista de equivalentes, com o motivo.
-- [ ] **Passo 5: documentação.**
+- [x] **Passo 5: documentação.**
   - **`sim-engine.md`:** seções do `run`, da estatística (t, IC, "k de N", gargalo, aviso), dos erros, da versão, dos testes e da mutação.
   - **`workspace.md`:** a lista de exclusões da mutação.
   - **Roteiro:** 6a "Concluído", com o link.
   - **README dos planos e este plano:** "Concluído", com as diferenças na execução.
-- [ ] **Passo 6: verificação final.** `pnpm nx run-many -t lint typecheck test`, `pnpm nx test sim-engine --coverage` e `pnpm exec prettier --check .` · Esperado: tudo verde, com pelo menos 90% de cobertura.
+- [x] **Passo 6: verificação final.** `pnpm nx run-many -t lint typecheck test`, `pnpm nx test sim-engine --coverage` e `pnpm exec prettier --check .` · Esperado: tudo verde, com pelo menos 90% de cobertura.
+
+**Diferenças na execução (01/12/2026):**
+- **Literatura no turno:**
+  - uma sonda temporária, depois apagada, mediu os dois alvos antes do teste: o WIP médio de 1.000 replicações deu 3,7915, com desvio por replicação de 1,75 (a pesquisa dá 1,65); as peças em 600 s, sobre 10.000 replicações, deram 2,0545, com desvio por replicação de 2,143;
+  - a tolerância do segundo teste é 1,96 × 2,143/√10.000 = 0,042, então a média fica entre 1,988 e 2,072, e 2,0545 está dentro;
+  - os dois testes passaram já na primeira execução, porque o código é das tarefas anteriores e dos sub-planos 4 e 5. Eles falhariam se a primeira chegada fosse em 0 s (RN-SIM-018) ou se a fila da fonte não contasse no WIP. Ficam fora da mutação, como o plano previa;
+  - tempos sem cobertura: 2,6 s e 1,8 s. Com `--coverage`, que é como o CI de cada PR roda os testes, o do WIP leva 10,1 s e passa do limite de 5 s do plano. Levado ao usuário, como o plano pedia. **Decisão do usuário (01/12/2026):** mantê-lo no CI de PR, com `timeout: 30_000` no `describe`; a pendência "testes longos no PR ou só no noturno" continua do 6b.
+- **Propriedade:** ficou no `run.spec.ts`, e não no `properties.spec.ts`, porque testa o `run`. Passou na primeira execução. Ela falharia se o `run` guardasse estado entre chamadas ou usasse algo fora da entrada.
+- **Planta de exemplo:**
+  - a sonda confirmou a estimativa no `base`: o gargalo é a `m3`, distinguível, gargalo nas 30 replicações, com fração ativa média de 0,9936;
+  - o aviso aparece **nos três cenários**: no `m3_faster` o gargalo vira a `m4` (0,9876) e no `with_failures` continua a `m3` (0,9937). A causa é a sobrecarga de propósito do PDR-0022: chegadas a cada 45 s em média, contra 56 s da `m3` e 50 s da `m4`;
+  - levado ao usuário, como o passo pedia. **Decisão do usuário (01/12/2026):** manter a planta, testar só o `base` e registrar os três avisos. Palpite registrado: numa linha sobrecarregada o gargalo satura logo, então a frase "o turno mede sobretudo o enchimento" pode enganar no demo. A pendência do sub-plano 7 no roteiro ganhou a conferência do aviso na planta de exemplo;
+  - o teste do aviso ficou `RN-SIM-011: the demo base scenario warns of a high load on m3`, no lugar de `UC-SIM-002: the demo base scenario warns that the shift mostly measures fill-up`: a regra do aviso é a RN-SIM-011, e o teste confere o código do aviso, não a frase.
+- **Mutação:**
+  - o teste inicial da Stryker falhou duas vezes: `arrivals = lost + exits + scrapped + parts left inside, for any plant` e, depois, a propriedade nova do `run` passaram dos 5 s do Vitest com a cobertura por teste (0,3 e 0,5 s sem ela);
+  - a causa não foi isolada. Pular a propriedade nova e devolver o `golden-run.spec.ts` à mutação não mudou nada, e a máquina estava ociosa. Palpite: a instrumentação da rodada completa ficou mais pesada com o código das tarefas 1 a 7; as rodadas por arquivo dessas tarefas instrumentavam só os arquivos delas;
+  - solução já usada no repositório: `timeout: 30_000` no `describe` das propriedades das replicações e no teste da propriedade do `run`. Com isso, o teste inicial passou (514 testes em 1 min 30 s);
+  - o comentário do `stryker.config.mjs` passou a citar as três exclusões;
+  - rodada completa: **93,87%** em 79 min (1.287 mortos, 46 por tempo esgotado, 81 sobreviventes, 6 sem cobertura). Os 5 sobreviventes novos são todos equivalentes, com o motivo na `sim-engine.md`: os dois do log no `run.ts` e três mensagens de erro.
 
 **Commit sugerido:** `test(sim-engine): check the shift against M/M/1 and the demo plant, and run determinism` (passos 1 a 4) e `docs: close sub-plan 6a of the engine roadmap` (passo 5).
 
