@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { compilePlant } from '../model/compile-plant.js';
+import { run } from '../modes/run.js';
 import { testLimits } from '../tests/helpers/make-plant.js';
 import { meanOverReplications } from '../tests/helpers/mean-over-replications.js';
 import { requireCompleted } from '../tests/helpers/require-completed.js';
@@ -65,4 +66,21 @@ describe('demo line', { timeout: 30_000 }, () => {
       expect(result.indicators.bottleneckId).toBe(bottleneckId);
     },
   );
+
+  it('RN-SIM-020: the demo bottleneck m3 is distinguishable in base', () => {
+    const result = run(demoLine, 'base', options);
+
+    expect(result.indicators.bottleneck).toMatchObject({
+      elementId: 'm3',
+      distinguishable: true,
+    });
+  });
+
+  it('RN-SIM-011: the demo base scenario warns of a high load on m3', () => {
+    const result = run(demoLine, 'base', options);
+
+    expect(result.warnings).toMatchObject([
+      { code: 'HIGH_BOTTLENECK_LOAD', elementId: 'm3' },
+    ]);
+  });
 });

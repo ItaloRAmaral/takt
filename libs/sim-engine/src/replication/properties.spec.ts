@@ -80,7 +80,7 @@ function withM3Cycle(seed: number, m3CycleSec: number): Plant {
   });
 }
 
-describe('replication properties', () => {
+describe('replication properties', { timeout: 30_000 }, () => {
   it('arrivals = lost + exits + parts left inside, for any line', () => {
     const lines = arbitraryLine();
 

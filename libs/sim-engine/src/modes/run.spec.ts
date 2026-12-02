@@ -1,6 +1,8 @@
+import fc from 'fast-check';
 import { compilePlant } from '../model/compile-plant.js';
 import type { RunOptions } from '../replication/run-options.js';
 import { simulateReplication } from '../replication/simulate-replication.js';
+import { arbitraryPlant } from '../tests/helpers/arbitrary-line.js';
 import { catchError } from '../tests/helpers/catch-error.js';
 import {
   makeFailingStation,
@@ -195,6 +197,28 @@ describe('run', () => {
       const result = run(plant, 'base', options);
 
       expect(result.warnings).toEqual(warnings);
+    },
+  );
+
+  it(
+    'RN-SIM-001: two runs of the same plant give identical results',
+    { timeout: 30_000 },
+    () => {
+      const plants = arbitraryPlant().map((plant) => ({
+        ...plant,
+        scenarios: [makeScenario({ durationSec: 3600, replicationCount: 5 })],
+      }));
+
+      fc.assert(
+        fc.property(plants, (plant) => {
+          const first = run(plant, 'base', logged);
+
+          const second = run(plant, 'base', logged);
+
+          expect(second).toEqual(first);
+        }),
+        { seed: 42, numRuns: 20 },
+      );
     },
   );
 });
