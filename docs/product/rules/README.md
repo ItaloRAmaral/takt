@@ -2,7 +2,7 @@
 
 > **Resumo.** Regras exatas e testáveis do Takt, com ID estável (`RN-<DOMÍNIO>-NNN`). Cada regra nasce de um PDR e aparece no nome dos testes que a verificam. Os casos de uso citam as regras; não as reescrevem.
 
-Atualizado em 01/12/2026.
+Atualizado em 02/12/2026.
 
 ## Formato
 
@@ -79,7 +79,8 @@ Cada problema de uma planta inválida é `{ elementId?, path, code }` ([ADR-0008
 | `QUALITY_ROUTING_REQUIRED` | Estação com defeitos sem regra por qualidade ([RN-SIM-004](simulation.md)) | Planta |
 | `INVALID_ROUTING_RULE` | Regra que o elemento não pode ter, ou destino de tipo errado ([RN-SIM-006](simulation.md)) | Planta |
 | `OVERRIDE_NOT_APPLICABLE`, `DUPLICATE_OVERRIDE` | Sobreposição para elemento ou parâmetro que não existe, ou repetida | Cenário |
-| `INVALID_WARMUP` | Aquecimento fora do regime estável, ou maior ou igual à duração | Cenário |
+| `INVALID_WARMUP` | Aquecimento fora do regime estável, ou maior ou igual à duração; o motor também o detecta ao executar, quando o aquecimento em segundos inteiros chega à duração ([RN-SIM-007](simulation.md)) | Cenário |
+| `MISSING_WARMUP` | Regime estável sem aquecimento informado; só o motor detecta, ao executar ([RN-SIM-007](simulation.md)) | Execução |
 | `EMPTY_TRUNCATION` | Normal truncada sem probabilidade em dupla precisão (intervalo longe demais da média); só o motor detecta, ao preparar a execução | Execução |
 | `STREAM_COLLISION` | Duas sequências de números aleatórios da execução com o mesmo número; só o motor detecta, ao preparar a execução | Execução |
 

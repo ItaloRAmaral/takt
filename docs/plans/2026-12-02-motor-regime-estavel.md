@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Proposto |
+| Status | Aprovado (02/12/2026) |
 | Data | 02/12/2026 |
 | Pedido | "mergeado, pode prosseguir" (02/12/2026), para a linha 6b do roteiro: "Modos continuar e regime estável no `run` (UC-SIM-002 completo), com o aviso da RN-SIM-011 só no modo turno". O usuário dividiu o 6b em 6b (este plano, regime estável) e 6c (continuar), autorizou a pesquisa ("concordo, divide em 6b e 6c e pode pesquisar") e aceitou as três recomendações dela ("concordo com as 3 recomendações, pode escrever o plano") |
 | Contexto | [Roteiro](2026-11-04-roteiro-motor.md) (linha 6b e pendências do 6b); [UC-SIM-002](../product/use-cases/uc-sim-002-executar-simulacao.md) passos 3, 5 e 7 e extensões 1b e 7a; [RN-SIM-007, 008 e 011](../product/rules/simulation.md); [códigos](../product/rules/README.md); [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md); [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) itens 7 a 10; [ADR-0013](../adr/0013-erros-esperados.md); [ADR-0009](../adr/0009-estrategia-de-testes.md); [ADR-0014](../adr/0014-log-e-exp-proprios-no-motor.md); [pesquisa do corte do aquecimento e dos testes em regime](../research/corte-do-aquecimento-e-testes-em-regime.md); [pesquisa sobre aquecimento](../research/aquecimento-em-simulacao-didatica.md); [pesquisa da literatura do motor](../research/literatura-do-motor.md); [`simulation.md`](../product/simulation.md); [`sim-engine.md`](../architecture/sim-engine.md); [`workspace.md`](../architecture/workspace.md); [`code-style.md`](../architecture/code-style.md) seções 3, 5, 7 e 10 |
@@ -135,7 +135,7 @@ Nenhuma.
 **Arquivos:**
 - Modificar: `docs/product/rules/simulation.md`, `docs/product/rules/README.md`, `docs/product/simulation.md`, `docs/product/use-cases/uc-sim-002-executar-simulacao.md`, `docs/plans/2026-11-04-roteiro-motor.md`, `docs/plans/README.md`
 
-- [ ] **Passo 1: regras.**
+- [x] **Passo 1: regras.**
   - **RN-SIM-007:** "sem aquecimento informado" é `warmupMin` nulo, e dá `INVALID_PLANT` com `MISSING_WARMUP`; um aquecimento de 0 é informado e roda. Um aquecimento que, em segundos inteiros, chega à duração dá `INVALID_PLANT` com `INVALID_WARMUP`.
   - **RN-SIM-008:**
     - a janela é [corte, T), e um evento no corte conta nela;
@@ -145,22 +145,26 @@ Nenhuma.
     - o teto de eventos conta o aquecimento.
   - **RN-SIM-011:** sem mudança; o enunciado já diz "no modo turno". Só o código passa a conferir o modo (tarefa 4).
   - **RN-SIM-020:** "no turno de duração T" passa a "na janela medida, de comprimento T: o turno inteiro, ou [corte, T) no regime estável", e as fórmulas de D, P e OEE usam essa janela.
-- [ ] **Passo 2: códigos.** Em `rules/README.md`, `MISSING_WARMUP` ("regime estável sem aquecimento informado; só o motor detecta, ao executar", escopo Execução). Na linha de `INVALID_WARMUP`, acrescentar que o motor também o detecta quando o aquecimento, em segundos inteiros, chega à duração.
-- [ ] **Passo 3: `simulation.md`.**
+- [x] **Passo 2: códigos.** Em `rules/README.md`, `MISSING_WARMUP` ("regime estável sem aquecimento informado; só o motor detecta, ao executar", escopo Execução). Na linha de `INVALID_WARMUP`, acrescentar que o motor também o detecta quando o aquecimento, em segundos inteiros, chega à duração.
+- [x] **Passo 3: `simulation.md`.**
   - "Indicadores do MVP": a vazão, o lead time ("saíram no turno" passa a "saíram na janela medida") e o OEE (D sobre a janela) dizem que, no regime estável, a janela é [corte, T);
   - no parágrafo dos casos de regime, o critério: faixa fixa de cerca de 4 erros-padrão pela variância teórica, com a pesquisa nova como fonte. A frase "passa em todos, dentro do intervalo de confiança" passa a "dentro de um intervalo de cerca de 4 erros-padrão em torno do valor analítico";
   - a estimativa de 1,7×10⁵ ganha a fonte primária (Whitt 1989, WSC);
   - a linha "Turno vazio, M/M/1" mantém o texto; nada mais muda na tabela.
-- [ ] **Passo 4: UC-SIM-002.**
+- [x] **Passo 4: UC-SIM-002.**
   - passo 5: o motor registra o instante do corte no resultado, e as séries continuam desde 0;
   - extensão 1b: `INVALID_PLANT` com `MISSING_WARMUP`;
   - garantia de sucesso: o instante do corte;
   - extensão 3a e passo 3 (continuar) ficam como estão, para o 6c.
-- [ ] **Passo 5: roteiro.**
+- [x] **Passo 5: roteiro.**
   - **Linha 6b:** vira "Regime estável" (este plano, "Em andamento"), com a entrega e os testes deste plano.
   - **Linha 6c nova:** "Continuar": modo continuar no `run`, estado salvo nas opções, compatibilidade com a planta e o gerador (pendência da linha 131), "A planejar", depende de 6b.
   - **Pendências:** a dos testes longos (linha 120) fica decidida (faixa fixa, PR e noturno, `test-long`); a do estado salvo (linha 131) passa para o 6c. Conferir nas linhas 7 e 8 se a entrega usa o modo continuar; se usar, a dependência ganha o 6c.
-- [ ] **Passo 6: README dos planos.** A linha deste plano, "Proposto" até a aprovação e "Aprovado" desde a data da aprovação.
+- [x] **Passo 6: README dos planos.** A linha deste plano, "Proposto" até a aprovação e "Aprovado" desde a data da aprovação.
+
+**Diferenças na execução (02/12/2026):**
+- **Roteiro:** além das linhas 6b, 6c e das duas pendências, as três linhas de "Interfaces entre sub-planos" que citavam o 6b passaram a dizer 6b (regime estável e corte) ou 6c (estado salvo, continuar). A pendência do MSER-5 do 7 ganhou a nota "se escolher guardar o estado, passa a depender do 6c", porque ela lista "guardar o estado ou re-simular na extensão". O 8 não usa o continuar.
+- **UC-SIM-002, 1b:** também cita o `INVALID_WARMUP` do arredondamento.
 
 **Commit sugerido:** `docs: write the steady-state rules of the engine run` · arquivos: os listados.
 

@@ -2,7 +2,7 @@
 
 > **Resumo.** O motor é o principal ativo técnico: simulação de eventos discretos, determinística com semente fixa, com replicações e intervalo de confiança. A cena 3D só reproduz o log de eventos. Antes de aparecer em aula, o motor precisa reproduzir resultados conhecidos da literatura.
 
-Atualizado em 01/12/2026 · Decisões: [PDR-0008](../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md) · Regras: [rules/simulation.md](rules/simulation.md).
+Atualizado em 02/12/2026 · Decisões: [PDR-0008](../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md) · Regras: [rules/simulation.md](rules/simulation.md).
 
 ## Como funciona
 
@@ -33,22 +33,24 @@ O usuário escolhe; cada modo é explicado na interface ([PDR-0020](../pdr/0020-
 
 ## Indicadores do MVP
 
-- **Vazão:** peças boas por hora.
+Os indicadores medem a **janela** de comprimento T: o turno inteiro, ou, no regime estável, o trecho depois do corte do aquecimento, [corte, T) ([RN-SIM-008](rules/simulation.md)).
+
+- **Vazão:** peças boas por hora da janela.
 - **WIP:** peças no sistema, em média.
-- **Lead time:** tempo médio de uma peça da chegada à fonte até a expedição, contando a espera na fila da fonte (RN-SIM-013). Conta só as peças que saíram no turno: as que ainda estão na linha no fim ficam de fora (o turno corta o tempo delas), e o indicador é vazio quando nenhuma saiu. A interface diz isso no marco 2.
+- **Lead time:** tempo médio de uma peça da chegada à fonte até a expedição, contando a espera na fila da fonte (RN-SIM-013). Conta só as peças que saíram na janela medida: as que ainda estão na linha no fim ficam de fora (o fim corta o tempo delas), e o indicador é vazio quando nenhuma saiu. No regime estável, a peça que chegou antes do corte e saiu depois conta com o tempo inteiro desde a chegada. A interface diz isso no marco 2.
 - **Utilização:** fração do tempo em que cada estação está processando.
-- **OEE** de cada estação = D × P × Q ([RN-SIM-020](rules/simulation.md)): disponibilidade D = (T − tempo em reparo) / T; desempenho P = ciclo ideal × peças terminadas / (T − tempo em reparo), com faminto e bloqueado como perda de desempenho; qualidade Q = peças sem defeito / peças terminadas, contando o retrabalho como perda (primeira passagem). O OEE da linha é o do gargalo. Só esta definição de D reproduz MTBF/(MTBF + MTTR) no caso de validação; a leitura da ISO 22400-2 pelos fornecedores (tempo processando / tempo planejado) pune o faminto ([pesquisa da literatura do motor](../research/literatura-do-motor.md)).
+- **OEE** de cada estação = D × P × Q ([RN-SIM-020](rules/simulation.md)): disponibilidade D = (T − tempo em reparo) / T, com T o comprimento da janela; desempenho P = ciclo ideal × peças terminadas / (T − tempo em reparo), com faminto e bloqueado como perda de desempenho; qualidade Q = peças sem defeito / peças terminadas, contando o retrabalho como perda (primeira passagem). O OEE da linha é o do gargalo. Só esta definição de D reproduz MTBF/(MTBF + MTTR) no caso de validação; a leitura da ISO 22400-2 pelos fornecedores (tempo processando / tempo planejado) pune o faminto ([pesquisa da literatura do motor](../research/literatura-do-motor.md)).
 - **Gargalo:** a estação de maior fração ativa (processando ou em reparo), com empate para a primeira na planta ([RN-SIM-020](rules/simulation.md)). Entre replicações, é a de maior fração ativa média, com o número de replicações em que cada estação foi o gargalo, e o resultado diz se ele é distinguível da segunda estação pelo intervalo de confiança da diferença pareada; só a utilização (processando) aponta a estação errada quando há falhas (ver a [pesquisa do modelo de fluxo](../research/modelo-de-fluxo-da-planta.md)).
 - **Pedidos não atendidos:** chegadas perdidas com a fila da fonte cheia (RN-SIM-013).
 - **Refugo e retrabalho:** peças que foram ao refugo e envios ao retrabalho (RN-SIM-006).
 
 Todos com média e intervalo de confiança de 95%, sobre as replicações em que o indicador tem valor, com o número delas ("k de N"); com menos de 2, só a média ([RN-SIM-003](rules/simulation.md)). O OEE médio de uma estação é a média dos OEE de cada replicação. As séries médias trazem, em cada fatia, a média e o intervalo de cada campo, também com "k de N".
 
-**Séries por intervalo:** cada replicação devolve também os indicadores em fatias de 1 minuto simulado, a partir do instante 0; a última fatia é menor quando a duração não é múltipla de 1 minuto. Em cada fatia: saídas, WIP médio da fatia e lead time médio das peças que **saíram nela**, vazio quando nenhuma saiu ([ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md)).
+**Séries por intervalo:** cada replicação devolve também os indicadores em fatias de 1 minuto simulado, a partir do instante 0, também no regime estável, em que o resultado traz o instante do corte e as séries não são zeradas; a última fatia é menor quando a duração não é múltipla de 1 minuto. Em cada fatia: saídas, WIP médio da fatia e lead time médio das peças que **saíram nela**, vazio quando nenhuma saiu ([ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md)).
 
 ## Validação contra a literatura
 
-Testes automáticos escritos **antes** do motor. O motor está pronto para a sala de aula quando passa em todos, dentro do intervalo de confiança.
+Testes automáticos escritos **antes** do motor. O motor está pronto para a sala de aula quando passa em todos, dentro de um intervalo de cerca de 4 erros-padrão em torno do valor analítico.
 
 | Caso | Resultado esperado | Fonte |
 | --- | --- | --- |
@@ -65,7 +67,9 @@ Testes automáticos escritos **antes** do motor. O motor está pronto para a sal
 | MSER-5 no M/M/1 com ρ = 0,8 | Corte válido, e o IC da média truncada cobre L = 4. O corte típico é pequeno (mediana de 10 a 15 unidades de tempo, em simulação própria da pesquisa), não "algumas centenas" | [Literatura do motor](../research/literatura-do-motor.md) |
 | k estações paralelas idênticas, tempo c | Capacidade = k / c | Hopp e Spearman |
 
-Os casos de regime estável (M/M/1, M/M/1/K, Little em regime, Hopp e Spearman, disponibilidade) rodam no modo regime estável. Comparar com modelos analíticos verifica o código; não valida as regras próprias do Takt ([Sargent, 2010](https://www.informs-sim.org/wsc10papers/016.pdf)). Cada caso só fecha com condições do modelo (fila ilimitada e fonte nunca bloqueada no M/M/1; bloqueio depois do serviço na linha em série; falhas no relógio de calendário e MTBF contado do fim do reparo na disponibilidade; LL.2, não LL.1, num turno que termina com peças), listadas na [pesquisa da literatura do motor](../research/literatura-do-motor.md). **Estimativa:** ±5% em L com ρ = 0,8 exige cerca de 1,7×10⁵ unidades de tempo somadas entre replicações; testes rápidos de regressão podem usar ρ = 0,5.
+Os casos de regime estável (M/M/1, M/M/1/K, Little em regime, Hopp e Spearman, disponibilidade) rodam no modo regime estável. Comparar com modelos analíticos verifica o código; não valida as regras próprias do Takt ([Sargent, 2010](https://www.informs-sim.org/wsc10papers/016.pdf)). Cada caso só fecha com condições do modelo (fila ilimitada e fonte nunca bloqueada no M/M/1; bloqueio depois do serviço na linha em série; falhas no relógio de calendário e MTBF contado do fim do reparo na disponibilidade; LL.2, não LL.1, num turno que termina com peças), listadas na [pesquisa da literatura do motor](../research/literatura-do-motor.md). **Estimativa:** ±5% em L com ρ = 0,8 exige cerca de 1,7×10⁵ unidades de tempo somadas entre replicações, pela regra de duração de Whitt ([WSC 1989](https://informs-sim.org/wsc89papers/1989_0014.pdf)); testes rápidos de regressão podem usar ρ = 0,5.
+
+**Critério dos testes:** cada caso estatístico passa quando a média cai numa faixa fixa de cerca de 4 erros-padrão em torno do valor analítico, com o erro-padrão calculado pela variância teórica, e não quando o valor analítico cai no intervalo de 95% da amostra. Com semente fixa o teste é determinístico, mas toda mudança no consumo de números aleatórios sorteia outra amostra, e a 95% cada asserção teria 5% de chance de falhar por acaso. Os casos baratos rodam a cada pull request; o M/M/1 com ±5% e a checagem de cobertura do intervalo rodam no CI noturno ([pesquisa do corte do aquecimento e dos testes em regime](../research/corte-do-aquecimento-e-testes-em-regime.md), seção 7).
 
 ## O que o Takt simplifica
 
