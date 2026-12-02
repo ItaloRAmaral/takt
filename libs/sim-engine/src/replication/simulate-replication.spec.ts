@@ -20,6 +20,11 @@ import {
 } from '../tests/helpers/log-queries.js';
 import { meanOverReplications } from '../tests/helpers/mean-over-replications.js';
 import {
+  failingPlantElements,
+  plantA,
+  reworkLoopPlant,
+} from '../tests/helpers/test-plants.js';
+import {
   makeBuffer,
   makeConveyor,
   makeDefaultLinePlant,
@@ -41,15 +46,6 @@ import type { RunOptions } from './run-options.js';
 import { simulateReplication } from './simulate-replication.js';
 
 const logged: RunOptions = { limits: testLimits, recordLog: true };
-
-const plantA = makeLinePlant(
-  [
-    makeFixedSource({ intervalSec: 10, queueCapacity: 2 }),
-    makeFixedStation({ cycleSec: 50 }),
-    makeSink(),
-  ],
-  makeScenario({ durationSec: 300 }),
-);
 
 const plantB = makeLinePlant(
   [
@@ -81,37 +77,6 @@ const joinElements: PlantElement[] = [
   },
   { ...makeFixedStation({ cycleSec: 25 }), pos: [2, 0] },
   { ...makeSink(), pos: [4, 0] },
-];
-
-const reworkLoopPlant = makeGraphPlant(
-  [
-    makeFixedSource({ intervalSec: 10, queueCapacity: 10 }),
-    makeQualityStation({
-      id: 'm1',
-      cycleSec: 5,
-      defectRate: 1,
-      good: 'snk1',
-      rework: 'rw1',
-      scrap: 'scr1',
-    }),
-    makeFixedStation({ id: 'rw1', cycleSec: 20 }),
-    makeSink(),
-    makeScrap(),
-  ],
-  [
-    ['src1', 'm1'],
-    ['m1', 'snk1'],
-    ['m1', 'rw1'],
-    ['m1', 'scr1'],
-    ['rw1', 'm1'],
-  ],
-  makeScenario({ durationSec: 100 }),
-);
-
-const failingPlantElements: PlantElement[] = [
-  makeFixedSource({ intervalSec: 100, queueCapacity: 10 }),
-  makeFailingStation({ cycleSec: 80, timeToFailureSec: 150, repairSec: 30 }),
-  makeSink(),
 ];
 
 const repairPlantElements: PlantElement[] = [
@@ -537,7 +502,22 @@ describe('simulateReplication', () => {
 
     expect(error).toMatchObject({
       code: 'SIMULATION_LIMIT_EXCEEDED',
-      details: { limit: 'eventCount' },
+      details: { limit: 'eventCount', replication: 0 },
+    });
+  });
+
+  it('UC-SIM-002: the event limit names its replication', () => {
+    const options: RunOptions = {
+      limits: { ...testLimits, eventCount: 44 },
+      recordLog: false,
+    };
+    const compiled = compilePlant(plantA, 'base', options);
+
+    const error = catchError(() => simulateReplication(compiled, 3, options));
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'eventCount', replication: 3 },
     });
   });
 
@@ -1134,7 +1114,7 @@ describe('simulateReplication', () => {
 
     expect(error).toMatchObject({
       code: 'SIMULATION_LIMIT_EXCEEDED',
-      details: { limit: 'eventCount' },
+      details: { limit: 'eventCount', replication: 0 },
     });
   });
 
@@ -1371,7 +1351,7 @@ describe('simulateReplication', () => {
 
   it('RN-SIM-017: a rework loop with blocking deadlocks at 35 s in m1 and rw1', () => {
     const result = simulateReplication(
-      compilePlant(reworkLoopPlant, 'base', logged),
+      compilePlant(reworkLoopPlant(), 'base', logged),
       0,
       logged,
     );
@@ -1476,7 +1456,7 @@ describe('simulateReplication', () => {
     const options: RunOptions = { limits: testLimits, recordLog: false };
 
     const result = simulateReplication(
-      compilePlant(reworkLoopPlant, 'base', options),
+      compilePlant(reworkLoopPlant(), 'base', options),
       0,
       options,
     );
@@ -1486,7 +1466,7 @@ describe('simulateReplication', () => {
 
   it('RN-SIM-017: a deadlocked replication returns its log up to the deadlock', () => {
     const result = simulateReplication(
-      compilePlant(reworkLoopPlant, 'base', logged),
+      compilePlant(reworkLoopPlant(), 'base', logged),
       0,
       logged,
     );
@@ -1557,6 +1537,19 @@ describe('simulateReplication', () => {
         },
       ],
     });
+  });
+
+  it("RN-SIM-020: a station's active ratio is its busy and down time over the shift", () => {
+    const plant = makeLinePlant(
+      failingPlantElements,
+      makeScenario({ durationSec: 400 }),
+    );
+
+    const result = requireCompleted(
+      simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+    );
+
+    expect(itemAt(result.indicators.stations, 0).activeRatio).toBe(290 / 400);
   });
 
   it.each([
@@ -1801,7 +1794,7 @@ describe('simulateReplication', () => {
 
     expect(error).toMatchObject({
       code: 'SIMULATION_LIMIT_EXCEEDED',
-      details: { limit: 'eventCount' },
+      details: { limit: 'eventCount', replication: 0 },
     });
   });
 

@@ -2,7 +2,7 @@
 
 > **Resumo.** Como o motor é construído hoje. O motor é um núcleo funcional em TypeScript puro, sem React, Three.js nem DOM, que roda num Web Worker do `takt-web-app`. O porquê está no [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) e no [ADR-0013](../adr/0013-erros-esperados.md); o plano que o constrói é o [roteiro do motor](../plans/2026-11-04-roteiro-motor.md). Este documento cresce a cada sub-plano.
 
-Atualizado em 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
+Atualizado em 01/12/2026 (sub-plano 6a concluído: a função pública `run` no modo turno, com N replicações, média e IC pela t, gargalo entre replicações, aviso da carga do gargalo, `PLANT_DEADLOCK`, versão do motor e resultado fixo). Antes: 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
 
 ## Estrutura
 
@@ -10,23 +10,26 @@ Pastas por conceito ([guia de estilo](code-style.md), seção 7), dentro de `lib
 
 | Pasta | O que tem | Sub-plano |
 | --- | --- | --- |
-| `errors/` | `SimulationError`, o erro esperado do motor | 1 |
-| `tests/helpers/` | Auxiliares só de teste (`catchError`, `drawUniforms`, `summarizeUniforms`, `drawTimesSec`, `sampleMean`, `sampleVariance`, `relativeError`; e, do sub-plano 2, `toBits`, `fromBits`, `ulpDistance`, `findFdlibmMismatches` e `maxUlpDistance`), cada um com o spec ao lado; do sub-plano 4, `makePlant` e os construtores de elementos e cenário, `testLimits`, `withUncheckedOverride`, `scheduleSlots`, `takeAllSlots`, `sortSlotsByEventOrder`, as consultas ao log (`exitTimesSec`, `selectLogEvents`, `selectPartIds`, `countUnaccountedParts`), `sumTimeInWindowSec` e `arbitraryLine` (plantas geradas pelo fast-check); do sub-plano 5, `makeConveyor`, `makeScrap`, `makeGraphPlant`, `makeFixedSource`, `makeFixedStation`, `makeFailingStation`, `makeQualityStation`, `requireCompleted`, `requireValidPlant`, `meanOverReplications`, `exitShare`, `selectStationEvents`, `selectConveyorEvents`, `eventTimesSec`, `selectDefectFlags`, `passesPerLeftPart`, `scrapShare` e `arbitraryPlant`; não saem pelo `index.ts`, não entram no *build* (`exclude` do `tsconfig.lib.json`) nem na mutação (`mutate` da Stryker), mas contam na cobertura; o lint do motor proíbe importá-los fora dos specs (`no-restricted-imports`, com caso no teste de conformidade) | 1 |
+| `errors/` | `SimulationError`, o erro esperado do motor; a união `AnySimulationError` e a guarda `isSimulationError` (sub-plano 6a) | 1 e 6a |
+| `tests/helpers/` | Auxiliares só de teste (`catchError`, `drawUniforms`, `summarizeUniforms`, `drawTimesSec`, `sampleMean`, `sampleVariance`, `relativeError`; e, do sub-plano 2, `toBits`, `fromBits`, `ulpDistance`, `findFdlibmMismatches` e `maxUlpDistance`), cada um com o spec ao lado; do sub-plano 4, `makePlant` e os construtores de elementos e cenário, `testLimits`, `withUncheckedOverride`, `scheduleSlots`, `takeAllSlots`, `sortSlotsByEventOrder`, as consultas ao log (`exitTimesSec`, `selectLogEvents`, `selectPartIds`, `countUnaccountedParts`), `sumTimeInWindowSec` e `arbitraryLine` (plantas geradas pelo fast-check); do sub-plano 5, `makeConveyor`, `makeScrap`, `makeGraphPlant`, `makeFixedSource`, `makeFixedStation`, `makeFailingStation`, `makeQualityStation`, `requireCompleted`, `requireValidPlant`, `meanOverReplications`, `exitShare`, `selectStationEvents`, `selectConveyorEvents`, `eventTimesSec`, `selectDefectFlags`, `passesPerLeftPart`, `scrapShare` e `arbitraryPlant`; do sub-plano 6a, as plantas fixas compartilhadas (`test-plants.ts`: `plantA`, `failingPlantElements`, `reworkLoopPlant`, `exponentialFailure`, `fullPlant`) e `fingerprintJson`; não saem pelo `index.ts`, não entram no *build* (`exclude` do `tsconfig.lib.json`) nem na mutação (`mutate` da Stryker), mas contam na cobertura; o lint do motor proíbe importá-los fora dos specs (`no-restricted-imports`, com caso no teste de conformidade) | 1 |
 | `math/` | `log` (`log.ts`) e `exp` (`exp.ts`), ports do fdlibm 5.3 que dá os mesmos bits em todo motor JavaScript ([ADR-0014](../adr/0014-log-e-exp-proprios-no-motor.md)); bits altos e baixos de um `double` (`float-words.ts`) | 2 |
-| `tests/fixtures/` | Casos de referência de `log` e `exp` (`fdlibm-cases.ts`, gerado; tipos em `fdlibm-case.ts`); ver "Casos de referência de `log` e `exp`" | 2 |
+| `tests/fixtures/` | Casos de referência de `log` e `exp` (`fdlibm-cases.ts`, gerado; tipos em `fdlibm-case.ts`); ver "Casos de referência de `log` e `exp`". Do sub-plano 6a, as impressões digitais do resultado fixo por versão (`golden-runs.ts`) | 2 e 6a |
 | `rng/` | Gerador MRG32k3a (`mrg32k3a.ts`), saltos por potência de matriz (`jump.ts`), índice da sequência por chave (`stream-index.ts`) | 1 |
 | `distributions/` | `Variability` e `drawTimeSec` (`variability.ts`); quantis da exponencial (`exponential.ts`), da triangular (`triangular.ts`) e da normal truncada (`truncated-normal.ts`, com `truncationMass` desde o 4); quantil, função de distribuição e cauda superior da normal padrão (`normal.ts`) | 1 |
 | `collections/` | `itemAt`, leitura de vetor que lança defeito fora do tamanho (o `noUncheckedIndexedAccess` tipa a leitura como `T \| undefined`, e escrever fora de um vetor tipado é ignorado em silêncio) | 4 |
 | `model/` | `compilePlant` (`compile-plant.ts`), `CompiledPlant` e `CompiledElement` (`compiled-plant.ts`), `toVariability` (`to-variability.ts`) | 4 |
 | `events/` | A lista de eventos (`event-queue.ts`) | 4 |
 | `replication/` | `simulateReplication` e `createRun` (`simulate-replication.ts`), `chooseInput` (`choose-input.ts`), os tipos do resultado (`replication-result.ts`) e das opções (`run-options.ts`); do sub-plano 5, por conceito: o estado da replicação (`run-state.ts`), processamento, falha e reparo (`stations.ts`), esteira (`conveyors.ts`), movimento das peças (`move-parts.ts`), roteamento (`routing.ts`), sequência de um elemento (`stream-of.ts`), linha travada (`deadlock.ts`), indicadores e estado final (`summarize-replication.ts`) | 4 e 5 |
-| `stats/` | Valor ponderado pelo tempo (`time-weighted.ts`) e séries por fatia (`series.ts`); OEE e gargalo (`oee.ts`, sub-plano 5) | 4 e 5 |
+| `stats/` | Valor ponderado pelo tempo (`time-weighted.ts`) e séries por fatia (`series.ts`); OEE e gargalo (`oee.ts`, sub-plano 5); quantil da t (`t-quantile.ts`), média com IC (`estimate.ts`) e gargalo entre replicações (`bottleneck-summary.ts`), do sub-plano 6a | 4, 5 e 6a |
+| `modes/` | A função pública `run` (`run.ts`), o resumo das replicações (`summarize-run.ts`) e os tipos do resultado (`run-result.ts`) | 6a |
+| `version.ts` | `ENGINE_VERSION`, a versão do motor | 6a |
 
-O `src/index.ts` é a API pública: hoje só `SimulationError` e os tipos que aparecem nele (`SimulationErrorCode`, `SimulationErrorDetails`, `SimulationLimit`, `RunIssue`, `RunIssueCode`). O resto é interno; a função pública `run`, com `RunOptions`, é do sub-plano 6.
+O `src/index.ts` é a API pública: os valores `run`, `SHIFT_LOAD_WARNING_RATIO`, `ENGINE_VERSION`, `SimulationError` e `isSimulationError`, e os tipos que aparecem neles: o resultado (`RunResult` e as partes dele, `Estimate`, `BottleneckSummary`, os indicadores e o estado final de uma replicação, `LogEvent`), as opções (`RunOptions`, `SimulationLimits`, `SimulationLimit`) e os erros (`AnySimulationError`, `SimulationErrorCode`, `SimulationErrorDetails`, `RunIssue`, `RunIssueCode`). O resto é interno.
 
 ## Erros
 
-- **Erro esperado:** `SimulationError<C>`, com `code` literal, `details` tipados pelo código (`SimulationErrorDetails[C]`) e `name = 'SimulationError'`. `SIMULATION_LIMIT_EXCEEDED` traz `{ limit }` (`'elementCount'`, `'durationSec'` ou `'eventCount'`); `INVALID_PLANT` traz `{ issues }`, a lista `{ elementId?, path, code }` das [regras](../product/rules/README.md), com os códigos de execução `EMPTY_TRUNCATION` e `STREAM_COLLISION` (o 6 acrescenta os do modo). A mensagem é interna, para o log, e só leva IDs, que o esquema restringe a ASCII.
+- **Erro esperado:** `SimulationError<C>`, com `code` literal, `details` tipados pelo código (`SimulationErrorDetails[C]`) e `name = 'SimulationError'`. `SIMULATION_LIMIT_EXCEEDED` traz `{ limit, replication }`: `limit` é `'elementCount'`, `'durationSec'` ou `'eventCount'`, e `replication` é o número da replicação que passou do teto de eventos, para rodá-la de novo, ou `null` nos tetos de elementos e duração, verificados na compilação. `INVALID_PLANT` traz `{ issues }`, a lista `{ elementId?, path, code }` das [regras](../product/rules/README.md), com os códigos de execução `EMPTY_TRUNCATION` e `STREAM_COLLISION` (o 6b acrescenta os do modo). `PLANT_DEADLOCK` traz `{ deadlockedCount, replicationCount, first: { replication, tSec, elementIds } }` (RN-SIM-017). A mensagem é interna, para o log, e só leva IDs, que o esquema restringe a ASCII.
+- **União por código:** `AnySimulationError` une um `SimulationError<C>` por código, e `isSimulationError(error)` (um `instanceof`) devolve esse tipo. Conferir `code` estreita `details`, então a casca do Worker posta `{ code, details }` sem *cast*. Um teste de tipo (`expectTypeOf`) prova o estreitamento.
 - **Defeito:** qualquer outro erro, sem `code` (ADR-0013).
 - **Teste:** em código síncrono, `catchError(fn)` devolve o erro lançado e falha se nada for lançado; `fn` tem tipo `() => void`, e a regra `no-misused-promises` do typescript-eslint recusa no lint uma função assíncrona; em código assíncrono, `await expect(promise).rejects.toMatchObject({ code })`.
 - **Conferência do ADR-0013 ("Em aberto"), feita em 04/11/2026 com o Vitest 5.0.5:** `toMatchObject` e `rejects.toMatchObject` verificam o `code` de uma subclasse de `Error`, e um `code` diferente falha. Testes em `src/errors/simulation-error.spec.ts`: `toMatchObject checks the code of a simulation error`, `toMatchObject fails on a different code` e `rejects.toMatchObject checks the code of a rejected simulation error`. Pelos critérios da skill de registros, isso confirma o ADR-0013 e não pede registro novo.
@@ -531,6 +534,149 @@ Rodada completa em 30/11/2026 (`pnpm nx run sim-engine:mutate`, **130 min**, `co
 **Rodada mais leve** (30/11/2026, depois do sub-plano 5): sem o `demo-line.spec.ts` na mutação ([workspace.md](workspace.md#testes-cobertura-e-mutação)), a rodada completa levou **37 min**, contra 130, e deu **93,86%** (1.201 mortos, 53 por tempo esgotado, 76 sobreviventes e 6 sem cobertura), já com os quatro testes acima. Os sobreviventes são os mesmos da rodada anterior, menos os seis que esses testes matam e mais um: `left <= queue.size` no `siftDown`, já listado como equivalente no sub-plano 4. Ele vale também para o `cancelSlot`, que desce a última posição do mesmo jeito. Na rodada anterior, ele contou como morto pela planta de exemplo (palpite: o teste passou do tempo-limite do Vitest com o mutante, e a Stryker conta isso como morto).
 
 Os dois `Math.max(0, …)` da esteira não sobreviveram: a Stryker não apaga a chamada, e a troca por `Math.min` morre. A previsão do plano, de que seriam equivalentes, não se confirmou para os operadores que a ferramenta aplica.
+
+## Estatística das replicações (sub-plano 6a)
+
+### Quantil da t
+
+`tQuantile975(ν)` (`src/stats/t-quantile.ts`) lê o quantil 0,975 da t de Student numa tabela de 99 constantes, com ν de 1 a 99. Com "k de N" (RN-SIM-003), ν = k − 1 vai de 1 a 99, porque o esquema aceita de 5 a 100 replicações. Um ν fora da tabela, inclusive fracionário, é defeito (`Error` sem `code`). A tabela não chama `Math`, então é igual em todo motor JavaScript (ADR-0014).
+
+- **Fonte:** as formas exatas de A(t | ν) = P(|T| < t) para ν inteiro, Abramowitz e Stegun 26.7.3 (ν ímpar) e 26.7.4 (ν par), p. 948, resolvidas para A = 0,95 ([pesquisa da saída das replicações](../research/saida-das-replicacoes.md), seção 3).
+- **Conferência:**
+  - ν = 1 e 2 batem bit a bit com as formas fechadas tan(π(p − ½)) e (2p − 1)/√(2p(1 − p)) (Hill, Algoritmo 396, 1970), calculadas pelo mesmo script;
+  - ν = 4, 9, 19, 29, 49 e 99 batem com a tabela do NIST/SEMATECH em três casas.
+
+### Script de referência da t
+
+Gera a tabela de `t-quantile.ts` e as formas fechadas de ν = 1 e 2 (Python 3.10.12, `decimal` com 60 algarismos; arco tangente por série, com o argumento reduzido abaixo de 0,1; bissecção em [0, 100] com 220 passos). Para rodar: `python3 -I t_reference.py`.
+
+```python
+from decimal import Decimal as D, getcontext
+
+getcontext().prec = 60
+PI = D("3.14159265358979323846264338327950288419716939937510582097494459")
+
+
+def atan(x):  # odd series after halving the argument until it is below 0.1: atan(x) = 2 atan(x / (1 + sqrt(1 + x^2)))
+    doublings = 0
+    while x > D("0.1"):
+        x = x / (1 + (1 + x * x).sqrt())
+        doublings += 1
+    term, total, n = x, x, 1
+    while abs(term) > D(10) ** -70:
+        term = -term * x * x
+        n += 2
+        total += term / n
+    return total * (2 ** doublings)
+
+
+def two_sided(t, nu):  # A(t | nu) = P(|T| < t), Abramowitz and Stegun 26.7.3 (nu odd) and 26.7.4 (nu even), p. 948
+    cos2 = D(nu) / (nu + t * t)
+    sin = t / (nu + t * t).sqrt()
+    if nu % 2 == 0:
+        term, total = D(1), D(1)
+        for k in range(2, nu - 1, 2):
+            term = term * (k - 1) / k * cos2
+            total += term
+        return sin * total
+    theta = atan(t / D(nu).sqrt())
+    if nu == 1:
+        return 2 * theta / PI
+    cos = cos2.sqrt()
+    term, total = cos, cos
+    for k in range(3, nu - 1, 2):
+        term = term * (k - 1) / k * cos2
+        total += term
+    return 2 / PI * (theta + sin * total)
+
+
+def quantile975(nu):  # bisection on [0, 100] for A(t | nu) = 0.95
+    low, high = D(0), D(100)
+    for _ in range(220):
+        middle = (low + high) / 2
+        if two_sided(middle, nu) < D("0.95"):
+            low = middle
+        else:
+            high = middle
+    return (low + high) / 2
+
+
+def tan(x):  # sin / cos by their series
+    sin, cos, term, n = D(0), D(0), D(1), 0
+    while abs(term) > D(10) ** -70:
+        if n % 2 == 0:
+            cos += term if n % 4 == 0 else -term
+        else:
+            sin += term if n % 4 == 1 else -term
+        n += 1
+        term = term * x / n
+    return sin / cos
+
+
+values = [quantile975(nu) for nu in range(1, 100)]
+print("closed form nu = 1, tan(pi (p - 1/2)) (Hill 1970):", repr(float(tan(PI * D("0.475")))))
+print("closed form nu = 2, (2p - 1) / sqrt(2 p (1 - p)) (Hill 1970):", repr(float(D("0.95") / (2 * D("0.975") * D("0.025")).sqrt())))
+print("table:")
+print(", ".join(repr(float(value)) for value in values))
+```
+
+### Média e IC
+
+`estimateMean(values)` (`src/stats/estimate.ts`) devolve `Estimate { mean, halfWidth, count }` sobre os valores que não são `null` (RN-SIM-003, "k de N"):
+- **Fórmula** (Law, WSC 2004 e 2023): X̄ ± t₀,₉₇₅,ₖ₋₁ · S/√k, com S² sobre k − 1, calculada na ordem `t * (S / Math.sqrt(k))`, que fixa o último bit. A variância sai em duas passadas, primeiro a média e depois a soma dos quadrados dos desvios, para não cancelar com valores grandes.
+- **Sem valor:** `count` 0 dá `mean` e `halfWidth` `null`; `count` 1 dá a média sem IC (`halfWidth` `null`).
+- **Valores todos iguais:** a média é o primeiro valor e a meia-largura é 0, sem conta, porque Σx/k de cópias iguais nem sempre volta ao valor ((0,1 + 0,1 + 0,1)/3 dá 0,10000000000000002).
+
+### Gargalo entre replicações
+
+`summarizeBottleneck` (`src/stats/bottleneck-summary.ts`, RN-SIM-020) devolve `BottleneckSummary { elementId, runnerUpId, distinguishable, leaderCounts }`:
+- o gargalo é a estação de maior fração ativa média (processando ou em reparo) e o segundo, a de segunda maior; os empates vão para a primeira na planta;
+- `distinguishable` vale quando o IC de 95% da diferença pareada dⱼ = fração ativa do gargalo − a do segundo, replicação a replicação, fica todo acima de 0 (Law 2023, seção 6; Roser 2001);
+- com uma só estação, `runnerUpId` é `null` e `distinguishable` é `true`; sem estação, `elementId` e `runnerUpId` são `null` e `distinguishable` é `false`;
+- `leaderCounts` conta em quantas replicações cada estação foi o gargalo.
+
+## `run` no modo turno (sub-plano 6a)
+
+`run(plant, scenarioId, options)` (`src/modes/run.ts`) recebe uma planta aceita pelo `validatePlant` e:
+1. compila a planta para o cenário (`compilePlant`), o que já recusa os modos `continue` e `steadyState` até o 6b;
+2. roda as replicações de 0 a N − 1, em ordem; só a 0 recebe `recordLog` das opções, e as outras não alocam log;
+3. se alguma travou, lança `PLANT_DEADLOCK` depois de rodar todas, com a contagem e a primeira trava (RN-SIM-017); um teto de eventos para na hora, com `SIMULATION_LIMIT_EXCEEDED` e o número da replicação, mesmo que uma anterior tenha travado; nos dois casos não há resultado parcial;
+4. resume as replicações (`summarizeRun`): um `Estimate` por indicador, por estação, por fonte e por fatia da série; o OEE da linha é o da estação gargalo, `null` sem estação; o OEE de uma estação é a média dos OEE das replicações, não o produto das médias de D, P e Q;
+5. devolve `RunResult` com `engineVersion`, `rng: 'MRG32k3a'`, `scenarioId`, `mode`, `seed`, `replicationCount`, `durationSec`, `indicators`, `series`, `replications` (indicadores, série e estado final de cada uma), `log` (o da replicação 0, ou `null`) e `warnings`.
+
+**Aviso (RN-SIM-011):** `{ code: 'HIGH_BOTTLENECK_LOAD', elementId, activeRatio }` quando há gargalo e a fração ativa média dele passa de `SHIFT_LOAD_WARNING_RATIO` (0,85, estimativa), estritamente. O `run` não confere o modo, porque no 6a só o turno compila; o 6b acrescenta a condição. Na planta de exemplo, os três cenários avisam (fração ativa do gargalo de 0,988 a 0,994), porque ela é sobrecarregada de propósito (PDR-0022): as chegadas são a cada 45 s em média, contra 56 s da `m3` e 50 s da `m4`. O sub-plano 7, que troca o limite fixo pelo MSER-5, confere se o aviso continua fazendo sentido ali.
+
+### Versão do motor e resultado fixo
+
+- **Versão:** `ENGINE_VERSION` (`src/version.ts`) é igual ao `version` do `package.json` do motor (teste `RN-SIM-001: the engine version equals the package version`). Um resultado diferente para a mesma planta, cenário e semente exige subir a versão (RN-SIM-001), inclusive quando a mudança vem do `applyScenario` do esquema.
+- **Resultado fixo:** `golden-run.spec.ts` roda a `fullPlant` com 5 replicações de 1 h e o log, e compara `fingerprintJson(result)` com `GOLDEN_RUNS[ENGINE_VERSION]` (`src/tests/fixtures/golden-runs.ts`). A impressão digital é o FNV-1a de 64 bits (`fnv1a64`, o mesmo do índice da sequência) do JSON com as chaves ordenadas em todo nível, em 16 dígitos hexadecimais. A da versão 0.1.0 é `fe66e2251f2ace1e`, conferida só no Node.
+- **Quando o resultado muda de propósito:**
+  1. suba o `version` do `package.json` do motor e o `ENGINE_VERSION` juntos;
+  2. rode `pnpm nx test sim-engine`: o teste do resultado fixo falha com `expected '<impressão nova>' to be undefined`;
+  3. acrescente a entrada `'<versão nova>': '<impressão nova>'` ao `GOLDEN_RUNS`, sem mexer nas existentes, e diga no PR por que o resultado mudou.
+- **Quando o resultado muda sem querer:** o teste falha com a versão atual. Não troque a impressão de uma versão já registrada: ache a mudança que alterou o resultado.
+
+## Testes do sub-plano 6a
+
+- **Estatística:** o quantil da t contra as formas fechadas e o NIST; a tabela `RN-SIM-003: estimates $values`, a precisão com valores grandes e os casos do gargalo.
+- **Resumo e `run`:** replicações determinísticas com meia-largura 0, lead time com "k de N", OEE médio, série média, metadados do resultado, log da replicação 0, uma replicação sozinha igual à mesma dentro do `run`, linha travada, teto depois de uma trava, teto na replicação 3, planta sem estação e o aviso acima e exatamente em 0,85.
+- **Propriedade:** `RN-SIM-001: two runs of the same plant give identical results` (`run.spec.ts`, `arbitraryPlant` com 5 replicações, `numRuns` 20).
+- **Literatura no turno** (`literature-shift.spec.ts`), M/M/1 com chegadas de média 75 s, serviço de média 60 s (ρ = 0,8) e fila da fonte de 10.000:
+  - o WIP médio de 1.000 replicações de 28.800 s fica entre 3,6895 e 3,8941 (3,7918 ± 1,96 × 1,65/√1.000, pela [pesquisa da literatura do motor](../research/literatura-do-motor.md)), o que exclui o 4 do regime estável; medido: 3,7915, com desvio por replicação de 1,75;
+  - as peças na linha em 600 s, sobre 10.000 replicações, ficam entre 1,988 e 2,072 (E[L(10)] = 2,030 da pesquisa, cálculo próprio dela, ± 1,96 × 2,143/√10.000, com o desvio medido numa sonda em 01/12/2026); medido: 2,0545.
+- **Planta de exemplo** (`demo-line.spec.ts`): no `base`, o gargalo do `run` é a `m3`, distinguível, e há o aviso `HIGH_BOTTLENECK_LOAD` na `m3`.
+- **Versão e resultado fixo:** ver a seção anterior; o `fingerprintJson` tem a tabela dele, com os esperados de um FNV-1a escrito à parte em Python (RFC 9923).
+
+## Mutação (sub-plano 6a)
+
+Rodada completa em 01/12/2026 (`pnpm nx run sim-engine:mutate`, **79 min**, `concurrency: 4`): **93,87%** no motor (1.287 mortos, 46 por tempo esgotado, 81 sobreviventes e 6 sem cobertura, sobre 2.085 mutantes), acima do corte de 80%. Ficam de fora da mutação o `demo-line.spec.ts`, o `literature-shift.spec.ts` e o `golden-run.spec.ts` ([workspace.md](workspace.md#testes-cobertura-e-mutação)).
+
+- **Teste inicial:** falhou antes de ganhar o `timeout: 30_000` nas propriedades das replicações e na do `run`, que passavam dos 5 s do Vitest com a cobertura por teste. A causa não foi isolada (ver [workspace.md](workspace.md#testes-cobertura-e-mutação)).
+- **Duração:** 79 min, contra 37 na rodada mais leve do sub-plano 5. Palpite, não medido: com o tempo-limite de 30 s, um mutante que deixa uma propriedade lenta demora mais para cair por tempo esgotado.
+- **Sobreviventes novos** (5, todos nos arquivos do 6a, todos equivalentes):
+  - no `run.ts`, `recordLog: true` nas replicações depois da 0 e `true ? options : unlogged`: as outras replicações gravam o log, mas o resultado só leva o da 0, então nada observável muda; só a memória;
+  - as mensagens de erro do `run.ts` (`PLANT_DEADLOCK`), do `bottleneck-summary.ts` (estação sem replicação) e do `t-quantile.ts` (ν fora da tabela) trocadas por texto vazio: os testes conferem o `code` ou o tipo do erro, nunca a mensagem (ADR-0009).
+- **Os outros 76** são os da rodada mais leve do sub-plano 5, já listados como equivalentes ou sem cobertura nas seções anteriores.
 
 ## Casos de referência de `log` e `exp` (sub-plano 2)
 

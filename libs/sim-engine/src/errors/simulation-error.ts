@@ -5,8 +5,10 @@ import type { SimulationLimit } from '../replication/run-options.js';
  *
  * - `SIMULATION_LIMIT_EXCEEDED`: a run passed a safety limit.
  * - `INVALID_PLANT`: the plant or the scenario cannot run.
+ * - `PLANT_DEADLOCK`: the line locked up in some replication (RN-SIM-017).
  */
-export type SimulationErrorCode = 'SIMULATION_LIMIT_EXCEEDED' | 'INVALID_PLANT';
+export type SimulationErrorCode =
+  'SIMULATION_LIMIT_EXCEEDED' | 'INVALID_PLANT' | 'PLANT_DEADLOCK';
 
 /**
  * Why a plant cannot run, found only when the engine prepares it:
@@ -32,10 +34,29 @@ export interface RunIssue {
 
 /** What each error code carries for the caller, besides the code. */
 export interface SimulationErrorDetails {
-  /** Which safety limit the run passed. */
-  readonly SIMULATION_LIMIT_EXCEEDED: { readonly limit: SimulationLimit };
+  /**
+   * Which safety limit the run passed and in which replication, to run it
+   * again; `null` for the limits checked before any replication runs.
+   */
+  readonly SIMULATION_LIMIT_EXCEEDED: {
+    readonly limit: SimulationLimit;
+    readonly replication: number | null;
+  };
   /** Every reason the plant cannot run. */
   readonly INVALID_PLANT: { readonly issues: readonly RunIssue[] };
+  /**
+   * How many of the replications locked up, and the cycle and instant of the
+   * first one to lock up, the lowest replication number (RN-SIM-017).
+   */
+  readonly PLANT_DEADLOCK: {
+    readonly deadlockedCount: number;
+    readonly replicationCount: number;
+    readonly first: {
+      readonly replication: number;
+      readonly tSec: number;
+      readonly elementIds: readonly string[];
+    };
+  };
 }
 
 /**
@@ -43,7 +64,7 @@ export interface SimulationErrorDetails {
  * message, and read `details` in the shape declared for that code.
  *
  * @example
- * throw new SimulationError('SIMULATION_LIMIT_EXCEEDED', { limit: 'eventCount' }, 'too many events');
+ * throw new SimulationError('SIMULATION_LIMIT_EXCEEDED', { limit: 'eventCount', replication: 3 }, 'too many events');
  */
 export class SimulationError<
   C extends SimulationErrorCode = SimulationErrorCode,
@@ -67,4 +88,27 @@ export class SimulationError<
     this.code = code;
     this.details = details;
   }
+}
+
+/**
+ * Any expected error of the engine, as a union by code, so that checking
+ * `code` narrows `details`.
+ */
+export type AnySimulationError = {
+  [C in SimulationErrorCode]: SimulationError<C>;
+}[SimulationErrorCode];
+
+/**
+ * Tells an expected error of the engine from anything else a call threw.
+ *
+ * @param error - What the call threw.
+ * @returns Whether it is a `SimulationError`, typed as the union by code.
+ *
+ * @example
+ * if (isSimulationError(error) && error.code === 'PLANT_DEADLOCK') {
+ *   postMessage({ code: error.code, details: error.details });
+ * }
+ */
+export function isSimulationError(error: unknown): error is AnySimulationError {
+  return error instanceof SimulationError;
 }

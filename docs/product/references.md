@@ -2,7 +2,7 @@
 
 > **Resumo.** Bibliografia que embasa o Takt e o que cada obra sustenta. A literatura valida a engenharia do motor e a didática; ela não valida a demanda.
 
-Atualizado em 26/11/2026.
+Atualizado em 01/12/2026.
 
 **Regra:** toda referência usada no produto, nos PDRs ou nos ADRs entra neste arquivo, com o que ela embasa. Pesquisas completas ficam em [`../research/`](../research/README.md).
 
@@ -114,6 +114,26 @@ Fonte: pesquisa [Literatura do motor](../research/literatura-do-motor.md) (04/11
 | Law, A. M. [WSC 2004](https://www.informs-sim.org/wsc04papers/009.pdf) | Replicação/deleção e IC pela t |
 | Roser, C.; Nakano, M.; Tanaka, M. "A practical bottleneck detection method", WSC 2001 ([preprint](https://www.allaboutlean.com/wp-content/uploads/2014/05/2001_Roser_WSC-A-Practical-Bottleneck-Detection-Method_Preprint.pdf)) | Limites do gargalo pela maior utilização e pela fila; período ativo |
 | Universidade de Twente, [tutorial do Plant Simulation](https://www.utwente.nl/en/bms/iebis/staff/mes/plantsimulation/tutorialplantsimulation2404-v20250502.pdf) (2025); Simio, ["Anatomy of objects: Server"](https://textbook.simio.com/Workbook6/the-anatomy-of-objects-server.html); [ajuda do Simul8](https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/conveyors/) | Fila na estação, bloqueio, esteira e relógio das falhas nas ferramentas |
+
+## Saída das replicações (sub-plano 6)
+
+Fonte: pesquisa [Saída das replicações](../research/saida-das-replicacoes.md) (30/11/2026), com as notas completas em `docs/research/notes/subplano-6/`.
+
+| Fonte | O que embasa |
+| --- | --- |
+| Law, A. M. "Design and Analysis of Simulation Experiments Using Three Simple Statistical Formulas", [WSC 2023](https://www.informs-sim.org/wsc23papers/124.pdf) | IC pela t sobre replicações; diferença pareada por replicação (seção 6), usada no gargalo não distinguível |
+| Nakayama, M. K. "Statistical Analysis of Simulation Output", [WSC 2008](https://www.informs-sim.org/wsc08papers/009.pdf) | Cobertura do IC t com saídas assimétricas; probabilidades como média de indicadoras |
+| Abramowitz, M.; Stegun, I. A. *Handbook of Mathematical Functions*, NBS AMS 55, 10ª tiragem (1972), 26.7.3 e 26.7.4, [p. 948](https://personal.math.ubc.ca/~cbm/aands/page_948.htm) e [errata, p. II](https://personal.math.ubc.ca/~cbm/aands/page_II.jpg) | Função de distribuição exata da t com ν inteiro, para gerar a tabela de t₀,₉₇₅ |
+| Hill, G. W. "Algorithm 396: Student's t-quantiles", *CACM* 13(10), 1970 ([tradução de A. Miller](https://jblevins.org/mirror/amiller/cacm396.f90)) | Formas fechadas para ν = 1 e 2, que conferem a tabela |
+| NIST/SEMATECH e-Handbook, [tabela da t](https://www.itl.nist.gov/div898/handbook/eda/section3/eda3672.htm) | Conferência da tabela de t₀,₉₇₅ |
+| Goldsman, D.; Kim, S.-H.; Nelson, B. L. "Statistical Selection of the Best System", [WSC 2005](https://www.informs-sim.org/wsc05papers/018.pdf) | "Maior média" e "mais provável" como perguntas diferentes: gargalo pela maior fração ativa média, contagem como complemento |
+| Roser, C.; Nakano, M.; Tanaka, M. "Shifting Bottleneck Detection", [WSC 2002](https://www.informs-sim.org/wsc02papers/145.pdf); "Comparison of Bottleneck Detection Methods for AGV Systems", [WSC 2003](https://www.informs-sim.org/wsc03papers/147.pdf) | Fração ativa como "método da utilização", seus limites com bloqueio; período ativo como evolução |
+| Whitt, W. "Simulation Run Length Planning", [WSC 1989](https://www.columbia.edu/~ww2040/planning.pdf); "Analysis for the Design of Simulation Experiments", [Handbooks in OR & MS 13, 2006](https://www.columbia.edu/~ww2040/designPaper.pdf) | Transiente da fila na escala (1 − ρ)⁻²: o aviso do turno se justifica, mas um limite fixo só vale para um ciclo e uma variabilidade |
+| Haas, P. J. "Estimating Nonlinear Functions of Means", [slides CS 590M, UMass](https://people.cs.umass.edu/~phaas/CS590M/slides/slecture08h.pdf); innius, ["average OEE over all my shifts"](https://innius.zohodesk.eu/portal/en/kb/articles/why-does-the-average-oee-over-all-my-shifts-not-equal-the-total-oee) | Razão agregada como alternativa à média condicional; o OEE médio não é o produto das médias de D, P e Q |
+| Rossetti, M. D. [*Simulation Modeling and Arena*](https://rossetti.github.io/RossettiArenaBook/), caps. 3 e 5 | Pelo menos duas replicações para um IC; o "Insufficient" do Arena é de *batch means* |
+| Monks, T. et al. STRESS-DES, *Journal of Simulation* 13(1), 2019 (DOI 10.1080/17477778.2018.1442155; [checklist](https://pythonhealthdatascience.github.io/stars/pages/research/stress.html)); Heather, A. et al., *Journal of Simulation*, 2025 ([arXiv](https://arxiv.org/html/2501.13137)) | Versão do motor, gerador e semente no resultado |
+| [Semantic Versioning 2.0.0](https://semver.org/) | Versão ligada a uma API pública declarada: o resultado diferente para a mesma entrada fica declarado como mudança de versão |
+| Ciw, ["How to Detect Deadlock"](https://ciw.readthedocs.io/en/latest/Guides/System/deadlock.html) | Linha travada tratada como medida da execução |
 
 ## Modelo de fluxo da planta (esquema v1)
 

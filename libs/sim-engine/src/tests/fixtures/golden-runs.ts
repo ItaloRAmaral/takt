@@ -1,0 +1,9 @@
+/**
+ * The fingerprint of the golden run for each engine version
+ * (RN-SIM-001). Entries are only ever added: a result that changes without
+ * a new engine version fails the golden run test, and editing an existing
+ * entry shows up in review.
+ */
+export const GOLDEN_RUNS: Readonly<Record<string, string>> = {
+  '0.1.0': 'fe66e2251f2ace1e',
+};

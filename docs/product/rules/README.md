@@ -2,7 +2,7 @@
 
 > **Resumo.** Regras exatas e testáveis do Takt, com ID estável (`RN-<DOMÍNIO>-NNN`). Cada regra nasce de um PDR e aparece no nome dos testes que a verificam. Os casos de uso citam as regras; não as reescrevem.
 
-Atualizado em 25/11/2026.
+Atualizado em 01/12/2026.
 
 ## Formato
 
@@ -40,8 +40,16 @@ A API devolve códigos, nunca frases ([RN-I18-004](i18n.md)). Os nomes ficam em 
 | `INVALID_PLANT` | A planta não pode rodar; acompanha os erros por elemento | 422 |
 | `VALIDATION_ERROR` | Corpo, parâmetros ou *query* fora do formato; acompanha a lista `{ path, code }` | 422 |
 | `INVALID_GROUP_CODE` | Código de grupo inexistente ou desativado | 404 |
-| `SIMULATION_LIMIT_EXCEEDED` | A execução passou de um teto de segurança (elementos, duração ou eventos) | 422 |
-| `PLANT_DEADLOCK` | A linha travou numa replicação: peças bloqueadas esperam umas pelas outras em ciclo ([RN-SIM-017](simulation.md)); acompanha o ciclo, o instante e quantas replicações travaram | 422 |
+| `SIMULATION_LIMIT_EXCEEDED` | A execução passou de um teto de segurança (elementos, duração ou eventos); acompanha `{ limit, replication }`, em que `replication` é o número da replicação que passou do teto de eventos, para reproduzi-la, ou vazio nos tetos verificados antes de rodar (elementos, duração). A execução para na hora e não devolve resultado parcial; o teto vence uma linha travada numa replicação anterior | 422 |
+| `PLANT_DEADLOCK` | A linha travou numa replicação: peças bloqueadas esperam umas pelas outras em ciclo ([RN-SIM-017](simulation.md)); todas as replicações rodam, e o erro acompanha `{ deadlockedCount, replicationCount, first: { replication, tSec, elementIds } }`: quantas travaram, de quantas, e o ciclo e o instante da primeira que travou (a de menor número). Não traz indicadores nem log | 422 |
+
+## Avisos do resultado
+
+Um aviso não impede o resultado: acompanha-o, com um código que a interface traduz ([RN-I18-004](i18n.md)).
+
+| Código | Quando | Acompanha |
+| --- | --- | --- |
+| `HIGH_BOTTLENECK_LOAD` | Modo turno com a fração ativa média do gargalo acima de 0,85 ([RN-SIM-011](simulation.md)) | `{ elementId, activeRatio }` |
 
 ## Códigos de problema da planta
 
@@ -84,7 +92,7 @@ Cada problema de uma planta inválida é `{ elementId?, path, code }` ([ADR-0008
 | [groups.md](groups.md) | Grupos | `RN-GRP-001` a `004` |
 | [plants.md](plants.md) | Plantas | `RN-PLT-001` a `004` |
 | [json.md](json.md) | Importar e exportar JSON | `RN-JSN-001` a `007` |
-| [simulation.md](simulation.md) | Simulação | `RN-SIM-001` a `018` |
+| [simulation.md](simulation.md) | Simulação | `RN-SIM-001` a `020` |
 | [editor.md](editor.md) | Editor 3D | `RN-EDT-001` a `004` |
 | [i18n.md](i18n.md) | Idiomas | `RN-I18-001` a `004` |
 | [help.md](help.md) | Explicação e ajuda | `RN-HLP-001` a `010` |

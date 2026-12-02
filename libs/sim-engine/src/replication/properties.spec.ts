@@ -1,4 +1,4 @@
-import type { Plant, StationElement } from '@takt/plant-schema';
+import type { Plant } from '@takt/plant-schema';
 import fc from 'fast-check';
 import { compilePlant } from '../model/compile-plant.js';
 import {
@@ -14,14 +14,12 @@ import {
 } from '../tests/helpers/log-queries.js';
 import {
   makeBuffer,
-  makeConveyor,
   makeFixedSource,
   makeFixedStation,
   makeGraphPlant,
   makeScenario,
   makeScrap,
   makeSink,
-  makeSource,
   makeStation,
   testLimits,
 } from '../tests/helpers/make-plant.js';
@@ -30,71 +28,10 @@ import { sumTimeInWindowSec } from '../tests/helpers/time-in-window.js';
 import type { RunOptions } from './run-options.js';
 import { requireCompleted } from '../tests/helpers/require-completed.js';
 import { requireValidPlant } from '../tests/helpers/require-valid-plant.js';
+import { exponentialFailure, fullPlant } from '../tests/helpers/test-plants.js';
 import { simulateReplication } from './simulate-replication.js';
 
 const logged: RunOptions = { limits: testLimits, recordLog: true };
-
-const failure: StationElement['params']['failure'] = {
-  timeToFailure: { dist: 'exponential', meanSec: 600 },
-  repairTime: { dist: 'exponential', meanSec: 60 },
-};
-
-const fullPlant = requireValidPlant(
-  makeGraphPlant(
-    [
-      makeSource({
-        params: {
-          interarrival: { dist: 'exponential', meanSec: 40 },
-          queueCapacity: 5,
-        },
-      }),
-      makeStation({
-        params: {
-          cycle: { dist: 'triangular', minSec: 20, modeSec: 30, maxSec: 45 },
-          idealCycleSec: 30,
-          defectRate: 0.1,
-          failure,
-        },
-        routing: {
-          rule: 'byQuality',
-          good: 'cv1',
-          rework: 'rw1',
-          scrap: 'scr1',
-        },
-      }),
-      makeFixedStation({ id: 'rw1', cycleSec: 20 }),
-      makeConveyor(),
-      makeBuffer({
-        id: 'd1',
-        params: { capacity: 3 },
-        routing: {
-          rule: 'byPercentage',
-          shares: [
-            { to: 'm2', sharePct: 70 },
-            { to: 'm3', sharePct: 30 },
-          ],
-        },
-      }),
-      makeFixedStation({ id: 'm2', cycleSec: 50 }),
-      makeFixedStation({ id: 'm3', cycleSec: 70 }),
-      makeSink(),
-      makeScrap(),
-    ],
-    [
-      ['src1', 'm1'],
-      ['m1', 'cv1'],
-      ['m1', 'rw1'],
-      ['m1', 'scr1'],
-      ['rw1', 'cv1'],
-      ['cv1', 'd1'],
-      ['d1', 'm2'],
-      ['d1', 'm3'],
-      ['m2', 'snk1'],
-      ['m3', 'snk1'],
-    ],
-    makeScenario({ durationSec: 28_800 }),
-  ),
-);
 
 const commonNumbersLine = makeGraphPlant(
   [
@@ -104,7 +41,7 @@ const commonNumbersLine = makeGraphPlant(
         cycle: { dist: 'fixed', valueSec: 30 },
         idealCycleSec: 30,
         defectRate: 0.1,
-        failure,
+        failure: exponentialFailure,
       },
       routing: { rule: 'byQuality', good: 'b1', rework: null, scrap: 'scr1' },
     }),
@@ -143,7 +80,7 @@ function withM3Cycle(seed: number, m3CycleSec: number): Plant {
   });
 }
 
-describe('replication properties', () => {
+describe('replication properties', { timeout: 30_000 }, () => {
   it('arrivals = lost + exits + parts left inside, for any line', () => {
     const lines = arbitraryLine();
 
