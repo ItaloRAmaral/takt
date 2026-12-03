@@ -66,21 +66,3 @@ export function timeWeightedArea(
 ): number {
   return weighted.area + weighted.value * (endSec - weighted.sinceSec);
 }
-
-/**
- * The time-weighted average of the value over [0, end).
- *
- * @param weighted - The time-weighted value.
- * @param endSec - The end of the window, in seconds, at or after the last
- *   change and above 0.
- * @returns The area under the value divided by the window length.
- *
- * @example
- * const wipAverage = timeWeightedAverage(wip, 28_800);
- */
-export function timeWeightedAverage(
-  weighted: TimeWeightedValue,
-  endSec: number,
-): number {
-  return timeWeightedArea(weighted, endSec) / endSec;
-}

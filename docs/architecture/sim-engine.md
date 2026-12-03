@@ -2,7 +2,7 @@
 
 > **Resumo.** Como o motor é construído hoje. O motor é um núcleo funcional em TypeScript puro, sem React, Three.js nem DOM, que roda num Web Worker do `takt-web-app`. O porquê está no [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) e no [ADR-0013](../adr/0013-erros-esperados.md); o plano que o constrói é o [roteiro do motor](../plans/2026-11-04-roteiro-motor.md). Este documento cresce a cada sub-plano.
 
-Atualizado em 02/12/2026 (sub-plano 6b, tarefa 2: a compilação aceita o regime estável, com o aquecimento em segundos inteiros, `MISSING_WARMUP` e `INVALID_WARMUP`). Antes: 01/12/2026 (sub-plano 6a concluído: a função pública `run` no modo turno, com N replicações, média e IC pela t, gargalo entre replicações, aviso da carga do gargalo, `PLANT_DEADLOCK`, versão do motor e resultado fixo). Antes: 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
+Atualizado em 02/12/2026 (sub-plano 6b, tarefa 3: os indicadores de uma replicação medem só a janela depois do aquecimento, pela fotografia das estatísticas no corte). Antes: 02/12/2026 (sub-plano 6b, tarefa 2: a compilação aceita o regime estável, com o aquecimento em segundos inteiros, `MISSING_WARMUP` e `INVALID_WARMUP`). Antes: 01/12/2026 (sub-plano 6a concluído: a função pública `run` no modo turno, com N replicações, média e IC pela t, gargalo entre replicações, aviso da carga do gargalo, `PLANT_DEADLOCK`, versão do motor e resultado fixo). Antes: 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
 
 ## Estrutura
 
@@ -374,7 +374,7 @@ Desde o sub-plano 5, a compilação aceita toda a planta v1; o que mudou está e
 
 ## Uma replicação (sub-plano 4)
 
-`simulateReplication(plantaCompilada, replicação, opções)` roda o modo turno sobre [0, T) e devolve `{ replication, indicators, series, finalState, log }`.
+`simulateReplication(plantaCompilada, replicação, opções)` roda uma replicação sobre [0, T), no turno ou no regime estável, e devolve `{ replication, indicators, series, finalState, log }`.
 
 - **Laço, por instante:** enquanto o próximo evento (`nextEventTimeSec`, `Infinity` com a lista vazia) vem antes de T, processa **todos** os eventos daquele instante (fins de processamento, depois chegadas, depois a ordem de agendamento), só então as peças andam, e só então cada fila de fonte acima da capacidade perde a chegada mais nova. Assim, peças que ficam disponíveis no mesmo instante por eventos diferentes empatam de verdade e a ordem das conexões decide (RN-SIM-018), mesmo com a estação livre; antes da revisão de código, as peças andavam depois de cada evento, e a peça do evento agendado antes ganhava. Um fim de processamento agendado durante o movimento para o mesmo instante (ciclo 0) forma um novo lote no mesmo t. Um evento exatamente em T não acontece, então uma saída em T não conta. Cada evento processado soma 1 e, passando de `limits.eventCount`, lança `SIMULATION_LIMIT_EXCEEDED` (`limit: 'eventCount'`).
 - **Chegada:** agenda a próxima em t + sorteio; a primeira vem depois do primeiro intervalo, não em 0 (RN-SIM-018). A peça recebe o próximo número, a partir de 1, perdida ou não (o que liga `arrive` e `lose` no log), e entra na fila da fonte; depois do movimento do instante, se a fila ficou acima da capacidade, a última sai e conta como perdida (RN-SIM-013). Com fila 0, a chegada passa direto se o destino tem vaga naquele instante.
@@ -387,19 +387,20 @@ Desde o sub-plano 5, a compilação aceita toda a planta v1; o que mudou está e
 
 ## Indicadores e séries (sub-plano 4)
 
-Sobre o turno inteiro [0, T):
+Sobre a janela [corte, T), de comprimento T − corte: o turno inteiro [0, T) no modo turno e [aquecimento, T) no regime estável (RN-SIM-008; ver "Janela depois do aquecimento", abaixo):
 
 | Indicador | Definição |
 | --- | --- |
-| `throughputPerHour` | Saídas nas expedições × 3600 ÷ T. Igual em matemática a saídas ÷ (T ÷ 3600), mas 300 ÷ 3600 não é exato em dupla precisão, e a planta de 300 s daria um vizinho de 60 |
+| `throughputPerHour` | Saídas nas expedições × 3600 ÷ janela. Igual em matemática a saídas ÷ (janela ÷ 3600), mas 300 ÷ 3600 não é exato em dupla precisão, e a planta de 300 s daria um vizinho de 60 |
 | `wipAverage` | Peças nas filas das fontes, nos buffers e nas estações (inclusive bloqueadas), média ponderada pelo tempo (RN-SIM-013) |
-| `leadTimeAverageSec` | Da chegada à fonte até a expedição, média das peças que saíram; `null` quando nenhuma saiu. As que ficam na linha não contam (o turno corta o tempo delas) |
+| `leadTimeAverageSec` | Da chegada à fonte até a expedição, média das peças que saíram na janela; a que chegou antes do corte conta o tempo inteiro desde a chegada. `null` quando nenhuma saiu. As que ficam na linha não contam (o fim corta o tempo delas) |
 | `arrivalCount`, `lostArrivalCount`, `exitCount` | Chegadas (perdidas inclusive), perdidas e saídas; `sources` dá chegadas e perdidas por fonte |
 | `stations` | Por estação, `busyRatio` (a utilização), `blockedRatio` e `starvedRatio`: três valores 0 ou 1 ponderados pelo tempo, que somam 1 |
 
-- **Média ponderada pelo tempo** (`stats/time-weighted.ts`): o valor guarda desde quando vale e a área acumulada; cada mudança soma valor × duração; a média é a área até T ÷ T. As áreas de durações inteiras são somas exatas, e os testes comparam as razões com igualdade (por exemplo `110 / 300`).
+- **Média ponderada pelo tempo** (`stats/time-weighted.ts`): o valor guarda desde quando vale e a área acumulada; cada mudança soma valor × duração (`timeWeightedArea` lê a área até um instante); a média da janela é (área até T − área até o corte) ÷ janela. As áreas de durações inteiras são somas exatas, e os testes comparam as razões com igualdade (por exemplo `110 / 300`).
+- **Janela depois do aquecimento** (`replication/statistics-snapshot.ts`, sub-plano 6b): `takeStatisticsSnapshot(run, warmupSec)` guarda as áreas (WIP e os quatro estados de cada elemento) e os contadores (saídas, soma dos lead times, refugo, retrabalho e, por elemento, chegadas, perdidas, fins e defeitos) antes do primeiro instante com t ≥ corte, ou depois do laço quando nenhum evento chega ao corte. Cada indicador é o total em T menos a fotografia, sobre a janela; um evento exatamente no corte conta na janela. O laço, o log, as séries e o estado final não mudam, e o contador de eventos não é zerado: o teto de eventos conta o aquecimento. No turno a fotografia é em 0, toda zero, e x − 0 = x deixa o resultado igual bit a bit (o teste de resultado fixo da `0.1.0` continua passando).
 - **Séries** (`stats/series.ts`): fatias de 60 s (`SERIES_SLICE_SEC`) desde 0, a última menor quando T não é múltiplo de 60, cada uma com `startSec`, `endSec`, `exitCount`, `wipAverage` (área do WIP dividida entre as fatias, sobre o comprimento da própria fatia) e `leadTimeAverageSec` das peças que saíram nela, `null` sem saída ([ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md)). Uma saída em t pertence à fatia que contém t.
-- **Lei de Little em janela finita (Little 2011, LL.2):** a soma, peça a peça, de min(saída, T) − chegada sobre as chegadas aceitas é igual à área do WIP (`wipAverage × T`). O auxiliar `sumTimeInWindowSec` calcula a soma pelo log; o teste unitário (fonte exponencial de 60 s, duas estações e um buffer, 8 h, semente 42) e a propriedade sobre 100 linhas geradas exigem erro relativo menor que 10⁻⁹.
+- **Lei de Little em janela finita (Little 2011, LL.2):** a soma, peça a peça, de min(saída, T) − chegada sobre as chegadas aceitas é igual à área do WIP (`wipAverage × T`, no turno). O auxiliar `sumTimeInWindowSec` calcula a soma pelo log; o teste unitário (fonte exponencial de 60 s, duas estações e um buffer, 8 h, semente 42) e a propriedade sobre 100 linhas geradas exigem erro relativo menor que 10⁻⁹.
 
 ## Testes do sub-plano 4
 
@@ -490,13 +491,13 @@ Os demais sobreviventes são os já registrados nos sub-planos 1 e 2 (gerador, n
 | Indicador | Definição |
 | --- | --- |
 | `scrapCount`, `reworkCount` | Peças que entraram num refugo e envios ao retrabalho |
-| `stations[].downRatio` | Fração do turno em reparo; agora `busyRatio + blockedRatio + starvedRatio + downRatio = 1` |
-| `stations[].finishCount`, `defectCount` | Fins em [0, T) e fins defeituosos, passagens de retrabalho inclusive |
+| `stations[].downRatio` | Fração da janela em reparo; agora `busyRatio + blockedRatio + starvedRatio + downRatio = 1` |
+| `stations[].finishCount`, `defectCount` | Fins na janela e fins defeituosos, passagens de retrabalho inclusive |
 | `stations[].oee` | `{ availability, performance, quality, oee }` (RN-SIM-020, abaixo) |
 | `bottleneckId` | A estação de maior tempo ativo; `null` sem estação |
 | `oee` | O OEE da estação gargalo; `null` sem estação |
 
-- **OEE por estação** (`computeOee`): D = (T − tempo em reparo) / T; P = `idealCycleSec` × fins / (T − tempo em reparo), sem teto em 1, `null` sem tempo disponível; Q = fins sem defeito / fins, `null` sem fins. O OEE vem da forma fechada D × P × Q = `idealCycleSec` × fins sem defeito / T, que nunca divide por 0: é 0 quando P ou Q é `null`. O tempo em reparo é a área do relógio `down` (`timeWeightedArea`), não `downRatio × T`, que arredondaria de novo.
+- **OEE por estação** (`computeOee`, sobre a janela J): D = (J − tempo em reparo) / J; P = `idealCycleSec` × fins / (J − tempo em reparo), sem teto em 1, `null` sem tempo disponível; Q = fins sem defeito / fins, `null` sem fins. O OEE vem da forma fechada D × P × Q = `idealCycleSec` × fins sem defeito / J, que nunca divide por 0: é 0 quando P ou Q é `null`. O tempo em reparo é a área do relógio `down` na janela (área até T − área até o corte), não `downRatio × J`, que arredondaria de novo.
 - **Gargalo** (`findBottleneck`): a maior soma, em **segundos**, das áreas processando e em reparo, com empate para a primeira estação no documento. Somar as frações arredondadas desfaz empates (100/1000 + 200/1000 dá 0,30000000000000004, maior que 300/1000), e a segunda estação ganharia contra a RN-SIM-020. A incerteza do gargalo entre replicações é do sub-plano 6.
 
 ## Testes do sub-plano 5

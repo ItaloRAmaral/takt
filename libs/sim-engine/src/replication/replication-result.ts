@@ -135,7 +135,7 @@ export interface FinalState {
   readonly sources: readonly FinalSource[];
 }
 
-/** The time a station spent in each state, as ratios of the shift. */
+/** The time a station spent in each state, as ratios of the window. */
 export interface StationIndicators {
   /** The station id. */
   readonly elementId: string;
@@ -170,9 +170,13 @@ export interface SourceIndicators {
   readonly lostArrivalCount: number;
 }
 
-/** The indicators of one replication, over the whole shift [0, T). */
+/**
+ * The indicators of one replication over its window: [0, T) in a shift,
+ * [cut, T) after the warm-up in the steady state, with the counters counting
+ * only events in it (RN-SIM-008).
+ */
 export interface ReplicationIndicators {
-  /** Parts that left at the sinks, per hour of shift. */
+  /** Parts that left at the sinks, per hour of the window. */
   readonly throughputPerHour: number;
   /**
    * The time-weighted average of the parts in the line: source queues,
@@ -181,7 +185,8 @@ export interface ReplicationIndicators {
   readonly wipAverage: number;
   /**
    * The average time from arrival to exit of the parts that left, in
-   * seconds; `null` when none left. Parts still inside are not counted.
+   * seconds; `null` when none left. Parts still inside are not counted,
+   * and a part that arrived before the cut counts its whole time.
    */
   readonly leadTimeAverageSec: number | null;
   /** Every arrival, lost ones included. */
@@ -207,13 +212,13 @@ export interface ReplicationIndicators {
   readonly sources: readonly SourceIndicators[];
 }
 
-/** What a replication that ran to the end of the shift gives. */
+/** What a replication that ran to its end gives. */
 export interface CompletedReplication {
   /** The replication ran to the end. */
   readonly outcome: 'completed';
   /** The replication number, which picks the substream of every stream. */
   readonly replication: number;
-  /** The indicators over the whole shift. */
+  /** The indicators over the window. */
   readonly indicators: ReplicationIndicators;
   /** The indicators per slice of 60 s. */
   readonly series: readonly SeriesSlice[];

@@ -1,10 +1,7 @@
 import { itemAt } from '../collections/item-at.js';
 import { slotTimeSec } from '../events/event-queue.js';
 import { computeOee, findBottleneck } from '../stats/oee.js';
-import {
-  timeWeightedArea,
-  timeWeightedAverage,
-} from '../stats/time-weighted.js';
+import { timeWeightedArea } from '../stats/time-weighted.js';
 import { describeConveyor } from './conveyors.js';
 import type {
   FinalState,
@@ -18,6 +15,7 @@ import {
   type Run,
   type Station,
 } from './run-state.js';
+import type { StatisticsSnapshot } from './statistics-snapshot.js';
 
 /**
  * Describes the line at the end of a replication: the parts still inside,
@@ -75,48 +73,78 @@ export function describeFinalState(run: Run): FinalState {
 }
 
 /**
- * Sums up the indicators of a replication over the whole shift, with each
- * station's OEE, the bottleneck and the line's OEE (RN-SIM-020).
+ * Sums up the indicators of a replication over its window, with each
+ * station's OEE, the bottleneck and the line's OEE (RN-SIM-020). The window
+ * runs from the snapshot to the end: the whole shift for a snapshot at 0,
+ * or the time after the warm-up in the steady state (RN-SIM-008).
  *
  * @param run - The replication, at its end.
+ * @param snapshot - Its statistics when the window started.
  * @returns The indicators.
  *
  * @example
- * const indicators = summarizeIndicators(run);
+ * const indicators = summarizeIndicators(run, snapshot);
  */
-export function summarizeIndicators(run: Run): ReplicationIndicators {
+export function summarizeIndicators(
+  run: Run,
+  snapshot: StatisticsSnapshot,
+): ReplicationIndicators {
   const { plant, counts } = run;
   const durationSec = plant.durationSec;
+  const windowSec = durationSec - snapshot.tSec;
+  const exitCount = counts.exitCount - snapshot.exitCount;
   const sources = run.sources.map((source) => ({
     elementId: source.id,
-    arrivalCount: itemAt(run.arrivalCountByElement, source.index),
-    lostArrivalCount: itemAt(run.lostCountByElement, source.index),
+    arrivalCount: countInWindow(
+      run.arrivalCountByElement,
+      snapshot.arrivalCountByElement,
+      source.index,
+    ),
+    lostArrivalCount: countInWindow(
+      run.lostCountByElement,
+      snapshot.lostCountByElement,
+      source.index,
+    ),
   }));
-  const activeSecByStation = run.stations.map((station) => {
+  const statusSecByStation = run.stations.map((station) => {
     const clock = itemAt(run.statusClockByElement, station.index);
+    const before = itemAt(snapshot.statusSecByElement, station.index);
 
-    return (
-      timeWeightedArea(clock.busy, durationSec) +
-      timeWeightedArea(clock.down, durationSec)
-    );
+    return {
+      busy: timeWeightedArea(clock.busy, durationSec) - before.busy,
+      blocked: timeWeightedArea(clock.blocked, durationSec) - before.blocked,
+      starved: timeWeightedArea(clock.starved, durationSec) - before.starved,
+      down: timeWeightedArea(clock.down, durationSec) - before.down,
+    };
   });
+  const activeSecByStation = statusSecByStation.map(
+    ({ busy, down }) => busy + down,
+  );
   const stations = run.stations.map((station, position) => {
-    const clock = itemAt(run.statusClockByElement, station.index);
-    const finishCount = itemAt(run.finishCountByElement, station.index);
-    const defectCount = itemAt(run.defectCountByElement, station.index);
+    const statusSec = itemAt(statusSecByStation, position);
+    const finishCount = countInWindow(
+      run.finishCountByElement,
+      snapshot.finishCountByElement,
+      station.index,
+    );
+    const defectCount = countInWindow(
+      run.defectCountByElement,
+      snapshot.defectCountByElement,
+      station.index,
+    );
 
     return {
       elementId: station.id,
-      busyRatio: timeWeightedAverage(clock.busy, durationSec),
-      blockedRatio: timeWeightedAverage(clock.blocked, durationSec),
-      starvedRatio: timeWeightedAverage(clock.starved, durationSec),
-      downRatio: timeWeightedAverage(clock.down, durationSec),
-      activeRatio: itemAt(activeSecByStation, position) / durationSec,
+      busyRatio: statusSec.busy / windowSec,
+      blockedRatio: statusSec.blocked / windowSec,
+      starvedRatio: statusSec.starved / windowSec,
+      downRatio: statusSec.down / windowSec,
+      activeRatio: itemAt(activeSecByStation, position) / windowSec,
       finishCount,
       defectCount,
       oee: computeOee({
-        durationSec,
-        downSec: timeWeightedArea(clock.down, durationSec),
+        windowSec,
+        downSec: statusSec.down,
         finishCount,
         defectCount,
         idealCycleSec: station.idealCycleSec,
@@ -131,24 +159,38 @@ export function summarizeIndicators(run: Run): ReplicationIndicators {
   );
 
   return {
-    throughputPerHour: (counts.exitCount * 3600) / durationSec,
-    wipAverage: timeWeightedAverage(run.wip, durationSec),
+    throughputPerHour: (exitCount * 3600) / windowSec,
+    wipAverage:
+      (timeWeightedArea(run.wip, durationSec) - snapshot.wipArea) / windowSec,
     leadTimeAverageSec:
-      counts.exitCount === 0 ? null : counts.leadTimeSumSec / counts.exitCount,
-    arrivalCount: run.arrivalSecByPart.length,
+      exitCount === 0
+        ? null
+        : (counts.leadTimeSumSec - snapshot.leadTimeSumSec) / exitCount,
+    arrivalCount: sources.reduce(
+      (total, { arrivalCount }) => total + arrivalCount,
+      0,
+    ),
     lostArrivalCount: sources.reduce(
       (total, { lostArrivalCount }) => total + lostArrivalCount,
       0,
     ),
-    exitCount: counts.exitCount,
-    scrapCount: counts.scrapCount,
-    reworkCount: counts.reworkCount,
+    exitCount,
+    scrapCount: counts.scrapCount - snapshot.scrapCount,
+    reworkCount: counts.reworkCount - snapshot.reworkCount,
     stations,
     bottleneckId,
     oee:
       stations.find(({ elementId }) => elementId === bottleneckId)?.oee ?? null,
     sources,
   };
+}
+
+function countInWindow(
+  totals: readonly number[],
+  before: readonly number[],
+  index: number,
+): number {
+  return itemAt(totals, index) - itemAt(before, index);
 }
 
 function remainingSecOf(

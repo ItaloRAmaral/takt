@@ -208,7 +208,7 @@ Nenhuma.
   - `summarizeIndicators(run: Run, snapshot: StatisticsSnapshot): ReplicationIndicators`, com a janela `durationSec − snapshot.tSec`;
   - `computeOee(fields: { windowSec; downSec; finishCount; defectCount; idealCycleSec })`.
 
-- [ ] **Passo 1: testes que falham**, em `warm-up.spec.ts`, com uma planta de fonte fixa de 60 s, estação fixa de 50 s (`idealCycleSec` 50) e saída, `durationSec` 600, regime estável:
+- [x] **Passo 1: testes que falham**, em `warm-up.spec.ts`, com uma planta de fonte fixa de 60 s, estação fixa de 50 s (`idealCycleSec` 50) e saída, `durationSec` 600, regime estável:
   - **corte 2,5 min (150 s)**, janela 450 s. Chegadas em 60, 120, …, 540; saídas em 110, 170, …, 590:
     - `exitCount` 8, `throughputPerHour` 64, `arrivalCount` 7;
     - `leadTimeAverageSec` 50 (com só o tempo na janela daria 46,25);
@@ -227,12 +227,22 @@ Nenhuma.
   - **teto:** a planta do primeiro caso com um teto de eventos maior que os passos do aquecimento e maior que os da janela, mas menor que a soma (os passos de cada parte são contados no log do turno ao escrever o teste) → `SIMULATION_LIMIT_EXCEEDED` com `limit: 'eventCount'`. Se a contagem zerasse no corte, a replicação terminaria sem erro.
 
   Os valores esperados são literais; as frações vêm de inteiros em segundos, então as divisões são exatas em ponto flutuante.
-- [ ] **Passo 2: rodar** · Esperado: FALHA, porque os indicadores ainda contam desde 0.
-- [ ] **Passo 3: implementar.**
+- [x] **Passo 2: rodar** · Esperado: FALHA, porque os indicadores ainda contam desde 0.
+- [x] **Passo 3: implementar.**
   - no laço do `simulateReplication`, `snapshot ??= tSec >= plant.warmupSec ? takeStatisticsSnapshot(run, plant.warmupSec) : null` antes de tratar o instante; depois do laço, `snapshot ?? takeStatisticsSnapshot(run, plant.warmupSec)`;
   - o resumo subtrai a fotografia de cada contagem e área;
   - `arrivalCount` é a soma das chegadas das fontes na janela.
-- [ ] **Passo 4: rodar** · Esperado: PASSA, e **o teste de resultado fixo da `0.1.0` continua passando** (o turno não mudou).
+- [x] **Passo 4: rodar** · Esperado: PASSA, e **o teste de resultado fixo da `0.1.0` continua passando** (o turno não mudou).
+
+**Diferenças na execução (02/12/2026):**
+- **Planta do retrabalho:** a `reworkLoopPlant` com `defectRate` 1 trava em 35 s (é a planta dos testes de linha travada), então o caso usa uma planta própria: fonte fixa de 100 s, `m1` de qualidade de 10 s com `defectRate` 1, retrabalho `rw1` de 20 s de volta à `m1`, limite 2, corte de 4 min. Na janela [240, 600): `scrapCount` 4, `reworkCount` 7, `m1` com 11 conclusões e 11 defeitos, `rw1` com 7 conclusões (na replicação inteira: 5, 10, 15, 15 e 10). A peça 2 chega em 200, é mandada ao retrabalho em 210 e em 240 (no corte, conta) e é refugada em 270.
+- **Testes que já passavam antes do código:** três dos nove passam no código antigo e ficam como guarda de regressão. O lead time de 50 s é o mesmo pela opção 1 e pela contagem desde 0, e só se distingue da opção 3 (46,25). O caso sem evento depois do corte dá WIP 0 nos dois. O teto já contava a replicação inteira. Os outros seis falharam pelo motivo esperado.
+- **Teto:** corte de 5 min e teto de 25. Contagem à mão: 16 passos antes do corte (4 chegadas, 4 fins e 8 movimentos), 20 depois, 36 no total.
+- **`time-weighted.spec.ts`:** os três testes de `timeWeightedAverage` viraram testes de área. O da média 1,2 saiu, porque o teste de área que já existia cobre os mesmos dados.
+- **`summarize-replication.ts`:** a subtração por elemento ficou numa função `countInWindow`.
+- **Fotografia no laço:** em vez de `snapshot ??= … ? … : null`, um `if (snapshot === null && tSec >= plant.warmupSec)`, com o mesmo efeito e mais fácil de ler.
+- **Verificação:** 537 testes; cobertura de 99,67% em linhas e 99,08% em ramos; mutação dos trechos mudados (`simulate-replication.ts` 99 a 141, `summarize-replication.ts` 88 a 195, `statistics-snapshot.ts`, `oee.ts`, `time-weighted.ts`) com 100%. O teste de resultado fixo da `0.1.0` passa: o turno não mudou.
+- **Revisão de código:** a `sim-engine.md` (tabela de indicadores, OEE, `downRatio`, fins, média ponderada) e o JSDoc de `modes/run-result.ts` ainda falavam do turno inteiro e passaram a falar da janela já nesta tarefa, e não na 4; a doc ganhou o item "Janela depois do aquecimento". Os auxiliares do `warm-up.spec.ts` passaram a se chamar `makeSteadyScenario`, `makeFixedLine` e `makeIdleLine`.
 
 **Commit sugerido:** `feat(sim-engine): measure the indicators only in the window after the warm-up`.
 
