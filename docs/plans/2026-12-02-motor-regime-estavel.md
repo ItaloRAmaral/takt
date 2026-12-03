@@ -322,7 +322,7 @@ Nenhuma.
 
 Todos os casos usam `run` com semente 42 e as faixas da pesquisa (seção 7), a z ≈ 4. Unidade de tempo do M/M/1 = 60 s.
 
-- [ ] **Passo 1: testes.**
+- [x] **Passo 1: testes.**
   - **M/M/1 com ρ = 0,8:** chegadas exponenciais de média 75 s, serviço exponencial de média 60 s, fila da fonte de 10.000; N = 10, aquecimento 500 min, duração 8.500 min (510.000 s):
     - `wipAverage.mean` em 4 ± 0,6;
     - `leadTimeAverageSec.mean` em 300 ± 45;
@@ -337,9 +337,23 @@ Todos os casos usam `run` com semente 42 e as faixas da pesquisa (seção 7), a 
     - `busyRatio.mean` de 40/60, 1 e 50/60, exatos.
   - **k paralelas:** fonte fixa de 20 s com fila de 10, buffer de 5 com `shortestQueue` para três estações fixas de 90 s, todas para a mesma saída; N = 5, aquecimento 10 min, duração 70 min (3.600 s, múltiplo de 90): `throughputPerHour` com média 120 e meia-largura 0.
   - **Faixas do turno:** o WIP médio passa para (3,5981; 3,9855) e o 2,030 para (1,9443; 2,1157).
-- [ ] **Passo 2: rodar** `pnpm nx test sim-engine` · Esperado: PASSA, porque o código já existe (tarefas 2 a 4). Um caso que falhe para o trabalho e vai ao usuário com o valor medido: pode ser defeito do motor ou condição do caso (por exemplo, a fila mais curta das k paralelas). As faixas não mudam para fazer passar.
-- [ ] **Passo 3: tempo.** Medir cada teste sem cobertura; acima de 5 s, parar e levar ao usuário.
-- [ ] **Passo 4: mutação.** `literature-steady-state.spec.ts` entra em `excludedSpecs`, e o comentário do `stryker.config.mjs` passa a nomear os quatro specs.
+- [x] **Passo 2: rodar** `pnpm nx test sim-engine` · Esperado: PASSA, porque o código já existe (tarefas 2 a 4). Um caso que falhe para o trabalho e vai ao usuário com o valor medido: pode ser defeito do motor ou condição do caso (por exemplo, a fila mais curta das k paralelas). As faixas não mudam para fazer passar.
+- [x] **Passo 3: tempo.** Medir cada teste sem cobertura; acima de 5 s, parar e levar ao usuário.
+- [x] **Passo 4: mutação.** `literature-steady-state.spec.ts` entra em `excludedSpecs`, e o comentário do `stryker.config.mjs` passa a nomear os quatro specs.
+
+**Diferenças na execução (03/12/2026):**
+- **Todos passaram de primeira**, como o passo 2 previa. Valores medidos com a semente 42:
+  - M/M/1: L = 4,0738 (meia-largura 0,46), W = 306,3 s (32,1), U = 0,7988 (0,010); resíduo de Little 0,12%;
+  - disponibilidade: 0,94162 (0,0049), contra 240/255 = 0,94118; vazão 56,496/h, contra 56,471; a estação nunca ficou faminta na janela (fração 0), e a fila de 1.000 perdeu em média 2.743 chegadas por replicação;
+  - série: vazão 60 com meia-largura 0, `busyRatio` 2/3, 1 e 5/6 exatos, gargalo `m2`;
+  - k paralelas: vazão 120 com meia-largura 0, as três estações ocupadas o tempo todo.
+- **Tempo** (sem cobertura): M/M/1 0,65 s e 0,34 s (Little roda a mesma planta de novo), disponibilidade 1,9 s, linhas fixas desprezíveis; spec inteiro em 3,0 s. Nenhum passou de 5 s.
+- **Tempo com cobertura:** a disponibilidade levou 6,0 s com `--coverage`, que é como o CI de PR roda (`ci.yml`, `run-many -t test --coverage`). Estimativa: no `ubuntu-latest` pode levar o dobro, ainda longe dos 30 s do `timeout`.
+- **Premissa da disponibilidade:** o caso confere também que a estação nunca fica faminta (`starvedRatio.mean` 0), porque a vazão 60 × A só vale assim; sem isso, uma mudança na fonte ou na fila poderia manter a faixa da vazão por acaso.
+- **Médias que podem ser `null`:** o `Estimate.mean` é `number | null`; o caso de Little usa a função `requireMean` do próprio spec, que lança erro quando a média falta, em vez de `?? 0`, que esconderia uma média ausente.
+- **Nomes:** os casos usam `UC-SIM-002`, como o spec da literatura no turno.
+- **`workspace.md`:** fora da lista de arquivos, a lista dos specs fora da mutação passou de três para quatro (doc viva).
+- **`sim-engine.md`:** as faixas novas do turno, em "Testes do sub-plano 6a", vieram da tarefa 7 para esta, que muda as faixas no código, para a doc viva não ficar errada entre os dois commits.
 
 **Commit sugerido:** `test(sim-engine): check the steady-state mode against M/M/1, Little, availability and fixed lines`.
 
@@ -368,7 +382,7 @@ Todos os casos usam `run` com semente 42 e as faixas da pesquisa (seção 7), a 
 - [ ] **Passo 5: docs.**
   - `CLAUDE.md`, "Commands": a linha `pnpm nx run sim-engine:test-long`;
   - `workspace.md`: o alvo, o padrão `.long.spec.ts` e o passo do noturno;
-  - `sim-engine.md`: "Testes do sub-plano 6b" e a mutação; em "Testes do sub-plano 6a", as faixas novas do turno (3,5981 a 3,9855 e 1,9443 a 2,1157);
+  - `sim-engine.md`: "Testes do sub-plano 6b" e a mutação (as faixas novas do turno, em "Testes do sub-plano 6a", já entraram na tarefa 6);
   - roteiro: 6b "Concluído";
   - README dos planos e este plano: "Concluído", com as diferenças na execução.
 

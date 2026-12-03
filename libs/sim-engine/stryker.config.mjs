@@ -12,7 +12,8 @@ export default {
   // `related: false` so specs that import no source file (the lint
   // conformance spec) still run; with perTest coverage analysis each mutant
   // still runs only the tests that cover it. The mutation config leaves out
-  // the demo plant, literature and golden run specs (see the file).
+  // four specs: the demo plant, the two literature specs (shift and steady
+  // state) and the golden run (see the file).
   vitest: {
     configFile: 'libs/sim-engine/vitest.mutation.config.mts',
     related: false,
