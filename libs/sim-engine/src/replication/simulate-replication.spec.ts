@@ -817,7 +817,7 @@ describe('simulateReplication', () => {
 
     expect(
       relativeError(
-        sumTimeInWindowSec(result.log, ['snk1'], 28_800),
+        sumTimeInWindowSec(result.log, ['snk1'], 0, 28_800),
         result.indicators.wipAverage * 28_800,
       ),
     ).toBeLessThan(1e-9);

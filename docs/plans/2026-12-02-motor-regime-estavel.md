@@ -293,15 +293,24 @@ Nenhuma.
 **Interfaces:**
 - Produz: `sumTimeInWindowSec(log, exitIds, fromSec, toSec)`: para cada peça aceita, max(0, min(saída, to) − max(chegada, from)), em que a saída é a passagem para um dos `exitIds`. Os chamadores atuais passam `fromSec` 0.
 
-- [ ] **Passo 1: testes que falham.**
+- [x] **Passo 1: testes que falham.**
   - no spec do helper, um log com uma peça que cruza `fromSec` e outra que sai antes dele;
   - `RN-SIM-008: the warm-up changes no event, slice or final state`: na `arbitraryPlant`, com corte sorteado de 0 a 59 min, o log, as séries e o estado final do regime são iguais (`toEqual`) aos do turno com a mesma semente;
   - `RN-SIM-008: in the window after the warm-up, the time of every part inside equals the WIP area`: na `arbitraryPlant`, `sumTimeInWindowSec(log, ARBITRARY_PLANT_EXIT_IDS, warmupSec, 3600)` igual a `wipAverage × (3600 − warmupSec)` (LL.2, refugadas incluídas), com tolerância mista: diferença absoluta de até 10⁻⁹ · max(1, área). O `relativeError` dividiria por 0 numa janela sem peças, que a `arbitraryPlant` permite.
-- [ ] **Passo 2: rodar** · Esperado: FALHA no helper (assinatura nova); as propriedades rodam sobre o código das tarefas 3 e 4 e já devem passar, o que fica dito no relatório (prova pela mutação, como na skill `writing-tests`).
-- [ ] **Passo 3: implementar** o helper e atualizar os chamadores.
-- [ ] **Passo 4: rodar** · Esperado: PASSA.
+- [x] **Passo 2: rodar** · Esperado: FALHA no helper (assinatura nova); as propriedades rodam sobre o código das tarefas 3 e 4 e já devem passar, o que fica dito no relatório (prova pela mutação, como na skill `writing-tests`).
+- [x] **Passo 3: implementar** o helper e atualizar os chamadores.
+- [x] **Passo 4: rodar** · Esperado: PASSA.
 
-**Commit sugerido:** `test(sim-engine): check that the warm-up changes only the indicators and keeps Little's law in the window`.
+**Diferenças na execução (03/12/2026):**
+- **Testes do helper:** dois novos sobre a mesma tabela de log: com início em 20 s, a peça 1 (chega em 10, sai em 30) conta só 10 s, total 70; com início em 35 s, ela já saiu e conta 0, total 60. Sem o `max(chegada, de)`, o primeiro daria 80; sem o `max(0, …)`, o segundo daria 55. O parâmetro `sinkIds` passou a se chamar `exitIds`, porque a `arbitraryPlant` passa também o refugo.
+- **Propriedades:** passaram de primeira, como o passo 2 previa. O cenário em regime estável sai de `withWarmup(plant, warmupMin)`, que troca o cenário da `arbitraryPlant` por um `steadyState` de 1 h com a mesma semente padrão, validado pelo `requireValidPlant`. Na LL.2, o Act é a replicação, como nas LL.2 do turno, e a soma pelo log fica no Assert.
+- **Prova pela mutação:** rodada temporária da Stryker com só o `properties.spec.ts` (configuração do Vitest e da Stryker temporárias, apagadas depois), sobre `statistics-snapshot.ts`, `simulate-replication.ts` 99 a 140 e `summarize-replication.ts` 160 a 170. As propriedades mataram os 4 mutantes do `statistics-snapshot.ts`, a fotografia no laço e o fallback depois dele, e os 2 da linha do `wipAverage`. Sobreviveram:
+  - `tSec >= warmupSec` trocado por `>`: com um evento exatamente no corte, a fotografia sai no instante seguinte, mas lida em `warmupSec` a área do WIP é a mesma (a mudança no corte soma valor × 0); só as contagens mudam, e o teste `RN-SIM-008: an event at the cut counts in the window` (tarefa 3) o mata;
+  - vazão, lead time e chegadas (162 a 170), que as propriedades não medem e os testes da tarefa 3 matam;
+  - passos do laço fora do corte (`countStep`, `loseOverflows`, `settleConveyors`, linha travada, `addWipArea` do fim), mortos por outros specs.
+- **`sim-engine.md`:** fora da lista de arquivos, a descrição do `sumTimeInWindowSec` passou para a assinatura nova, e a seção "Regime estável" ganhou as propriedades.
+
+**Commit sugerido:** `test(sim-engine): check that the warm-up changes only the indicators and keeps Little's law` (a versão com "in the window" passava dos 100 caracteres do commitlint).
 
 ---
 

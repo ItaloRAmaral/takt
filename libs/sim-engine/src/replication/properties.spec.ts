@@ -80,6 +80,15 @@ function withM3Cycle(seed: number, m3CycleSec: number): Plant {
   });
 }
 
+function withWarmup(plant: Plant, warmupMin: number): Plant {
+  return requireValidPlant({
+    ...plant,
+    scenarios: [
+      makeScenario({ mode: 'steadyState', durationSec: 3600, warmupMin }),
+    ],
+  });
+}
+
 describe('replication properties', { timeout: 30_000 }, () => {
   it('arrivals = lost + exits + parts left inside, for any line', () => {
     const lines = arbitraryLine();
@@ -169,7 +178,7 @@ describe('replication properties', { timeout: 30_000 }, () => {
 
         expect(
           relativeError(
-            sumTimeInWindowSec(result.log, [ARBITRARY_LINE_SINK_ID], 3600),
+            sumTimeInWindowSec(result.log, [ARBITRARY_LINE_SINK_ID], 0, 3600),
             result.indicators.wipAverage * 3600,
           ),
         ).toBeLessThan(1e-9);
@@ -189,10 +198,72 @@ describe('replication properties', { timeout: 30_000 }, () => {
 
         expect(
           relativeError(
-            sumTimeInWindowSec(result.log, ARBITRARY_PLANT_EXIT_IDS, 3600),
+            sumTimeInWindowSec(result.log, ARBITRARY_PLANT_EXIT_IDS, 0, 3600),
             result.indicators.wipAverage * 3600,
           ),
         ).toBeLessThan(1e-9);
+      }),
+      { seed: 42, numRuns: 100 },
+    );
+  });
+
+  it('RN-SIM-008: the warm-up changes no event, slice or final state', () => {
+    const cases = fc.tuple(arbitraryPlant(), fc.integer({ min: 0, max: 59 }));
+
+    fc.assert(
+      fc.property(cases, ([plant, warmupMin]) => {
+        const shift = requireCompleted(
+          simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+        );
+
+        const steadyState = requireCompleted(
+          simulateReplication(
+            compilePlant(withWarmup(plant, warmupMin), 'base', logged),
+            0,
+            logged,
+          ),
+        );
+
+        expect({
+          log: steadyState.log,
+          series: steadyState.series,
+          finalState: steadyState.finalState,
+        }).toEqual({
+          log: shift.log,
+          series: shift.series,
+          finalState: shift.finalState,
+        });
+      }),
+      { seed: 42, numRuns: 100 },
+    );
+  });
+
+  it('RN-SIM-008: in the window after the warm-up, the time of every part inside equals the WIP area', () => {
+    const cases = fc.tuple(arbitraryPlant(), fc.integer({ min: 0, max: 59 }));
+
+    fc.assert(
+      fc.property(cases, ([plant, warmupMin]) => {
+        const warmupSec = warmupMin * 60;
+
+        const result = requireCompleted(
+          simulateReplication(
+            compilePlant(withWarmup(plant, warmupMin), 'base', logged),
+            0,
+            logged,
+          ),
+        );
+
+        const areaSec = result.indicators.wipAverage * (3600 - warmupSec);
+        expect(
+          Math.abs(
+            sumTimeInWindowSec(
+              result.log,
+              ARBITRARY_PLANT_EXIT_IDS,
+              warmupSec,
+              3600,
+            ) - areaSec,
+          ),
+        ).toBeLessThanOrEqual(1e-9 * Math.max(1, areaSec));
       }),
       { seed: 42, numRuns: 100 },
     );
