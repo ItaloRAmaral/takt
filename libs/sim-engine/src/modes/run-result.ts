@@ -141,6 +141,11 @@ export interface RunResult {
   readonly replicationCount: number;
   /** How long each replication ran, in seconds. */
   readonly durationSec: number;
+  /**
+   * The end of the warm-up, in whole seconds, from which the indicators
+   * count; 0 in a shift (RN-SIM-008).
+   */
+  readonly warmupSec: number;
   /** The indicators across replications. */
   readonly indicators: RunIndicators;
   /** The mean series across replications. */

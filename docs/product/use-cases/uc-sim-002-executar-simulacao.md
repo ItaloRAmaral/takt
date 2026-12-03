@@ -25,7 +25,7 @@ Atualizado em 02/12/2026 · Marco 1 · Decisões: [PDR-0008](../../pdr/0008-simu
 5. No regime estável, ao fim do aquecimento, o motor zera todas as estatísticas e mantém o estado da fábrica (RN-SIM-008), e registra o instante do corte no resultado. Daí em diante os indicadores medem só a janela [corte, T); as séries continuam desde 0, sem zerar.
 6. Na duração do cenário, a replicação termina. O motor guarda seus indicadores (vazão, WIP, lead time, utilização por estação, OEE e gargalo; [simulation.md](../simulation.md#indicadores-do-mvp)), as séries por intervalo (padrão: 1 minuto simulado) e o estado final. Só a replicação animada, a **primeira**, guarda o log completo de eventos.
 7. Depois da última replicação, o motor calcula a média e o intervalo de confiança de 95% de cada indicador, pela distribuição t, sobre as replicações em que o indicador tem valor, com o número delas ("k de N"; RN-SIM-003). Calcula também a série média por fatia e o gargalo entre replicações, com o número de replicações em que cada estação foi o gargalo e se ele é distinguível da segunda estação (RN-SIM-020).
-8. O motor devolve o resultado, com a versão do motor, o gerador de números aleatórios, a semente e o modo (RN-SIM-001, RN-SIM-012).
+8. O motor devolve o resultado, com a versão do motor, o gerador de números aleatórios, a semente, o modo e o instante do corte do aquecimento (RN-SIM-001, RN-SIM-008, RN-SIM-012).
 
 ## Extensões
 

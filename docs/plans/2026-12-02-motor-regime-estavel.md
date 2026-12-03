@@ -257,21 +257,29 @@ Nenhuma.
 - Consome: `CompiledPlant.warmupSec` (tarefa 2); os indicadores da janela (tarefa 3).
 - Produz: `RunResult.warmupSec: number`; `ENGINE_VERSION = '0.2.0'`.
 
-- [ ] **Passo 1: testes que falham.**
+- [x] **Passo 1: testes que falham.**
   - `UC-SIM-002: a steady-state run returns its mode and its cut`: `mode: 'steadyState'`, `warmupSec` 150;
   - `RN-SIM-011: a steady state does not warn of a loaded bottleneck`: uma das plantas da tabela do aviso do 6a que avisa no turno, em regime estável, dá `warnings` vazio;
   - `RN-SIM-007: a warm-up of 0 gives the shift's indicators`: `indicators` do regime com `warmupMin: 0` iguais (`toEqual`) aos do turno;
   - versão: `ENGINE_VERSION` igual ao `package.json`, já testado.
-- [ ] **Passo 2: rodar** · Esperado: FALHA.
-- [ ] **Passo 3: implementar.** Subir a versão. O `golden-run.spec.ts` passa a guardar a impressão digital do par [turno, regime estável]: a `fullPlant` como hoje e a mesma planta com o cenário em regime estável, aquecimento de 10 min. Sem o regime no resultado fixo, uma mudança só no resumo da janela passaria sem subir a versão (RN-SIM-001). Rodar o teste, que falha com a impressão digital nova, e acrescentar a entrada `'0.2.0'` com ela (como em `sim-engine.md`, "Versão do motor e resultado fixo").
-- [ ] **Passo 4: rodar** · Esperado: PASSA.
-- [ ] **Passo 5: `sim-engine.md`.**
+- [x] **Passo 2: rodar** · Esperado: FALHA.
+- [x] **Passo 3: implementar.** Subir a versão. O `golden-run.spec.ts` passa a guardar a impressão digital do par [turno, regime estável]: a `fullPlant` como hoje e a mesma planta com o cenário em regime estável, aquecimento de 10 min. Sem o regime no resultado fixo, uma mudança só no resumo da janela passaria sem subir a versão (RN-SIM-001). Rodar o teste, que falha com a impressão digital nova, e acrescentar a entrada `'0.2.0'` com ela (como em `sim-engine.md`, "Versão do motor e resultado fixo").
+- [x] **Passo 4: rodar** · Esperado: PASSA.
+- [x] **Passo 5: `sim-engine.md`.**
   - seção nova "Regime estável": a fotografia no corte, a janela [corte, T), o lead time pela saída, as séries desde 0, os erros `MISSING_WARMUP` e `INVALID_WARMUP`, o aviso só no turno; a API pública com `warmupSec`; a versão `0.2.0`;
   - "Erros": os códigos de execução passam a incluir `MISSING_WARMUP` e `INVALID_WARMUP` (sai "o 6b acrescenta os do modo");
   - "Compilação da planta", item 2: o continuar é defeito até o 6c;
   - "`run` no modo turno", item 1: a compilação recusa só o `continue`, até o 6c;
   - parágrafo do aviso (RN-SIM-011): o `run` confere o modo;
   - "Versão do motor e resultado fixo": o par [turno, regime estável].
+
+**Diferenças na execução (03/12/2026):**
+- **Teste que já passava antes do código:** o da RN-SIM-007 (aquecimento 0 igual ao turno) passou de primeira, porque as tarefas 2 e 3 já davam a fotografia em 0; fica como guarda de regressão. Os outros falharam pelo motivo esperado: sem `warmupSec` no resultado e com o aviso no regime estável (fração ativa 1 na `m2`, a planta da tabela do aviso com aquecimento de 1 min).
+- **Turno com `warmupSec` 0:** o teste dos metadados do turno passou a conferir também `warmupSec: 0`, e o nome dele diz isso.
+- **UC-SIM-002, passo 8:** passou a citar o instante do corte, como a garantia de sucesso já fazia.
+- **Impressão digital da 0.2.0:** `ae71d3bb019016fe`, do par [`base`, `steady`].
+- **`sim-engine.md`:** os itens "Erros", "Compilação da planta", item 2, e "`run` no modo turno", item 1, já estavam certos desde a tarefa 2. A tabela "Estrutura" ganhou o `statistics-snapshot.ts`, que faltou na tarefa 3, e a frase da tarefa 3 sobre o resultado fixo da 0.1.0 passou ao passado.
+- **Verificação:** 540 testes; cobertura de 99,67% em linhas e 99,08% em ramos; mutação de `run.ts` 100 a 125 com 100%.
 
 **Commit sugerido:** `feat(sim-engine): run the steady-state mode and record its cut in the result`.
 
