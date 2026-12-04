@@ -2,7 +2,7 @@
 
 > **Resumo.** Pesquisas na literatura que embasam decisões do Takt. Cada pesquisa tem um relatório (conclusões, com fato, estimativa e palpite separados) e as notas brutas por subtema. As referências usadas ficam também em [`../product/references.md`](../product/references.md).
 
-Atualizado em 02/12/2026.
+Atualizado em 04/12/2026.
 
 | Pesquisa | Pergunta | Data | Usada em |
 | --- | --- | --- | --- |
@@ -17,7 +17,8 @@ Atualizado em 02/12/2026.
 | [Modelo de fluxo da planta](modelo-de-fluxo-da-planta.md) | As escolhas de fila, bloqueio, falhas, esteira, defeitos, roteamento, padrões, limites e cenários do esquema v1 têm respaldo nas ferramentas e na literatura? Inclui dois debates de revisores | 25/11/2026 | [Esquema da planta v1](../plans/2026-11-25-esquema-da-planta-v1.md); PDR-0022 |
 | [Saída das replicações](saida-das-replicacoes.md) | O `run` deve tirar a média só das replicações com valor? Como calcular o quantil exato da t? Como mostrar a incerteza do gargalo? O aviso de 0,85 no turno se sustenta? O que as ferramentas fazem com tetos e versões? | 30/11/2026 | [Run no turno (sub-plano 6a)](../plans/2026-12-01-motor-run-no-turno.md) |
 | [Corte do aquecimento e testes em regime](corte-do-aquecimento-e-testes-em-regime.md) | No regime estável, o que acontece no fim do aquecimento com lead time, médias no tempo, contadores e séries, e como fica a Lei de Little na janela? Como validar o aquecimento? Como desenhar os testes da literatura em regime na CI (variância, duração, aquecimento, tolerância, intermitência, custo)? | 02/12/2026 | Plano do sub-plano 6b, a escrever |
+| [Continuar do turno anterior](continuar-do-turno-anterior.md) | De que estado parte cada replicação do modo continuar, o que acontece com o gerador, o que o estado salvo guarda, como contar as peças herdadas, quando o estado deixa de servir para a planta e como testar o modo | 04/12/2026 | Sub-plano 6c do [roteiro do motor](../plans/2026-11-04-roteiro-motor.md) |
 
-Notas: [notes/aquecimento/](notes/aquecimento/), [notes/explicacao/](notes/explicacao/), [notes/front-end/](notes/front-end/), [notes/agentes-e-skills/](notes/agentes-e-skills/), [notes/estilo-de-codigo/](notes/estilo-de-codigo/), [notes/literatura-do-motor/](notes/literatura-do-motor/), [notes/modelo-de-fluxo/](notes/modelo-de-fluxo/), [notes/subplano-6/](notes/subplano-6/), [notes/regime-estavel/](notes/regime-estavel/).
+Notas: [notes/aquecimento/](notes/aquecimento/), [notes/explicacao/](notes/explicacao/), [notes/front-end/](notes/front-end/), [notes/agentes-e-skills/](notes/agentes-e-skills/), [notes/estilo-de-codigo/](notes/estilo-de-codigo/), [notes/literatura-do-motor/](notes/literatura-do-motor/), [notes/modelo-de-fluxo/](notes/modelo-de-fluxo/), [notes/subplano-6/](notes/subplano-6/), [notes/regime-estavel/](notes/regime-estavel/), [notes/continuar/](notes/continuar/).
 
 **Regra:** toda referência usada no produto, nos PDRs ou nos ADRs entra em [`../product/references.md`](../product/references.md).

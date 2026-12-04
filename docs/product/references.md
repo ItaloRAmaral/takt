@@ -2,7 +2,7 @@
 
 > **Resumo.** Bibliografia que embasa o Takt e o que cada obra sustenta. A literatura valida a engenharia do motor e a didática; ela não valida a demanda.
 
-Atualizado em 02/12/2026.
+Atualizado em 04/12/2026.
 
 **Regra:** toda referência usada no produto, nos PDRs ou nos ADRs entra neste arquivo, com o que ela embasa. Pesquisas completas ficam em [`../research/`](../research/README.md).
 
@@ -155,6 +155,30 @@ Fonte: pesquisa [Corte do aquecimento e testes em regime](../research/corte-do-a
 | Morse, P. M. "Stochastic Properties of Waiting Lines". *Operations Research* 3(3):255–261, 1955 ([IDEAS](https://ideas.repec.org/a/inm/oropre/v3y1955i3p255-261.html), trecho); revisão do CWI ([PDF](https://ir.cwi.nl/pub/6514/6514D.pdf), trecho) | O termo "tempo de relaxação" é de Morse, com outra definição; a fórmula 1/(1−√ρ)² não é dele |
 | Angus, J. E. *Naval Research Logistics Quarterly* 33(3):385–390, 1986 ([IDEAS](https://ideas.repec.org/a/wly/navlog/v33y1986i3p385-390.html), trecho) | Teorema central do limite para o tempo em cada estado de uma renovação alternada (disponibilidade) |
 | Georgia Tech ISyE 6201, [Hw-4](https://www2.isye.gatech.edu/~spyros/courses/IE6201/Spring-07/Hw-4.pdf) (trecho de busca) | Lei do melhor caso de Hopp e Spearman, TH = min(w/T₀, r_b) |
+
+## Continuar do turno anterior (sub-plano 6c)
+
+Fonte: pesquisa [Continuar do turno anterior](../research/continuar-do-turno-anterior.md) (04/12/2026), com as notas completas em `docs/research/notes/continuar/`. Kim e Whitt (2013), Little (2011), Kelton et al. (2014), Hoad e Robinson (WSC 2011) e Rossetti, também usados nela, estão nas seções anteriores.
+
+| Fonte | O que embasa |
+| --- | --- |
+| Law, A. M. *Simulation Modeling and Analysis*. 5. ed. McGraw-Hill, 2015 ([cópia em servidor de universidade](https://staff.universitaspahlawan.ac.id/web/upload/materials/958-materials.pdf)), Exemplos 9.7 e 9.9, §9.4.3, §9.5.1, §9.6, §3.4.1, §7.3.2 e p. 596 | Fábrica com WIP entre turnos não é terminante; parâmetro de ciclo em regime estável; estados iniciais sorteados mantêm as saídas IID; continuar os fluxos de onde pararam tira a sincronia entre cenários |
+| Robinson, S. *Simulation: The Practice of Model Development and Use*. 1. ed. Wiley, 2004, §9.3.1 e §9.5.2–9.5.4 ([cópia em servidor de curso](https://lmsspada.kemdiktisaintek.go.id/pluginfile.php/123916/mod_label/intro/simulation-the-practice-of-model-development-and-use.9780470847725.21800.pdf)) | Condições iniciais tiradas do estado gravado de uma corrida anterior; paradas no início da corrida |
+| Glynn, P. W. "A Non-Rectangular Sampling Plan for Estimating Steady-State Means". *Transactions of the 6th Army Conference on Applied Mathematics and Computing*, 1988, p. 965–978 ([digitalização](https://web.stanford.edu/~glynn/papers/1988/G88b.pdf)) | Réplicas que partem de um estado só: a variância entre estados não cai com o número de réplicas (eq. 3.6) |
+| Currie, C. S. M.; Cheng, R. C. H. "A Practical Introduction to Analysis of Simulation Output Data". WSC 2013 ([PDF](https://informs-sim.org/wsc13papers/includes/files/028.pdf)) | Guardar o estado final de muitas corridas de aquecimento e sortear um por replicação |
+| Law, A. M. "Statistical Analysis of Simulation Output Data: The Practical State of the Art". WSC 2010 ([PDF](https://www.informs-sim.org/wsc10papers/008.pdf)) | Definição de replicações independentes |
+| Robinson, S. "Automated Analysis of Simulation Output Data". WSC 2005 ([PDF](https://www.informs-sim.org/wsc05papers/088.pdf)) | O protótipo anterior ao AutoSimOA estendia a execução rodando de novo |
+| L'Ecuyer, P. et al. "Multiple Streams with Recurrence-Based, Counter-Based, and Splittable Random Number Generators". WSC 2021 ([PDF](https://www.informs-sim.org/wsc21papers/110.pdf)) | Uma subsequência por corrida para números aleatórios comuns |
+| SSJ, interface [`RandomStream`](https://raw.githubusercontent.com/umontreal-simul/ssj/master/src/main/java/umontreal/ssj/rng/RandomStream.java) | Operações de subsequência do gerador |
+| Banks, J. et al. *Discrete-Event System Simulation*, [slides do cap. 11](https://ala.cs.wmich.edu/Spring10/cs6910/lectures/Chapter11.pdf) (Western Michigan University, 2010) | Condições iniciais escolhidas de forma independente por replicação; inicialização inteligente |
+| Brabazon, P. G. "Using Slithers of Simulation in a New Approach for Intelligent Initialization of Non-Terminating Systems". WSC 2008 ([PDF](https://www.informs-sim.org/wsc08papers/065.pdf)), só a introdução | Pouca atenção à inicialização inteligente desde Kelton (1989) |
+| Borshchev, A. "Saving and Restoring AnyLogic 6 Model Snapshot", 2008 ([PDF](https://www.anylogic.com/upload/iblock/4e8/4e8afb3d869bc7e7989de0ab8dce09a5.pdf)) | *Snapshot* único para todas as execuções de um experimento; versão de serialização no cabeçalho |
+| MathWorks: ["Specify Initial State for Simulation"](https://www.mathworks.com/help/simulink/ug/initial-state-operating-point-resume-simulation.html), ["Operating point contents checksum mismatch"](https://www.mathworks.com/help/simulink/gui/operatingpointcontentschecksummismatch.html) e ["Save SimEvents Simulation Operating Point"](https://www.mathworks.com/help/simevents/ug/save-simevents-simulation-operating-point.html) | Retomada igual à corrida ininterrupta; estado final sozinho não basta; erro por padrão quando a estrutura do modelo muda |
+| SUMO, ["Saving and Loading Simulation State"](https://sumo.dlr.de/docs/Simulation/SaveAndLoad.html) | Gerador não restaurado por padrão; opção para restaurá-lo |
+| Pacote R `individual`, vinheta ["Checkpoint"](https://raw.githubusercontent.com/mrc-ide/individual/master/vignettes/Checkpoint.Rmd) | Estado salvo com o gerador; proibido mudar a estrutura; formato preso à versão |
+| Simul8 Help: ["start up"](https://support.minitab.com/en-us/simul8/help-and-how-to/build-a-simulation/start-up/) e ["Simulation Will Not Load"](https://support.minitab.com/en-us/simul8/help-and-how-to/troubleshooting/simulation-will-not-load/) | Peças colocadas nas filas no início; nenhum recurso de retomar um estado salvo |
+| Parthasarathy, P. R. "A Transient Solution to an M/M/1 Queue: A Simple Approach". *Advances in Applied Probability* 19:997–998, 1987 ([PDF](https://www.cambridge.org/core/services/aop-cambridge-core/content/view/36AE580FA8FC26055274E8597D712A20/S0001867800017547a.pdf/a-transient-solution-to-an-mm1-queue-a-simple-approach.pdf)) | Equações de Kolmogorov da M/M/1 com k clientes iniciais |
+| Kaczynski, W. H.; Leemis, L. M.; Drew, J. H. "Transient Queueing Analysis". *INFORMS Journal on Computing* 24(1):10–28, 2012 ([PDF](https://www.math.wm.edu/~leemis/2012informsjocb.pdf)), §1 | Métodos numéricos para a fila transiente (uniformização) |
 
 ## Modelo de fluxo da planta (esquema v1)
 
