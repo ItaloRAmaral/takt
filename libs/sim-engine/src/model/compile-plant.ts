@@ -36,11 +36,13 @@ import { toVariability } from './to-variability.js';
  * @returns The plant as one replication of the scenario runs it.
  * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` when the plant has
  *   more elements, or the scenario a longer duration, than the limits;
- *   `INVALID_PLANT` with every `EMPTY_TRUNCATION`, or with a
+ *   `INVALID_PLANT` with `MISSING_WARMUP` for a steady state without a
+ *   warm-up, with `INVALID_WARMUP` for a warm-up that reaches the duration in
+ *   whole seconds (RN-SIM-007), with every `EMPTY_TRUNCATION`, or with a
  *   `STREAM_COLLISION`.
  * @throws {Error} Without a code, a defect of the caller: an unknown
- *   scenario, a mode other than the shift (it runs from sub-plan 6 on), or an
- *   element without a routing rule whose number of outputs is not one.
+ *   scenario, the continue mode (it runs from sub-plan 6c on), or an element
+ *   without a routing rule whose number of outputs is not one.
  *
  * @example
  * const compiled = compilePlant(plant, 'base', { limits, recordLog: false });
@@ -70,8 +72,12 @@ export function compilePlant(
 
   const scenario = itemAt(plant.scenarios, scenarioIndex);
 
-  if (scenario.mode !== 'shift') {
-    throw new Error(`The ${scenario.mode} mode runs from sub-plan 6 on.`);
+  if (scenario.mode === 'continue') {
+    throw new Error('The continue mode runs from sub-plan 6c on.');
+  }
+
+  if (scenario.mode === 'steadyState' && scenario.warmupMin === null) {
+    throwWarmupIssue(scenarioIndex, 'MISSING_WARMUP');
   }
 
   const applied = applyScenario(plant, scenarioId);
@@ -85,6 +91,14 @@ export function compilePlant(
       { limit: 'durationSec', replication: null },
       `The scenario runs ${String(durationSec)} s, above the limit of ${String(limits.durationSec)} s.`,
     );
+  }
+
+  // The schema compares minutes with hours before any rounding, so a warm-up
+  // just below the duration can still round up to it and leave no window.
+  const warmupSec = Math.round((scenario.warmupMin ?? 0) * 60);
+
+  if (warmupSec >= durationSec) {
+    throwWarmupIssue(scenarioIndex, 'INVALID_WARMUP');
   }
 
   const issues = findEmptyTruncations(applied, scenario, scenarioIndex);
@@ -109,11 +123,23 @@ export function compilePlant(
 
   return {
     durationSec,
+    warmupSec,
     elements: applied.elements.map((element, index) =>
       compileElement(element, index, graph),
     ),
     reworkLimit: applied.settings.reworkLimit,
   };
+}
+
+function throwWarmupIssue(
+  scenarioIndex: number,
+  code: 'MISSING_WARMUP' | 'INVALID_WARMUP',
+): never {
+  throw new SimulationError(
+    'INVALID_PLANT',
+    { issues: [{ path: ['scenarios', scenarioIndex, 'warmupMin'], code }] },
+    `The warm-up of scenario ${String(scenarioIndex)} cannot run: ${code}.`,
+  );
 }
 
 type StationFailure = Extract<

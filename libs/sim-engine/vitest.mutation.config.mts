@@ -7,14 +7,16 @@ import baseConfig from './vitest.config.mjs';
 // - the demo plant spec runs 30 replications of 8 h per scenario over nearly
 //   the whole replication, which made it run for almost every surviving
 //   mutant;
-// - the literature spec runs thousands of replications of code the unit
-//   tests already cover;
+// - the shift literature spec runs thousands of replications, and the
+//   steady-state one long replications, over code the unit tests already
+//   cover;
 // - the golden run spec would kill almost every mutant of the engine and
 //   hide weak tests, when mutation exists to prove that the tests named
 //   after a rule check something.
 const excludedSpecs = [
   'src/replication/demo-line.spec.ts',
   'src/modes/literature-shift.spec.ts',
+  'src/modes/literature-steady-state.spec.ts',
   'src/modes/golden-run.spec.ts',
 ];
 

@@ -10,7 +10,7 @@ import type { SeriesSlice } from '../stats/series.js';
 
 /** A station's OEE and its factors across replications (RN-SIM-003, 020). */
 export interface OeeEstimates {
-  /** The share of the shift not under repair. */
+  /** The share of the window not under repair. */
   readonly availability: Estimate;
   /** Over the replications in which the station had time available. */
   readonly performance: Estimate;
@@ -54,7 +54,7 @@ export interface SourceEstimates {
 
 /** The indicators of a run, each a mean with its 95% interval (RN-SIM-003). */
 export interface RunIndicators {
-  /** Parts that left at the sinks, per hour of shift. */
+  /** Parts that left at the sinks, per hour of the window. */
   readonly throughputPerHour: Estimate;
   /** The time-weighted average of the parts in the line. */
   readonly wipAverage: Estimate;
@@ -113,7 +113,7 @@ export interface RunWarning {
 export interface RunReplication {
   /** The replication number. */
   readonly replication: number;
-  /** Its indicators over the whole shift. */
+  /** Its indicators over the window after the warm-up (RN-SIM-008). */
   readonly indicators: ReplicationIndicators;
   /** Its indicators per slice of 60 s. */
   readonly series: readonly SeriesSlice[];
@@ -141,6 +141,11 @@ export interface RunResult {
   readonly replicationCount: number;
   /** How long each replication ran, in seconds. */
   readonly durationSec: number;
+  /**
+   * The end of the warm-up, in whole seconds, from which the indicators
+   * count; 0 in a shift (RN-SIM-008).
+   */
+  readonly warmupSec: number;
   /** The indicators across replications. */
   readonly indicators: RunIndicators;
   /** The mean series across replications. */

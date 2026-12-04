@@ -12,13 +12,25 @@ const options: RunOptions = { limits: testLimits, recordLog: true };
 
 const goldenPlant: Plant = requireValidPlant({
   ...fullPlant,
-  scenarios: [makeScenario({ durationSec: 3600, replicationCount: 5 })],
+  scenarios: [
+    makeScenario({ durationSec: 3600, replicationCount: 5 }),
+    makeScenario({
+      id: 'steady',
+      mode: 'steadyState',
+      durationSec: 3600,
+      warmupMin: 10,
+      replicationCount: 5,
+    }),
+  ],
 });
 
 describe('golden run', () => {
-  it('RN-SIM-001: a run gives the fingerprint recorded for this engine version', () => {
-    const result = run(goldenPlant, 'base', options);
+  it('RN-SIM-001: a shift and a steady-state run give the fingerprint recorded for this engine version', () => {
+    const results = [
+      run(goldenPlant, 'base', options),
+      run(goldenPlant, 'steady', options),
+    ];
 
-    expect(fingerprintJson(result)).toBe(GOLDEN_RUNS[ENGINE_VERSION]);
+    expect(fingerprintJson(results)).toBe(GOLDEN_RUNS[ENGINE_VERSION]);
   });
 });

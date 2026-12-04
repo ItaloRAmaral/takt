@@ -22,6 +22,10 @@ import type { ReplicationResult } from './replication-result.js';
 import { UNDECIDED } from './routing.js';
 import type { RunOptions } from './run-options.js';
 import {
+  takeStatisticsSnapshot,
+  type StatisticsSnapshot,
+} from './statistics-snapshot.js';
+import {
   changeWip,
   countStep,
   record,
@@ -41,21 +45,24 @@ import {
 } from './summarize-replication.js';
 
 /**
- * Runs one replication of a shift: parts arrive at the sources, wait in
- * their queues, are processed one at a time by the stations, wait in the
- * buffers, ride the conveyors and leave at the sinks or the scraps
- * (RN-SIM-013, RN-SIM-014, RN-SIM-016). Each part chooses where to go by its
- * element's routing rule when it is ready to leave (RN-SIM-019); at the end
- * of processing, a station draws whether the part is defective, and a
- * defective part goes to rework while it has reworks left, then to scrap
- * (RN-SIM-006). A station with failures fails on the calendar clock from 0,
- * and nothing enters or leaves it until the repair ends (RN-SIM-015). The
- * events of one instant all run first, by kind, then by scheduling order;
- * then the elements with room pull, in document order, until a whole pass
- * moves nothing; a source queue left above its capacity loses its newest
- * arrival (RN-SIM-018); and a belt whose first part is at the end stops,
- * while a stopped belt whose first part left moves again. An event at or
- * after the end of the shift is not processed.
+ * Runs one replication: parts arrive at the sources, wait in their queues, are
+ * processed one at a time by the stations, wait in the buffers, ride the
+ * conveyors and leave at the sinks or the scraps (RN-SIM-013, RN-SIM-014,
+ * RN-SIM-016). Each part chooses where to go by its element's routing rule when
+ * it is ready to leave (RN-SIM-019); at the end of processing, a station draws
+ * whether the part is defective, and a defective part goes to rework while it
+ * has reworks left, then to scrap (RN-SIM-006). A station with failures fails
+ * on the calendar clock from 0, and nothing enters or leaves it until the
+ * repair ends (RN-SIM-015). The events of one instant all run first, by kind,
+ * then by scheduling order; then the elements with room pull, in document
+ * order, until a whole pass moves nothing; a source queue left above its
+ * capacity loses its newest arrival (RN-SIM-018); and a belt whose first part
+ * is at the end stops, while a stopped belt whose first part left moves again.
+ * An event at or after the end is not processed. The indicators cover the
+ * window from the warm-up to the end (0 in a shift): a snapshot of the
+ * statistics, taken before the first instant at or after the cut, is subtracted
+ * from the totals, so the cut changes no event, slice or final state
+ * (RN-SIM-008).
  *
  * @param plant - The plant, from `compilePlant`.
  * @param replication - The replication number, which picks the substream of
@@ -89,8 +96,14 @@ export function simulateReplication(
     }
   });
 
+  let snapshot: StatisticsSnapshot | null = null;
+
   while (nextEventTimeSec(run.queue) < plant.durationSec) {
     const tSec = nextEventTimeSec(run.queue);
+
+    if (snapshot === null && tSec >= plant.warmupSec) {
+      snapshot = takeStatisticsSnapshot(run, plant.warmupSec);
+    }
 
     while (nextEventTimeSec(run.queue) === tSec) {
       countStep(run);
@@ -121,7 +134,10 @@ export function simulateReplication(
   return {
     outcome: 'completed',
     replication,
-    indicators: summarizeIndicators(run),
+    indicators: summarizeIndicators(
+      run,
+      snapshot ?? takeStatisticsSnapshot(run, plant.warmupSec),
+    ),
     series: summarizeSeries(run.series),
     finalState: describeFinalState(run),
     log: run.log,

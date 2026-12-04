@@ -28,6 +28,7 @@ describe('compilePlant', () => {
 
     expect(compiled).toEqual({
       durationSec: 28_800,
+      warmupSec: 0,
       elements: [
         {
           kind: 'source',
@@ -695,26 +696,80 @@ describe('compilePlant', () => {
     expect(error).not.toHaveProperty('code');
   });
 
-  it.each([
-    {
-      feature: 'the continue mode',
-      plant: makePlant({ scenarios: [makeScenario({ mode: 'continue' })] }),
-    },
-    {
-      feature: 'the steady-state mode',
-      plant: makePlant({
-        scenarios: [makeScenario({ mode: 'steadyState', warmupMin: 30 })],
-      }),
-    },
-  ])(
-    'throws a defect for a plant with $feature until its sub-plan',
-    ({ plant }) => {
-      const error = catchError(() => compilePlant(plant, 'base', options));
+  it('throws a defect for a plant in the continue mode until its sub-plan', () => {
+    const plant = makePlant({
+      scenarios: [makeScenario({ mode: 'continue' })],
+    });
 
-      expect(error).toBeInstanceOf(Error);
-      expect(error).not.toHaveProperty('code');
+    const error = catchError(() => compilePlant(plant, 'base', options));
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toHaveProperty('code');
+  });
+
+  it('RN-SIM-007: a steady state without a warm-up cannot run', () => {
+    const plant = makePlant({
+      scenarios: [makeScenario({ mode: 'steadyState', warmupMin: null })],
+    });
+
+    const error = catchError(() => compilePlant(plant, 'base', options));
+
+    expect(error).toMatchObject({
+      code: 'INVALID_PLANT',
+      details: {
+        issues: [
+          { path: ['scenarios', 0, 'warmupMin'], code: 'MISSING_WARMUP' },
+        ],
+      },
+    });
+  });
+
+  it('RN-SIM-007: a warm-up that rounds to the duration cannot run', () => {
+    const plant = makePlant({
+      scenarios: [
+        makeScenario({
+          mode: 'steadyState',
+          durationSec: 3600,
+          warmupMin: 59.995,
+        }),
+      ],
+    });
+
+    const error = catchError(() => compilePlant(plant, 'base', options));
+
+    expect(error).toMatchObject({
+      code: 'INVALID_PLANT',
+      details: {
+        issues: [
+          { path: ['scenarios', 0, 'warmupMin'], code: 'INVALID_WARMUP' },
+        ],
+      },
+    });
+  });
+
+  it.each([
+    { warmupMin: 2.5, warmupSec: 150 },
+    { warmupMin: 0.01, warmupSec: 1 },
+    { warmupMin: 0.004, warmupSec: 0 },
+    { warmupMin: 0, warmupSec: 0 },
+  ])(
+    'RN-SIM-007: a steady state compiles a warm-up of $warmupMin min into $warmupSec s',
+    ({ warmupMin, warmupSec }) => {
+      const plant = makePlant({
+        scenarios: [makeScenario({ mode: 'steadyState', warmupMin })],
+      });
+
+      const compiled = compilePlant(plant, 'base', options);
+
+      expect(compiled.warmupSec).toBe(warmupSec);
     },
   );
+
+  it('RN-SIM-007: a shift compiles a warm-up of 0', () => {
+    const compiled = compilePlant(makePlant(), 'base', options);
+
+    expect(compiled.warmupSec).toBe(0);
+  });
 
   it('applying a scenario with a __proto__ key changes no prototype', () => {
     const plant = withUncheckedOverride(

@@ -16,8 +16,12 @@ export type SimulationErrorCode =
  * - `EMPTY_TRUNCATION`: a truncated normal holds no probability in double
  *   precision.
  * - `STREAM_COLLISION`: two random streams of the run share a stream number.
+ * - `MISSING_WARMUP`: a steady state without a warm-up (RN-SIM-007).
+ * - `INVALID_WARMUP`: a warm-up that, in whole seconds, reaches the duration
+ *   (RN-SIM-007).
  */
-export type RunIssueCode = 'EMPTY_TRUNCATION' | 'STREAM_COLLISION';
+export type RunIssueCode =
+  'EMPTY_TRUNCATION' | 'STREAM_COLLISION' | 'MISSING_WARMUP' | 'INVALID_WARMUP';
 
 /**
  * One reason a plant cannot run, in the shape of the plant problems

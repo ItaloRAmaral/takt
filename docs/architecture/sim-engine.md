@@ -2,7 +2,7 @@
 
 > **Resumo.** Como o motor é construído hoje. O motor é um núcleo funcional em TypeScript puro, sem React, Three.js nem DOM, que roda num Web Worker do `takt-web-app`. O porquê está no [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) e no [ADR-0013](../adr/0013-erros-esperados.md); o plano que o constrói é o [roteiro do motor](../plans/2026-11-04-roteiro-motor.md). Este documento cresce a cada sub-plano.
 
-Atualizado em 01/12/2026 (sub-plano 6a concluído: a função pública `run` no modo turno, com N replicações, média e IC pela t, gargalo entre replicações, aviso da carga do gargalo, `PLANT_DEADLOCK`, versão do motor e resultado fixo). Antes: 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
+Atualizado em 04/12/2026 (sub-plano 6b concluído: os testes do regime, os longos no CI noturno e a mutação). Antes: 03/12/2026 (sub-plano 6b, tarefa 6: as faixas da literatura no turno passam para z = 3,5 e 4). Antes: 03/12/2026 (sub-plano 6b, tarefa 5: as propriedades do corte e a LL.2 na janela). Antes: 03/12/2026 (sub-plano 6b, tarefa 4: o `run` no regime estável, com `warmupSec` no resultado, o aviso da carga do gargalo só no turno e a versão 0.2.0). Antes: 02/12/2026 (sub-plano 6b, tarefa 3: os indicadores de uma replicação medem só a janela depois do aquecimento, pela fotografia das estatísticas no corte). Antes: 02/12/2026 (sub-plano 6b, tarefa 2: a compilação aceita o regime estável, com o aquecimento em segundos inteiros, `MISSING_WARMUP` e `INVALID_WARMUP`). Antes: 01/12/2026 (sub-plano 6a concluído: a função pública `run` no modo turno, com N replicações, média e IC pela t, gargalo entre replicações, aviso da carga do gargalo, `PLANT_DEADLOCK`, versão do motor e resultado fixo). Antes: 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
 
 ## Estrutura
 
@@ -19,7 +19,7 @@ Pastas por conceito ([guia de estilo](code-style.md), seção 7), dentro de `lib
 | `collections/` | `itemAt`, leitura de vetor que lança defeito fora do tamanho (o `noUncheckedIndexedAccess` tipa a leitura como `T \| undefined`, e escrever fora de um vetor tipado é ignorado em silêncio) | 4 |
 | `model/` | `compilePlant` (`compile-plant.ts`), `CompiledPlant` e `CompiledElement` (`compiled-plant.ts`), `toVariability` (`to-variability.ts`) | 4 |
 | `events/` | A lista de eventos (`event-queue.ts`) | 4 |
-| `replication/` | `simulateReplication` e `createRun` (`simulate-replication.ts`), `chooseInput` (`choose-input.ts`), os tipos do resultado (`replication-result.ts`) e das opções (`run-options.ts`); do sub-plano 5, por conceito: o estado da replicação (`run-state.ts`), processamento, falha e reparo (`stations.ts`), esteira (`conveyors.ts`), movimento das peças (`move-parts.ts`), roteamento (`routing.ts`), sequência de um elemento (`stream-of.ts`), linha travada (`deadlock.ts`), indicadores e estado final (`summarize-replication.ts`) | 4 e 5 |
+| `replication/` | `simulateReplication` e `createRun` (`simulate-replication.ts`), `chooseInput` (`choose-input.ts`), os tipos do resultado (`replication-result.ts`) e das opções (`run-options.ts`); do sub-plano 5, por conceito: o estado da replicação (`run-state.ts`), processamento, falha e reparo (`stations.ts`), esteira (`conveyors.ts`), movimento das peças (`move-parts.ts`), roteamento (`routing.ts`), sequência de um elemento (`stream-of.ts`), linha travada (`deadlock.ts`), indicadores e estado final (`summarize-replication.ts`); do sub-plano 6b, a fotografia das estatísticas no corte (`statistics-snapshot.ts`) | 4, 5 e 6b |
 | `stats/` | Valor ponderado pelo tempo (`time-weighted.ts`) e séries por fatia (`series.ts`); OEE e gargalo (`oee.ts`, sub-plano 5); quantil da t (`t-quantile.ts`), média com IC (`estimate.ts`) e gargalo entre replicações (`bottleneck-summary.ts`), do sub-plano 6a | 4, 5 e 6a |
 | `modes/` | A função pública `run` (`run.ts`), o resumo das replicações (`summarize-run.ts`) e os tipos do resultado (`run-result.ts`) | 6a |
 | `version.ts` | `ENGINE_VERSION`, a versão do motor | 6a |
@@ -28,7 +28,7 @@ O `src/index.ts` é a API pública: os valores `run`, `SHIFT_LOAD_WARNING_RATIO`
 
 ## Erros
 
-- **Erro esperado:** `SimulationError<C>`, com `code` literal, `details` tipados pelo código (`SimulationErrorDetails[C]`) e `name = 'SimulationError'`. `SIMULATION_LIMIT_EXCEEDED` traz `{ limit, replication }`: `limit` é `'elementCount'`, `'durationSec'` ou `'eventCount'`, e `replication` é o número da replicação que passou do teto de eventos, para rodá-la de novo, ou `null` nos tetos de elementos e duração, verificados na compilação. `INVALID_PLANT` traz `{ issues }`, a lista `{ elementId?, path, code }` das [regras](../product/rules/README.md), com os códigos de execução `EMPTY_TRUNCATION` e `STREAM_COLLISION` (o 6b acrescenta os do modo). `PLANT_DEADLOCK` traz `{ deadlockedCount, replicationCount, first: { replication, tSec, elementIds } }` (RN-SIM-017). A mensagem é interna, para o log, e só leva IDs, que o esquema restringe a ASCII.
+- **Erro esperado:** `SimulationError<C>`, com `code` literal, `details` tipados pelo código (`SimulationErrorDetails[C]`) e `name = 'SimulationError'`. `SIMULATION_LIMIT_EXCEEDED` traz `{ limit, replication }`: `limit` é `'elementCount'`, `'durationSec'` ou `'eventCount'`, e `replication` é o número da replicação que passou do teto de eventos, para rodá-la de novo, ou `null` nos tetos de elementos e duração, verificados na compilação. `INVALID_PLANT` traz `{ issues }`, a lista `{ elementId?, path, code }` das [regras](../product/rules/README.md), com os códigos de execução `EMPTY_TRUNCATION`, `STREAM_COLLISION`, `MISSING_WARMUP` (regime estável sem aquecimento) e `INVALID_WARMUP` (aquecimento que, em segundos inteiros, chega à duração; RN-SIM-007). `PLANT_DEADLOCK` traz `{ deadlockedCount, replicationCount, first: { replication, tSec, elementIds } }` (RN-SIM-017). A mensagem é interna, para o log, e só leva IDs, que o esquema restringe a ASCII.
 - **União por código:** `AnySimulationError` une um `SimulationError<C>` por código, e `isSimulationError(error)` (um `instanceof`) devolve esse tipo. Conferir `code` estreita `details`, então a casca do Worker posta `{ code, details }` sem *cast*. Um teste de tipo (`expectTypeOf`) prova o estreitamento.
 - **Defeito:** qualquer outro erro, sem `code` (ADR-0013).
 - **Teste:** em código síncrono, `catchError(fn)` devolve o erro lançado e falha se nada for lançado; `fn` tem tipo `() => void`, e a regra `no-misused-promises` do typescript-eslint recusa no lint uma função assíncrona; em código assíncrono, `await expect(promise).rejects.toMatchObject({ code })`.
@@ -355,9 +355,9 @@ print("bounds: mean 10 +-", 1.96 * se_mean, "variance", float(var) - 1.96 * se_v
 `compilePlant(plant, scenarioId, options)` recebe uma planta já aceita pelo `validatePlant` (o motor não revalida) e devolve `CompiledPlant { durationSec, elements }`, nesta ordem:
 
 1. **Teto de elementos:** mais elementos que `limits.elementCount` → `SIMULATION_LIMIT_EXCEEDED` (`limit: 'elementCount'`), antes de qualquer outra conta (UC-SIM-002, 2a).
-2. **Cenário:** `scenarioId` inexistente é defeito de quem chama; modo diferente de `shift` é defeito até o sub-plano 6.
+2. **Cenário:** `scenarioId` inexistente é defeito de quem chama; o modo `continue` é defeito até o sub-plano 6c; o regime estável sem aquecimento (`warmupMin` nulo) → `INVALID_PLANT` com `MISSING_WARMUP` (RN-SIM-007).
 3. **Cenário aplicado** pelo `applyScenario` do esquema, importado de `@takt/plant-schema/apply-scenario` ([ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md)): cada sobreposição troca o valor inteiro do campo, sem mesclagem, o que fecha a poluição de protótipo (ADR-0008). Teste de defesa em profundidade: uma sobreposição com `__proto__` (montada por `withUncheckedOverride`, porque o modo estrito do esquema recusa a chave) não muda o `Object.prototype`.
-4. **Duração em segundos inteiros:** `Math.round(durationH × 3600)`, porque o produto nem sempre é exato (1,1 h dá 3960,0000000000005 s, e um evento em 3960 s aconteceria contra a RN-SIM-018); o esquema exige pelo menos 1 minuto, então a duração nunca arredonda para 0. **Teto de duração:** acima de `limits.durationSec` → `SIMULATION_LIMIT_EXCEEDED` (`limit: 'durationSec'`).
+4. **Duração em segundos inteiros:** `Math.round(durationH × 3600)`, porque o produto nem sempre é exato (1,1 h dá 3960,0000000000005 s, e um evento em 3960 s aconteceria contra a RN-SIM-018); o esquema exige pelo menos 1 minuto, então a duração nunca arredonda para 0. **Teto de duração:** acima de `limits.durationSec` → `SIMULATION_LIMIT_EXCEEDED` (`limit: 'durationSec'`). **Aquecimento em segundos inteiros:** `warmupSec = Math.round(warmupMin × 60)`, 0 no turno. O esquema compara `warmupMin / 60 < durationH` sem arredondar, então um aquecimento logo abaixo da duração pode arredondar até ela (59,995 min numa hora dá 3600 s): `warmupSec >= durationSec` → `INVALID_PLANT` com `INVALID_WARMUP`.
 5. **Normais truncadas sem probabilidade:** um `EMPTY_TRUNCATION` por distribuição, todos num só `INVALID_PLANT`. O caminho é o do documento do usuário, como no `validatePlant`: a sobreposição do cenário quando é ela que traz a distribuição (`['scenarios', i, 'overrides', k, 'value']`), senão o parâmetro do elemento (`['elements', 1, 'params', 'cycle']`).
 6. **Sequências:** chaves `<id>:interarrival` (fonte) e `<id>:cycle` (estação), com a semente do cenário; colisão → `INVALID_PLANT` com `STREAM_COLLISION`.
 7. **Elementos**, na ordem do documento, discriminados por `kind`: `source` (`interarrival`, `queueCapacity`, `streamStart`, `outputIndex`), `station` (`cycle`, `streamStart`, `inputIndices`, `outputIndex`), `buffer` (`capacity`, `inputIndices`, `outputIndex`) e `sink` (`inputIndices`). As entradas ficam na ordem das conexões no documento. `TimeDistribution` vira `Variability` por `toVariability` (`dist` → `kind`; `maxSec: null` → `Infinity`).
@@ -374,7 +374,7 @@ Desde o sub-plano 5, a compilação aceita toda a planta v1; o que mudou está e
 
 ## Uma replicação (sub-plano 4)
 
-`simulateReplication(plantaCompilada, replicação, opções)` roda o modo turno sobre [0, T) e devolve `{ replication, indicators, series, finalState, log }`.
+`simulateReplication(plantaCompilada, replicação, opções)` roda uma replicação sobre [0, T), no turno ou no regime estável, e devolve `{ replication, indicators, series, finalState, log }`.
 
 - **Laço, por instante:** enquanto o próximo evento (`nextEventTimeSec`, `Infinity` com a lista vazia) vem antes de T, processa **todos** os eventos daquele instante (fins de processamento, depois chegadas, depois a ordem de agendamento), só então as peças andam, e só então cada fila de fonte acima da capacidade perde a chegada mais nova. Assim, peças que ficam disponíveis no mesmo instante por eventos diferentes empatam de verdade e a ordem das conexões decide (RN-SIM-018), mesmo com a estação livre; antes da revisão de código, as peças andavam depois de cada evento, e a peça do evento agendado antes ganhava. Um fim de processamento agendado durante o movimento para o mesmo instante (ciclo 0) forma um novo lote no mesmo t. Um evento exatamente em T não acontece, então uma saída em T não conta. Cada evento processado soma 1 e, passando de `limits.eventCount`, lança `SIMULATION_LIMIT_EXCEEDED` (`limit: 'eventCount'`).
 - **Chegada:** agenda a próxima em t + sorteio; a primeira vem depois do primeiro intervalo, não em 0 (RN-SIM-018). A peça recebe o próximo número, a partir de 1, perdida ou não (o que liga `arrive` e `lose` no log), e entra na fila da fonte; depois do movimento do instante, se a fila ficou acima da capacidade, a última sai e conta como perdida (RN-SIM-013). Com fila 0, a chegada passa direto se o destino tem vaga naquele instante.
@@ -387,19 +387,20 @@ Desde o sub-plano 5, a compilação aceita toda a planta v1; o que mudou está e
 
 ## Indicadores e séries (sub-plano 4)
 
-Sobre o turno inteiro [0, T):
+Sobre a janela [corte, T), de comprimento T − corte: o turno inteiro [0, T) no modo turno e [aquecimento, T) no regime estável (RN-SIM-008; ver "Janela depois do aquecimento", abaixo):
 
 | Indicador | Definição |
 | --- | --- |
-| `throughputPerHour` | Saídas nas expedições × 3600 ÷ T. Igual em matemática a saídas ÷ (T ÷ 3600), mas 300 ÷ 3600 não é exato em dupla precisão, e a planta de 300 s daria um vizinho de 60 |
+| `throughputPerHour` | Saídas nas expedições × 3600 ÷ janela. Igual em matemática a saídas ÷ (janela ÷ 3600), mas 300 ÷ 3600 não é exato em dupla precisão, e a planta de 300 s daria um vizinho de 60 |
 | `wipAverage` | Peças nas filas das fontes, nos buffers e nas estações (inclusive bloqueadas), média ponderada pelo tempo (RN-SIM-013) |
-| `leadTimeAverageSec` | Da chegada à fonte até a expedição, média das peças que saíram; `null` quando nenhuma saiu. As que ficam na linha não contam (o turno corta o tempo delas) |
+| `leadTimeAverageSec` | Da chegada à fonte até a expedição, média das peças que saíram na janela; a que chegou antes do corte conta o tempo inteiro desde a chegada. `null` quando nenhuma saiu. As que ficam na linha não contam (o fim corta o tempo delas) |
 | `arrivalCount`, `lostArrivalCount`, `exitCount` | Chegadas (perdidas inclusive), perdidas e saídas; `sources` dá chegadas e perdidas por fonte |
 | `stations` | Por estação, `busyRatio` (a utilização), `blockedRatio` e `starvedRatio`: três valores 0 ou 1 ponderados pelo tempo, que somam 1 |
 
-- **Média ponderada pelo tempo** (`stats/time-weighted.ts`): o valor guarda desde quando vale e a área acumulada; cada mudança soma valor × duração; a média é a área até T ÷ T. As áreas de durações inteiras são somas exatas, e os testes comparam as razões com igualdade (por exemplo `110 / 300`).
+- **Média ponderada pelo tempo** (`stats/time-weighted.ts`): o valor guarda desde quando vale e a área acumulada; cada mudança soma valor × duração (`timeWeightedArea` lê a área até um instante); a média da janela é (área até T − área até o corte) ÷ janela. As áreas de durações inteiras são somas exatas, e os testes comparam as razões com igualdade (por exemplo `110 / 300`).
+- **Janela depois do aquecimento** (`replication/statistics-snapshot.ts`, sub-plano 6b): `takeStatisticsSnapshot(run, warmupSec)` guarda as áreas (WIP e os quatro estados de cada elemento) e os contadores (saídas, soma dos lead times, refugo, retrabalho e, por elemento, chegadas, perdidas, fins e defeitos) antes do primeiro instante com t ≥ corte, ou depois do laço quando nenhum evento chega ao corte. Cada indicador é o total em T menos a fotografia, sobre a janela; um evento exatamente no corte conta na janela. O laço, o log, as séries e o estado final não mudam, e o contador de eventos não é zerado: o teto de eventos conta o aquecimento. No turno a fotografia é em 0, toda zero, e x − 0 = x deixa o resultado igual bit a bit: com a fotografia e ainda sem o campo `warmupSec` no resultado, o resultado fixo da 0.1.0 continuou passando.
 - **Séries** (`stats/series.ts`): fatias de 60 s (`SERIES_SLICE_SEC`) desde 0, a última menor quando T não é múltiplo de 60, cada uma com `startSec`, `endSec`, `exitCount`, `wipAverage` (área do WIP dividida entre as fatias, sobre o comprimento da própria fatia) e `leadTimeAverageSec` das peças que saíram nela, `null` sem saída ([ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md)). Uma saída em t pertence à fatia que contém t.
-- **Lei de Little em janela finita (Little 2011, LL.2):** a soma, peça a peça, de min(saída, T) − chegada sobre as chegadas aceitas é igual à área do WIP (`wipAverage × T`). O auxiliar `sumTimeInWindowSec` calcula a soma pelo log; o teste unitário (fonte exponencial de 60 s, duas estações e um buffer, 8 h, semente 42) e a propriedade sobre 100 linhas geradas exigem erro relativo menor que 10⁻⁹.
+- **Lei de Little em janela finita (Little 2011, LL.2):** a soma, peça a peça, de min(saída, T) − chegada sobre as chegadas aceitas é igual à área do WIP (`wipAverage × T`, no turno). O auxiliar `sumTimeInWindowSec(log, saídas, de, até)` calcula a soma pelo log, para cada peça aceita max(0, min(saída, até) − max(chegada, de)), com as expedições e os refugos como saídas; o teste unitário (fonte exponencial de 60 s, duas estações e um buffer, 8 h, semente 42) e a propriedade sobre 100 linhas geradas exigem erro relativo menor que 10⁻⁹.
 
 ## Testes do sub-plano 4
 
@@ -490,13 +491,13 @@ Os demais sobreviventes são os já registrados nos sub-planos 1 e 2 (gerador, n
 | Indicador | Definição |
 | --- | --- |
 | `scrapCount`, `reworkCount` | Peças que entraram num refugo e envios ao retrabalho |
-| `stations[].downRatio` | Fração do turno em reparo; agora `busyRatio + blockedRatio + starvedRatio + downRatio = 1` |
-| `stations[].finishCount`, `defectCount` | Fins em [0, T) e fins defeituosos, passagens de retrabalho inclusive |
+| `stations[].downRatio` | Fração da janela em reparo; agora `busyRatio + blockedRatio + starvedRatio + downRatio = 1` |
+| `stations[].finishCount`, `defectCount` | Fins na janela e fins defeituosos, passagens de retrabalho inclusive |
 | `stations[].oee` | `{ availability, performance, quality, oee }` (RN-SIM-020, abaixo) |
 | `bottleneckId` | A estação de maior tempo ativo; `null` sem estação |
 | `oee` | O OEE da estação gargalo; `null` sem estação |
 
-- **OEE por estação** (`computeOee`): D = (T − tempo em reparo) / T; P = `idealCycleSec` × fins / (T − tempo em reparo), sem teto em 1, `null` sem tempo disponível; Q = fins sem defeito / fins, `null` sem fins. O OEE vem da forma fechada D × P × Q = `idealCycleSec` × fins sem defeito / T, que nunca divide por 0: é 0 quando P ou Q é `null`. O tempo em reparo é a área do relógio `down` (`timeWeightedArea`), não `downRatio × T`, que arredondaria de novo.
+- **OEE por estação** (`computeOee`, sobre a janela J): D = (J − tempo em reparo) / J; P = `idealCycleSec` × fins / (J − tempo em reparo), sem teto em 1, `null` sem tempo disponível; Q = fins sem defeito / fins, `null` sem fins. O OEE vem da forma fechada D × P × Q = `idealCycleSec` × fins sem defeito / J, que nunca divide por 0: é 0 quando P ou Q é `null`. O tempo em reparo é a área do relógio `down` na janela (área até T − área até o corte), não `downRatio × J`, que arredondaria de novo.
 - **Gargalo** (`findBottleneck`): a maior soma, em **segundos**, das áreas processando e em reparo, com empate para a primeira estação no documento. Somar as frações arredondadas desfaz empates (100/1000 + 200/1000 dá 0,30000000000000004, maior que 300/1000), e a segunda estação ganharia contra a RN-SIM-020. A incerteza do gargalo entre replicações é do sub-plano 6.
 
 ## Testes do sub-plano 5
@@ -638,18 +639,18 @@ print(", ".join(repr(float(value)) for value in values))
 ## `run` no modo turno (sub-plano 6a)
 
 `run(plant, scenarioId, options)` (`src/modes/run.ts`) recebe uma planta aceita pelo `validatePlant` e:
-1. compila a planta para o cenário (`compilePlant`), o que já recusa os modos `continue` e `steadyState` até o 6b;
+1. compila a planta para o cenário (`compilePlant`), o que já recusa o modo `continue` até o 6c;
 2. roda as replicações de 0 a N − 1, em ordem; só a 0 recebe `recordLog` das opções, e as outras não alocam log;
 3. se alguma travou, lança `PLANT_DEADLOCK` depois de rodar todas, com a contagem e a primeira trava (RN-SIM-017); um teto de eventos para na hora, com `SIMULATION_LIMIT_EXCEEDED` e o número da replicação, mesmo que uma anterior tenha travado; nos dois casos não há resultado parcial;
 4. resume as replicações (`summarizeRun`): um `Estimate` por indicador, por estação, por fonte e por fatia da série; o OEE da linha é o da estação gargalo, `null` sem estação; o OEE de uma estação é a média dos OEE das replicações, não o produto das médias de D, P e Q;
-5. devolve `RunResult` com `engineVersion`, `rng: 'MRG32k3a'`, `scenarioId`, `mode`, `seed`, `replicationCount`, `durationSec`, `indicators`, `series`, `replications` (indicadores, série e estado final de cada uma), `log` (o da replicação 0, ou `null`) e `warnings`.
+5. devolve `RunResult` com `engineVersion`, `rng: 'MRG32k3a'`, `scenarioId`, `mode`, `seed`, `replicationCount`, `durationSec`, `warmupSec` (desde o 6b; 0 no turno), `indicators`, `series`, `replications` (indicadores, série e estado final de cada uma), `log` (o da replicação 0, ou `null`) e `warnings`.
 
-**Aviso (RN-SIM-011):** `{ code: 'HIGH_BOTTLENECK_LOAD', elementId, activeRatio }` quando há gargalo e a fração ativa média dele passa de `SHIFT_LOAD_WARNING_RATIO` (0,85, estimativa), estritamente. O `run` não confere o modo, porque no 6a só o turno compila; o 6b acrescenta a condição. Na planta de exemplo, os três cenários avisam (fração ativa do gargalo de 0,988 a 0,994), porque ela é sobrecarregada de propósito (PDR-0022): as chegadas são a cada 45 s em média, contra 56 s da `m3` e 50 s da `m4`. O sub-plano 7, que troca o limite fixo pelo MSER-5, confere se o aviso continua fazendo sentido ali.
+**Aviso (RN-SIM-011):** `{ code: 'HIGH_BOTTLENECK_LOAD', elementId, activeRatio }` quando há gargalo e a fração ativa média dele passa de `SHIFT_LOAD_WARNING_RATIO` (0,85, estimativa), estritamente, e só no modo turno: no regime estável, `warnings` vem vazio (desde o 6b). Na planta de exemplo, os três cenários avisam (fração ativa do gargalo de 0,988 a 0,994), porque ela é sobrecarregada de propósito (PDR-0022): as chegadas são a cada 45 s em média, contra 56 s da `m3` e 50 s da `m4`. O sub-plano 7, que troca o limite fixo pelo MSER-5, confere se o aviso continua fazendo sentido ali.
 
 ### Versão do motor e resultado fixo
 
 - **Versão:** `ENGINE_VERSION` (`src/version.ts`) é igual ao `version` do `package.json` do motor (teste `RN-SIM-001: the engine version equals the package version`). Um resultado diferente para a mesma planta, cenário e semente exige subir a versão (RN-SIM-001), inclusive quando a mudança vem do `applyScenario` do esquema.
-- **Resultado fixo:** `golden-run.spec.ts` roda a `fullPlant` com 5 replicações de 1 h e o log, e compara `fingerprintJson(result)` com `GOLDEN_RUNS[ENGINE_VERSION]` (`src/tests/fixtures/golden-runs.ts`). A impressão digital é o FNV-1a de 64 bits (`fnv1a64`, o mesmo do índice da sequência) do JSON com as chaves ordenadas em todo nível, em 16 dígitos hexadecimais. A da versão 0.1.0 é `fe66e2251f2ace1e`, conferida só no Node.
+- **Resultado fixo:** `golden-run.spec.ts` roda a `fullPlant` com 5 replicações de 1 h e o log em dois cenários, o turno (`base`) e o regime estável com aquecimento de 10 min (`steady`, desde a versão 0.2.0), e compara `fingerprintJson([turno, regime estável])` com `GOLDEN_RUNS[ENGINE_VERSION]` (`src/tests/fixtures/golden-runs.ts`). A impressão digital é o FNV-1a de 64 bits (`fnv1a64`, o mesmo do índice da sequência) do JSON com as chaves ordenadas em todo nível, em 16 dígitos hexadecimais. A da versão 0.1.0 (só o turno) é `fe66e2251f2ace1e`; a da 0.2.0 (o par) é `ae71d3bb019016fe`; as duas conferidas só no Node. Sem o regime estável no resultado fixo, uma mudança só no resumo da janela passaria sem subir a versão.
 - **Quando o resultado muda de propósito:**
   1. suba o `version` do `package.json` do motor e o `ENGINE_VERSION` juntos;
   2. rode `pnpm nx test sim-engine`: o teste do resultado fixo falha com `expected '<impressão nova>' to be undefined`;
@@ -662,8 +663,9 @@ print(", ".join(repr(float(value)) for value in values))
 - **Resumo e `run`:** replicações determinísticas com meia-largura 0, lead time com "k de N", OEE médio, série média, metadados do resultado, log da replicação 0, uma replicação sozinha igual à mesma dentro do `run`, linha travada, teto depois de uma trava, teto na replicação 3, planta sem estação e o aviso acima e exatamente em 0,85.
 - **Propriedade:** `RN-SIM-001: two runs of the same plant give identical results` (`run.spec.ts`, `arbitraryPlant` com 5 replicações, `numRuns` 20).
 - **Literatura no turno** (`literature-shift.spec.ts`), M/M/1 com chegadas de média 75 s, serviço de média 60 s (ρ = 0,8) e fila da fonte de 10.000:
-  - o WIP médio de 1.000 replicações de 28.800 s fica entre 3,6895 e 3,8941 (3,7918 ± 1,96 × 1,65/√1.000, pela [pesquisa da literatura do motor](../research/literatura-do-motor.md)), o que exclui o 4 do regime estável; medido: 3,7915, com desvio por replicação de 1,75;
-  - as peças na linha em 600 s, sobre 10.000 replicações, ficam entre 1,988 e 2,072 (E[L(10)] = 2,030 da pesquisa, cálculo próprio dela, ± 1,96 × 2,143/√10.000, com o desvio medido numa sonda em 01/12/2026); medido: 2,0545.
+  - o WIP médio de 1.000 replicações de 28.800 s fica entre 3,5981 e 3,9855 (3,7918 da [pesquisa da literatura do motor](../research/literatura-do-motor.md) ± 3,5 × 1,75/√1.000, com o desvio por replicação medido), o que ainda exclui o 4 do regime estável (a maior faixa que o exclui corresponde a z ≈ 3,7); medido: 3,7915;
+  - as peças na linha em 600 s, sobre 10.000 replicações, ficam entre 1,9443 e 2,1157 (E[L(10)] = 2,030 da pesquisa, cálculo próprio dela, ± 4 × 2,143/√10.000, com o desvio medido numa sonda em 01/12/2026); medido: 2,0545.
+  - As faixas eram de 1,96 σ até o sub-plano 6b, que as alargou para z = 3,5 e 4: com 1,96, cada mudança no consumo de aleatórios tinha 5% de chance de quebrar cada teste por acaso.
 - **Planta de exemplo** (`demo-line.spec.ts`): no `base`, o gargalo do `run` é a `m3`, distinguível, e há o aviso `HIGH_BOTTLENECK_LOAD` na `m3`.
 - **Versão e resultado fixo:** ver a seção anterior; o `fingerprintJson` tem a tabela dele, com os esperados de um FNV-1a escrito à parte em Python (RFC 9923).
 
@@ -677,6 +679,41 @@ Rodada completa em 01/12/2026 (`pnpm nx run sim-engine:mutate`, **79 min**, `con
   - no `run.ts`, `recordLog: true` nas replicações depois da 0 e `true ? options : unlogged`: as outras replicações gravam o log, mas o resultado só leva o da 0, então nada observável muda; só a memória;
   - as mensagens de erro do `run.ts` (`PLANT_DEADLOCK`), do `bottleneck-summary.ts` (estação sem replicação) e do `t-quantile.ts` (ν fora da tabela) trocadas por texto vazio: os testes conferem o `code` ou o tipo do erro, nunca a mensagem (ADR-0009).
 - **Os outros 76** são os da rodada mais leve do sub-plano 5, já listados como equivalentes ou sem cobertura nas seções anteriores.
+
+## Regime estável (sub-plano 6b)
+
+`run(plant, scenarioId, options)` roda também um cenário com `mode: 'steadyState'` (RN-SIM-007 e 008; UC-SIM-002).
+
+- **Corte:** `warmupSec`, o aquecimento em segundos inteiros (ver "Compilação da planta", item 4); sem aquecimento, `INVALID_PLANT` com `MISSING_WARMUP`; arredondado até a duração, `INVALID_WARMUP`. Um aquecimento de 0 roda e dá os mesmos indicadores do turno.
+- **Janela [corte, T):** os indicadores de cada replicação são os totais em T menos a fotografia das estatísticas no corte (ver "Janela depois do aquecimento", em "Indicadores e séries"). O lead time é o da peça que sai na janela, contado desde a chegada, mesmo antes do corte.
+- **O que o corte não muda:** os eventos, o log, as séries (fatias desde 0) e o estado final; o teto de eventos conta o aquecimento.
+- **Resultado:** `RunResult.warmupSec`, 0 no turno. O aviso `HIGH_BOTTLENECK_LOAD` (RN-SIM-011) só existe no turno.
+- **Propriedades** (`properties.spec.ts`, `arbitraryPlant`, corte sorteado de 0 a 59 min, `seed: 42`, `numRuns: 100`): o corte não muda log, séries nem estado final em relação ao turno com a mesma semente; e a LL.2 vale na janela, com `sumTimeInWindowSec` desde o corte igual a `wipAverage × (3600 − corte)`, com diferença de até 10⁻⁹ · max(1, área) (o erro relativo dividiria por 0 numa janela sem peças).
+- **Versão:** 0.2.0, porque o resultado ganhou o campo `warmupSec`; o resultado fixo passou a ser o par [turno, regime estável] (ver "Versão do motor e resultado fixo").
+
+## Testes do sub-plano 6b
+
+- **Compilação** (`compile-plant.spec.ts`): regime estável sem aquecimento (`MISSING_WARMUP`) e com aquecimento que arredonda até a duração (`INVALID_WARMUP`) não rodam; o turno compila um corte de 0.
+- **Janela** (`warm-up.spec.ts`, RN-SIM-008, plantas de tempos fixos com valores calculados à mão): indicadores só da janela; peça que cruza o corte com o lead time inteiro; evento no corte conta na janela; estação parada, bloqueada ou sem evento depois do corte; perdas dos dois lados; defeitos, retrabalhos e refugos de peça que chegou antes do corte; uma janela por fonte e estação; o teto de eventos conta o aquecimento.
+- **`run`** (`run.spec.ts`): metadados com o modo e o corte (0 no turno); aquecimento de 0 dá os indicadores do turno; nenhum aviso da carga do gargalo fora do turno.
+- **Propriedades** (`properties.spec.ts`): ver "Regime estável".
+- **Resultado fixo** (`golden-run.spec.ts`): o par [turno, regime estável] na versão 0.2.0.
+- **Literatura em regime no CI de PR** (`literature-steady-state.spec.ts`, semente 42, faixas de cerca de 4 erros-padrão da [pesquisa do corte do aquecimento e dos testes em regime](../research/corte-do-aquecimento-e-testes-em-regime.md), seção 7; medidos em 03/12/2026):
+  - M/M/1 com ρ = 0,8 (chegadas de média 75 s, serviço de média 60 s, fila de 10.000; N = 10, aquecimento de 500 min, 510.000 s): L em 4 ± 0,6 (medido 4,0738), W em 300 ± 45 s (306,3) e ocupação em 0,8 ± 0,02 (0,7988); Little entre as médias dentro de 1% (0,12%);
+  - disponibilidade (fonte fixa de 55 s, fila de 1.000, estação fixa de 60 s com falha exponencial de média 240 min e reparo de média 15 min; N = 10, aquecimento de 100 min, 1.506.000 s): a estação nunca fica faminta, a disponibilidade fica em 240/255 ± 0,01 (0,94162) e a vazão em 60 × 240/255 ± 0,6 por hora (56,496);
+  - linha em série de 40, 60 e 50 s e três estações paralelas de 90 s, com tempos fixos: valores exatos (vazão de 60 e 120 por hora, meia-largura 0, ocupações 2/3, 1 e 5/6, gargalo na estação de 60 s).
+- **Literatura longa no CI noturno** (`literature-steady-state.long.spec.ts`, alvo `sim-engine:test-long`, ver [workspace.md](workspace.md#testes-cobertura-e-mutação)):
+  - M/M/1 com N = 20 e 2.190.000 s: L em 4 ± 0,2 (medido 3,9796) e W em 300 ± 15 s (298,4);
+  - cobertura do IC da disponibilidade em 200 sementes (1 a 200), pelo helper `countCoveringSeeds`: pelo menos 177 intervalos contêm 240/255 (medido: 193, com 2 abaixo e 5 acima). O 177 é estimativa do planejamento: com cobertura de 0,95, a binomial com 200 fica abaixo de 177 com chance de 7 × 10⁻⁵.
+- **Faixas do turno:** passaram para z = 3,5 e 4 (ver "Testes do sub-plano 6a").
+
+## Mutação (sub-plano 6b)
+
+Rodada completa em 04/12/2026 (`stryker run libs/sim-engine/stryker.config.mjs`, o comando do alvo `mutate`, **84 min**, `concurrency: 4`): **94,02%** no motor (1.335 mortos, 48 por tempo esgotado, 82 sobreviventes e 6 sem cobertura, sobre 2.154 mutantes), acima do corte de 80%. O teste inicial rodou 537 testes; ficam de fora da mutação os quatro specs listados em [workspace.md](workspace.md#testes-cobertura-e-mutação) e os specs longos.
+
+- **Duração:** 84 min, contra 79 no 6a; o planejamento estimava cerca de 10 min a mais pelas propriedades do corte.
+- **Sobreviventes nas linhas do 6b** (2, equivalentes): as mensagens de erro do `compile-plant.ts` para o modo continuar (que trocou a do 6a, já equivalente) e para o aquecimento que não roda (`MISSING_WARMUP`, `INVALID_WARMUP`), trocadas por texto vazio: os testes conferem o `code` e os `issues`, nunca a mensagem (ADR-0009). A fotografia das estatísticas (`statistics-snapshot.ts`), a janela no `summarize-replication.ts`, o `oee.ts` e o `run.ts` do 6b não deixaram sobrevivente novo.
+- **Os outros 80** são os das rodadas anteriores, já listados como equivalentes ou sem cobertura nas seções de mutação dos sub-planos 4, 5 e 6a.
 
 ## Casos de referência de `log` e `exp` (sub-plano 2)
 

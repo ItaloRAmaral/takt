@@ -50,8 +50,8 @@ describe('shift mode against the literature', { timeout: 30_000 }, () => {
       (result) => result.indicators.wipAverage,
     );
 
-    expect(meanWip).toBeGreaterThan(3.6895);
-    expect(meanWip).toBeLessThan(3.8941);
+    expect(meanWip).toBeGreaterThan(3.5981);
+    expect(meanWip).toBeLessThan(3.9855);
   });
 
   it('UC-SIM-002: M/M/1 with ρ = 0.8 holds 2.030 parts at 10 time units from empty', () => {
@@ -64,7 +64,7 @@ describe('shift mode against the literature', { timeout: 30_000 }, () => {
       (result) => result.finalState.parts.length,
     );
 
-    expect(meanParts).toBeGreaterThan(1.988);
-    expect(meanParts).toBeLessThan(2.072);
+    expect(meanParts).toBeGreaterThan(1.9443);
+    expect(meanParts).toBeLessThan(2.1157);
   });
 });

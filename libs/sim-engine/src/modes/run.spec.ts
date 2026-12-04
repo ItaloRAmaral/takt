@@ -39,7 +39,7 @@ const deadlockingPlant = reworkLoopPlant({
 });
 
 describe('run', () => {
-  it('UC-SIM-002: a run returns the version, generator, seed and mode', () => {
+  it('UC-SIM-002: a run returns the version, generator, seed, mode and a cut of 0 in a shift', () => {
     const plant = makePlant({
       scenarios: [
         makeScenario(),
@@ -62,6 +62,7 @@ describe('run', () => {
       seed: 7,
       replicationCount: 5,
       durationSec: 300,
+      warmupSec: 0,
       replications: [
         { replication: 0 },
         { replication: 1 },
@@ -70,6 +71,41 @@ describe('run', () => {
         { replication: 4 },
       ],
     });
+  });
+
+  it('UC-SIM-002: a steady-state run returns its mode and its cut', () => {
+    const plant = makePlant({
+      scenarios: [
+        makeScenario({
+          mode: 'steadyState',
+          durationSec: 600,
+          warmupMin: 2.5,
+          replicationCount: 5,
+        }),
+      ],
+    });
+
+    const result = run(plant, 'base', options);
+
+    expect(result).toMatchObject({ mode: 'steadyState', warmupSec: 150 });
+  });
+
+  it('RN-SIM-007: a warm-up of 0 gives the indicators of the shift', () => {
+    const steadyLine = makeLinePlant(
+      [makeSource(), makeStation(), makeSink()],
+      makeScenario({
+        mode: 'steadyState',
+        durationSec: 600,
+        warmupMin: 0,
+        replicationCount: 5,
+        seed: 4,
+      }),
+    );
+    const shift = run(randomLine, 'base', options);
+
+    const steadyState = run(steadyLine, 'base', options);
+
+    expect(steadyState.indicators).toEqual(shift.indicators);
   });
 
   it('UC-SIM-002: the log of a run is the log of replication 0', () => {
@@ -199,6 +235,32 @@ describe('run', () => {
       expect(result.warnings).toEqual(warnings);
     },
   );
+
+  it('RN-SIM-011: a steady state does not warn of a loaded bottleneck', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 30, queueCapacity: 10 }),
+        makeFixedStation({ id: 'm1', cycleSec: 10 }),
+        makeFailingStation({
+          id: 'm2',
+          cycleSec: 50,
+          timeToFailureSec: 150,
+          repairSec: 30,
+        }),
+        makeSink(),
+      ],
+      makeScenario({
+        mode: 'steadyState',
+        durationSec: 400,
+        warmupMin: 1,
+        replicationCount: 5,
+      }),
+    );
+
+    const result = run(plant, 'base', options);
+
+    expect(result.warnings).toEqual([]);
+  });
 
   it(
     'RN-SIM-001: two runs of the same plant give identical results',

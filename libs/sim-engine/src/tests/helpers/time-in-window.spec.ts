@@ -13,20 +13,32 @@ const log: LogEvent[] = [
 ];
 
 describe('sumTimeInWindowSec', () => {
-  it('sums each accepted part from its arrival to its exit or the end of the shift', () => {
-    const totalSec = sumTimeInWindowSec(log, ['snk1'], 100);
+  it('sums each accepted part from its arrival to its exit or the end of the window', () => {
+    const totalSec = sumTimeInWindowSec(log, ['snk1'], 0, 100);
 
     expect(totalSec).toBe(80);
   });
 
-  it('a part that never reaches one of the sinks stays until the end of the shift', () => {
-    const totalSec = sumTimeInWindowSec(log, ['snk2'], 100);
+  it('a part that never reaches one of the exits stays until the end of the window', () => {
+    const totalSec = sumTimeInWindowSec(log, ['snk2'], 0, 100);
 
     expect(totalSec).toBe(150);
   });
 
+  it('a part inside at the start of the window counts only its time after the start', () => {
+    const totalSec = sumTimeInWindowSec(log, ['snk1'], 20, 100);
+
+    expect(totalSec).toBe(70);
+  });
+
+  it('a part that left before the start of the window counts nothing', () => {
+    const totalSec = sumTimeInWindowSec(log, ['snk1'], 35, 100);
+
+    expect(totalSec).toBe(60);
+  });
+
   it('throws for a replication that ran without a log', () => {
-    const error = catchError(() => sumTimeInWindowSec(null, ['snk1'], 100));
+    const error = catchError(() => sumTimeInWindowSec(null, ['snk1'], 0, 100));
 
     expect(error).toBeInstanceOf(Error);
   });

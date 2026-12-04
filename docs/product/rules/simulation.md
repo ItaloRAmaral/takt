@@ -2,7 +2,7 @@
 
 > **Resumo.** O motor é determinístico com semente fixa, e a cena 3D só reproduz o que ele calculou. Os indicadores vêm de replicações, com média e intervalo de confiança. O roteamento entre elementos segue regras definidas pelo usuário.
 
-Atualizado em 01/12/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md).
+Atualizado em 02/12/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md).
 
 ### RN-SIM-001: Determinismo
 
@@ -58,12 +58,21 @@ Origem: [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md). Base: [p
 - **Origem:** PDR-0020.
 - **Exemplo:** o professor roda o turno e depois o regime estável para mostrar a diferença entre os dois números.
 - **Quando violada:** `INVALID_PLANT` se "continuar do turno anterior" for escolhido sem estado salvo compatível, ou se o regime estável for escolhido sem aquecimento informado (aceito do assistente ou editado, RN-SIM-009). As duas verificações acontecem ao executar, não na validação da planta, que aceita um regime estável ainda sem aquecimento (decisão do fundador em 04/11/2026).
+  - "Sem aquecimento informado" é o aquecimento vazio (`warmupMin` nulo): `INVALID_PLANT` com `MISSING_WARMUP`. Um aquecimento de 0 é informado e roda, com o corte em 0, como a corrida piloto que mostra o transiente.
+  - O motor converte o aquecimento para segundos inteiros. Se o valor arredondado chegar à duração, a janela ficaria vazia: `INVALID_PLANT` com `INVALID_WARMUP`.
+  - Decisões de 02/12/2026, a partir da [pesquisa do corte do aquecimento](../../research/corte-do-aquecimento-e-testes-em-regime.md), seção 6.
 - **Em aberto:** quando um estado salvo deixa de ser compatível (por exemplo, se a planta mudou).
 
 ### RN-SIM-008: Fim do aquecimento
 
 - **Enunciado:** no modo regime estável, ao fim do aquecimento, todas as estatísticas são zeradas e o estado da fábrica (peças, filas, máquinas) é mantido. Os gráficos marcam o instante do corte e dizem o que foi zerado.
-- **Origem:** PDR-0020.
+  - **Janela:** os indicadores medem [corte, T). Um evento exatamente no corte conta na janela, como nas fatias das séries.
+  - **Contadores** (chegadas, perdas, saídas, refugos, retrabalhos, peças terminadas e defeitos) contam só eventos da janela. A peça refugada depois do corte conta na janela, mesmo que tenha chegado antes.
+  - **Médias no tempo** (WIP, frações de estado, disponibilidade) contam só o tempo da janela, e o estado continua: uma estação em reparo, processando ou bloqueada no corte conta só o tempo depois dele.
+  - **Lead time:** a peça que chega antes do corte e sai depois conta com o tempo inteiro desde a chegada, registrado na saída.
+  - **Séries por intervalo:** vão desde 0, sem zerar, e o resultado traz o instante do corte. Um corte no meio de uma fatia só fica marcado; a fatia não se parte.
+  - **Teto de eventos:** conta a replicação inteira, aquecimento incluído.
+- **Origem:** PDR-0020; janela, lead time e séries: decisões do fundador em 02/12/2026, a partir da [pesquisa do corte do aquecimento](../../research/corte-do-aquecimento-e-testes-em-regime.md), seções 2, 4 e 5.
 - **Exemplo:** o gráfico de WIP mostra uma linha vertical em t = 300 com o rótulo "fim do aquecimento".
 - **Quando violada:** é um invariante do motor.
 
@@ -161,7 +170,7 @@ Origem: [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md). Base: [pesquisa
 
 ### RN-SIM-020: OEE e gargalo
 
-- **Enunciado:** o OEE de cada estação é D × P × Q, no turno de duração T:
+- **Enunciado:** o OEE de cada estação é D × P × Q, na janela medida, de comprimento T: o turno inteiro, ou [corte, T) no regime estável (RN-SIM-008):
   - **disponibilidade** D = (T − tempo em reparo) / T;
   - **desempenho** P = tempo de ciclo ideal × peças terminadas / (T − tempo em reparo), sem teto em 1: faminto e bloqueado viram perda de desempenho;
   - **qualidade** Q = peças terminadas sem defeito / peças terminadas na estação: a peça mandada ao retrabalho conta como perda onde o defeito ocorreu (qualidade de primeira passagem);

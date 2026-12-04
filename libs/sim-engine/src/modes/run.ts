@@ -23,11 +23,14 @@ export const SHIFT_LOAD_WARNING_RATIO = 0.85;
 /**
  * Runs every replication of a scenario, from 0 to N − 1, and summarizes
  * them: each indicator as a mean with its 95% interval (RN-SIM-003), the
- * bottleneck across replications (RN-SIM-020) and the warning of a loaded
- * bottleneck (RN-SIM-011). Only replication 0 records the log.
+ * bottleneck across replications (RN-SIM-020) and, in a shift, the warning
+ * of a loaded bottleneck (RN-SIM-011). In the steady state, the indicators
+ * count only the window after the warm-up (RN-SIM-008). Only replication 0
+ * records the log.
  *
  * @param plant - A plant accepted by `validatePlant`.
- * @param scenarioId - One of the plant's scenarios, in the shift mode.
+ * @param scenarioId - One of the plant's scenarios, in the shift or the
+ *   steady-state mode.
  * @param options - The safety limits and whether to record the log.
  * @returns The estimates, every replication and what reproduces the result.
  * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` as soon as a limit
@@ -99,6 +102,7 @@ export function run(
     seed: scenario.seed,
     replicationCount: scenario.replicationCount,
     durationSec: compiled.durationSec,
+    warmupSec: compiled.warmupSec,
     indicators,
     series,
     replications: completed.map(
@@ -110,7 +114,7 @@ export function run(
       }),
     ),
     log: itemAt(completed, 0).log,
-    warnings: warningsOf(indicators),
+    warnings: scenario.mode === 'shift' ? warningsOf(indicators) : [],
   };
 }
 

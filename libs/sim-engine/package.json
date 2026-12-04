@@ -1,6 +1,6 @@
 {
   "name": "@takt/sim-engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
@@ -22,6 +22,9 @@
     "targets": {
       "mutate": {
         "command": "stryker run libs/sim-engine/stryker.config.mjs"
+      },
+      "test-long": {
+        "command": "vitest run --config libs/sim-engine/vitest.long.config.mts"
       },
       "measure-math": {
         "command": "vitest run --config libs/sim-engine/vitest.measure.config.mts"

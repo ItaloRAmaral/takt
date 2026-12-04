@@ -1,10 +1,11 @@
-/** The OEE of one station over a shift and its three factors (RN-SIM-020). */
+/** The OEE of one station over a window and its three factors (RN-SIM-020). */
 export interface StationOee {
-  /** The share of the shift not under repair. */
+  /** The share of the window not under repair. */
   readonly availability: number;
   /**
    * The ideal cycle times the finished parts over the time not under repair,
-   * with no ceiling at 1; `null` when the station was under repair all shift.
+   * with no ceiling at 1; `null` when the station was under repair the
+   * whole window.
    */
   readonly performance: number | null;
   /**
@@ -17,35 +18,36 @@ export interface StationOee {
 }
 
 /**
- * Measures the OEE of a station over a shift (RN-SIM-020). The OEE comes
- * from its closed form, ideal cycle × good parts / shift, which equals the
- * product of the three factors and never divides by 0.
+ * Measures the OEE of a station over a window (RN-SIM-020): the whole shift,
+ * or the time after the warm-up. The OEE comes from its closed form, ideal
+ * cycle × good parts / window, which equals the product of the three factors
+ * and never divides by 0.
  *
- * @param fields - The shift length, the time under repair, the finished and
+ * @param fields - The window length, the time under repair, the finished and
  *   defective parts and the ideal cycle, in seconds.
  * @returns The three factors and the OEE.
  *
  * @example
- * computeOee({ durationSec: 400, downSec: 60, finishCount: 2, defectCount: 0, idealCycleSec: 80 }); // oee 0.4
+ * computeOee({ windowSec: 400, downSec: 60, finishCount: 2, defectCount: 0, idealCycleSec: 80 }); // oee 0.4
  */
 export function computeOee(fields: {
-  readonly durationSec: number;
+  readonly windowSec: number;
   readonly downSec: number;
   readonly finishCount: number;
   readonly defectCount: number;
   readonly idealCycleSec: number;
 }): StationOee {
-  const { durationSec, downSec, finishCount, defectCount, idealCycleSec } =
+  const { windowSec, downSec, finishCount, defectCount, idealCycleSec } =
     fields;
-  const availableSec = durationSec - downSec;
+  const availableSec = windowSec - downSec;
   const goodCount = finishCount - defectCount;
 
   return {
-    availability: availableSec / durationSec,
+    availability: availableSec / windowSec,
     performance:
       availableSec === 0 ? null : (idealCycleSec * finishCount) / availableSec,
     quality: finishCount === 0 ? null : goodCount / finishCount,
-    oee: (idealCycleSec * goodCount) / durationSec,
+    oee: (idealCycleSec * goodCount) / windowSec,
   };
 }
 
