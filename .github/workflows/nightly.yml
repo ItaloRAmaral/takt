@@ -44,3 +44,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t test --coverage
       - run: pnpm nx run sim-engine:mutate
+      - run: pnpm nx run sim-engine:test-long

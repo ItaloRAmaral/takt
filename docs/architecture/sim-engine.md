@@ -2,7 +2,7 @@
 
 > **Resumo.** Como o motor é construído hoje. O motor é um núcleo funcional em TypeScript puro, sem React, Three.js nem DOM, que roda num Web Worker do `takt-web-app`. O porquê está no [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) e no [ADR-0013](../adr/0013-erros-esperados.md); o plano que o constrói é o [roteiro do motor](../plans/2026-11-04-roteiro-motor.md). Este documento cresce a cada sub-plano.
 
-Atualizado em 03/12/2026 (sub-plano 6b, tarefa 6: as faixas da literatura no turno passam para z = 3,5 e 4). Antes: 03/12/2026 (sub-plano 6b, tarefa 5: as propriedades do corte e a LL.2 na janela). Antes: 03/12/2026 (sub-plano 6b, tarefa 4: o `run` no regime estável, com `warmupSec` no resultado, o aviso da carga do gargalo só no turno e a versão 0.2.0). Antes: 02/12/2026 (sub-plano 6b, tarefa 3: os indicadores de uma replicação medem só a janela depois do aquecimento, pela fotografia das estatísticas no corte). Antes: 02/12/2026 (sub-plano 6b, tarefa 2: a compilação aceita o regime estável, com o aquecimento em segundos inteiros, `MISSING_WARMUP` e `INVALID_WARMUP`). Antes: 01/12/2026 (sub-plano 6a concluído: a função pública `run` no modo turno, com N replicações, média e IC pela t, gargalo entre replicações, aviso da carga do gargalo, `PLANT_DEADLOCK`, versão do motor e resultado fixo). Antes: 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
+Atualizado em 04/12/2026 (sub-plano 6b concluído: os testes do regime, os longos no CI noturno e a mutação). Antes: 03/12/2026 (sub-plano 6b, tarefa 6: as faixas da literatura no turno passam para z = 3,5 e 4). Antes: 03/12/2026 (sub-plano 6b, tarefa 5: as propriedades do corte e a LL.2 na janela). Antes: 03/12/2026 (sub-plano 6b, tarefa 4: o `run` no regime estável, com `warmupSec` no resultado, o aviso da carga do gargalo só no turno e a versão 0.2.0). Antes: 02/12/2026 (sub-plano 6b, tarefa 3: os indicadores de uma replicação medem só a janela depois do aquecimento, pela fotografia das estatísticas no corte). Antes: 02/12/2026 (sub-plano 6b, tarefa 2: a compilação aceita o regime estável, com o aquecimento em segundos inteiros, `MISSING_WARMUP` e `INVALID_WARMUP`). Antes: 01/12/2026 (sub-plano 6a concluído: a função pública `run` no modo turno, com N replicações, média e IC pela t, gargalo entre replicações, aviso da carga do gargalo, `PLANT_DEADLOCK`, versão do motor e resultado fixo). Antes: 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
 
 ## Estrutura
 
@@ -690,6 +690,30 @@ Rodada completa em 01/12/2026 (`pnpm nx run sim-engine:mutate`, **79 min**, `con
 - **Resultado:** `RunResult.warmupSec`, 0 no turno. O aviso `HIGH_BOTTLENECK_LOAD` (RN-SIM-011) só existe no turno.
 - **Propriedades** (`properties.spec.ts`, `arbitraryPlant`, corte sorteado de 0 a 59 min, `seed: 42`, `numRuns: 100`): o corte não muda log, séries nem estado final em relação ao turno com a mesma semente; e a LL.2 vale na janela, com `sumTimeInWindowSec` desde o corte igual a `wipAverage × (3600 − corte)`, com diferença de até 10⁻⁹ · max(1, área) (o erro relativo dividiria por 0 numa janela sem peças).
 - **Versão:** 0.2.0, porque o resultado ganhou o campo `warmupSec`; o resultado fixo passou a ser o par [turno, regime estável] (ver "Versão do motor e resultado fixo").
+
+## Testes do sub-plano 6b
+
+- **Compilação** (`compile-plant.spec.ts`): regime estável sem aquecimento (`MISSING_WARMUP`) e com aquecimento que arredonda até a duração (`INVALID_WARMUP`) não rodam; o turno compila um corte de 0.
+- **Janela** (`warm-up.spec.ts`, RN-SIM-008, plantas de tempos fixos com valores calculados à mão): indicadores só da janela; peça que cruza o corte com o lead time inteiro; evento no corte conta na janela; estação parada, bloqueada ou sem evento depois do corte; perdas dos dois lados; defeitos, retrabalhos e refugos de peça que chegou antes do corte; uma janela por fonte e estação; o teto de eventos conta o aquecimento.
+- **`run`** (`run.spec.ts`): metadados com o modo e o corte (0 no turno); aquecimento de 0 dá os indicadores do turno; nenhum aviso da carga do gargalo fora do turno.
+- **Propriedades** (`properties.spec.ts`): ver "Regime estável".
+- **Resultado fixo** (`golden-run.spec.ts`): o par [turno, regime estável] na versão 0.2.0.
+- **Literatura em regime no CI de PR** (`literature-steady-state.spec.ts`, semente 42, faixas de cerca de 4 erros-padrão da [pesquisa do corte do aquecimento e dos testes em regime](../research/corte-do-aquecimento-e-testes-em-regime.md), seção 7; medidos em 03/12/2026):
+  - M/M/1 com ρ = 0,8 (chegadas de média 75 s, serviço de média 60 s, fila de 10.000; N = 10, aquecimento de 500 min, 510.000 s): L em 4 ± 0,6 (medido 4,0738), W em 300 ± 45 s (306,3) e ocupação em 0,8 ± 0,02 (0,7988); Little entre as médias dentro de 1% (0,12%);
+  - disponibilidade (fonte fixa de 55 s, fila de 1.000, estação fixa de 60 s com falha exponencial de média 240 min e reparo de média 15 min; N = 10, aquecimento de 100 min, 1.506.000 s): a estação nunca fica faminta, a disponibilidade fica em 240/255 ± 0,01 (0,94162) e a vazão em 60 × 240/255 ± 0,6 por hora (56,496);
+  - linha em série de 40, 60 e 50 s e três estações paralelas de 90 s, com tempos fixos: valores exatos (vazão de 60 e 120 por hora, meia-largura 0, ocupações 2/3, 1 e 5/6, gargalo na estação de 60 s).
+- **Literatura longa no CI noturno** (`literature-steady-state.long.spec.ts`, alvo `sim-engine:test-long`, ver [workspace.md](workspace.md#testes-cobertura-e-mutação)):
+  - M/M/1 com N = 20 e 2.190.000 s: L em 4 ± 0,2 (medido 3,9796) e W em 300 ± 15 s (298,4);
+  - cobertura do IC da disponibilidade em 200 sementes (1 a 200), pelo helper `countCoveringSeeds`: pelo menos 177 intervalos contêm 240/255 (medido: 193, com 2 abaixo e 5 acima). O 177 é estimativa do planejamento: com cobertura de 0,95, a binomial com 200 fica abaixo de 177 com chance de 7 × 10⁻⁵.
+- **Faixas do turno:** passaram para z = 3,5 e 4 (ver "Testes do sub-plano 6a").
+
+## Mutação (sub-plano 6b)
+
+Rodada completa em 04/12/2026 (`stryker run libs/sim-engine/stryker.config.mjs`, o comando do alvo `mutate`, **84 min**, `concurrency: 4`): **94,02%** no motor (1.335 mortos, 48 por tempo esgotado, 82 sobreviventes e 6 sem cobertura, sobre 2.154 mutantes), acima do corte de 80%. O teste inicial rodou 537 testes; ficam de fora da mutação os quatro specs listados em [workspace.md](workspace.md#testes-cobertura-e-mutação) e os specs longos.
+
+- **Duração:** 84 min, contra 79 no 6a; o planejamento estimava cerca de 10 min a mais pelas propriedades do corte.
+- **Sobreviventes nas linhas do 6b** (2, equivalentes): as mensagens de erro do `compile-plant.ts` para o modo continuar (que trocou a do 6a, já equivalente) e para o aquecimento que não roda (`MISSING_WARMUP`, `INVALID_WARMUP`), trocadas por texto vazio: os testes conferem o `code` e os `issues`, nunca a mensagem (ADR-0009). A fotografia das estatísticas (`statistics-snapshot.ts`), a janela no `summarize-replication.ts`, o `oee.ts` e o `run.ts` do 6b não deixaram sobrevivente novo.
+- **Os outros 80** são os das rodadas anteriores, já listados como equivalentes ou sem cobertura nas seções de mutação dos sub-planos 4, 5 e 6a.
 
 ## Casos de referência de `log` e `exp` (sub-plano 2)
 

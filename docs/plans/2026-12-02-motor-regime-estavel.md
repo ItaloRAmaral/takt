@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Aprovado (02/12/2026) |
+| Status | Concluído (04/12/2026) |
 | Data | 02/12/2026 |
 | Pedido | "mergeado, pode prosseguir" (02/12/2026), para a linha 6b do roteiro: "Modos continuar e regime estável no `run` (UC-SIM-002 completo), com o aviso da RN-SIM-011 só no modo turno". O usuário dividiu o 6b em 6b (este plano, regime estável) e 6c (continuar), autorizou a pesquisa ("concordo, divide em 6b e 6c e pode pesquisar") e aceitou as três recomendações dela ("concordo com as 3 recomendações, pode escrever o plano") |
 | Contexto | [Roteiro](2026-11-04-roteiro-motor.md) (linha 6b e pendências do 6b); [UC-SIM-002](../product/use-cases/uc-sim-002-executar-simulacao.md) passos 3, 5 e 7 e extensões 1b e 7a; [RN-SIM-007, 008 e 011](../product/rules/simulation.md); [códigos](../product/rules/README.md); [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md); [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) itens 7 a 10; [ADR-0013](../adr/0013-erros-esperados.md); [ADR-0009](../adr/0009-estrategia-de-testes.md); [ADR-0014](../adr/0014-log-e-exp-proprios-no-motor.md); [pesquisa do corte do aquecimento e dos testes em regime](../research/corte-do-aquecimento-e-testes-em-regime.md); [pesquisa sobre aquecimento](../research/aquecimento-em-simulacao-didatica.md); [pesquisa da literatura do motor](../research/literatura-do-motor.md); [`simulation.md`](../product/simulation.md); [`sim-engine.md`](../architecture/sim-engine.md); [`workspace.md`](../architecture/workspace.md); [`code-style.md`](../architecture/code-style.md) seções 3, 5, 7 e 10 |
@@ -368,23 +368,34 @@ Todos os casos usam `run` com semente 42 e as faixas da pesquisa (seção 7), a 
 **Interfaces:**
 - Produz: o alvo `sim-engine:test-long` (`vitest run --config libs/sim-engine/vitest.long.config.mts`), que roda só os `src/**/*.long.spec.ts`, sem limiar de cobertura.
 
-- [ ] **Passo 1: testes.**
+- [x] **Passo 1: testes.**
   - **M/M/1 precisa:** a planta da tarefa 6, N = 20, aquecimento 500 min, duração 36.500 min (2.190.000 s, abaixo do teto de duração dos testes, 2.592.000 s): `wipAverage.mean` em 4 ± 0,2 e `leadTimeAverageSec.mean` em 300 ± 15.
   - **Cobertura do IC:** a planta da disponibilidade da tarefa 6, sementes de 1 a 200: em pelo menos 177 delas, `oee.availability` tem `mean − halfWidth ≤ 240/255 ≤ mean + halfWidth`. O 177 é estimativa: com a cobertura nominal (0,95), a binomial com 200 fica abaixo de 177 com chance de 7×10⁻⁵ (calculado no planejamento); com a medida na pesquisa (0,953), 3×10⁻⁵. A contagem fica num helper, `countCoveringSeeds(seeds: readonly number[], target: number, estimateOf: (seed: number) => Estimate): number`, em `src/tests/helpers/count-covering-seeds.ts`, com spec próprio (sem lógica no teste, ADR-0009). O tempo do teste é medido no passo 3; se passar de 10 min sem cobertura, o número de sementes vai ao usuário.
-- [ ] **Passo 2: configuração.**
+- [x] **Passo 2: configuração.**
   - `vitest.config.mts` exclui `**/*.long.spec.ts` (com o `configDefaults.exclude`);
   - `vitest.long.config.mts` define `testTimeout` em 2× o tempo medido do teste mais lento no passo 3, arredondado para cima ao minuto (o padrão de 5 s do Vitest derrubaria os dois);
   - `vitest.long.config.mts` monta o `test` a partir do da base, trocando `include` por `src/**/*.long.spec.ts` e `exclude` por `configDefaults.exclude`, sem `coverage`. Não usa `mergeConfig` para o `exclude`: **palpite a conferir no passo 3**, o `mergeConfig` concatena listas, e o `exclude` da base excluiria os próprios specs longos;
   - `package.json` ganha o alvo `test-long`;
   - `nightly.yml` ganha `- run: pnpm nx run sim-engine:test-long` depois do `test --coverage`.
-- [ ] **Passo 3: rodar.** `pnpm nx test sim-engine` não lista o spec longo; `pnpm nx run sim-engine:test-long` roda só ele e passa; o *dry run* da mutação (`pnpm exec stryker run libs/sim-engine/stryker.config.mjs --dryRunOnly`) não o lista. Medir o tempo e anotá-lo em `workspace.md`.
-- [ ] **Passo 4: verificação final.** `pnpm nx run-many -t lint typecheck test`, `pnpm nx test sim-engine --coverage` (90%), `pnpm nx run sim-engine:mutate` (80%, com os sobreviventes novos lidos um a um) e `pnpm exec prettier --check .`.
-- [ ] **Passo 5: docs.**
+- [x] **Passo 3: rodar.** `pnpm nx test sim-engine` não lista o spec longo; `pnpm nx run sim-engine:test-long` roda só ele e passa; o *dry run* da mutação (`pnpm exec stryker run libs/sim-engine/stryker.config.mjs --dryRunOnly`) não o lista. Medir o tempo e anotá-lo em `workspace.md`.
+- [x] **Passo 4: verificação final.** `pnpm nx run-many -t lint typecheck test`, `pnpm nx test sim-engine --coverage` (90%), `pnpm nx run sim-engine:mutate` (80%, com os sobreviventes novos lidos um a um) e `pnpm exec prettier --check .`.
+- [x] **Passo 5: docs.**
   - `CLAUDE.md`, "Commands": a linha `pnpm nx run sim-engine:test-long`;
   - `workspace.md`: o alvo, o padrão `.long.spec.ts` e o passo do noturno;
   - `sim-engine.md`: "Testes do sub-plano 6b" e a mutação (as faixas novas do turno, em "Testes do sub-plano 6a", já entraram na tarefa 6);
   - roteiro: 6b "Concluído";
   - README dos planos e este plano: "Concluído", com as diferenças na execução.
+
+**Diferenças na execução (03/12/2026):**
+- **Valores medidos** (sonda temporária, apagada depois): M/M/1 com L = 3,9796 (meia-largura 0,118) e W = 298,4 s (7,9); cobertura do IC da disponibilidade em 193 das 200 sementes (96,5%), com 2 intervalos abaixo de 240/255 e 5 acima.
+- **Tempo:** o alvo `test-long` levou 4 min 31 s; o teste mais lento, a cobertura, 265 s, abaixo dos 10 min do passo 1. O `testTimeout` ficou em 9 min (2 × 265 s = 530 s, arredondado para cima ao minuto). Estimativa: o `ubuntu-latest` (4 vCPUs) pode ser mais lento que a máquina do fundador, e a margem acaba se ele for 2,04 vezes mais lento por núcleo. Como o noturno sempre faz checkout da `main`, a medida só sai depois do merge: **passo pós-merge:** disparar o noturno à mão (`workflow_dispatch`) e ler o tempo do teste da cobertura; acima de cerca de 70% dos 9 min, ajustar o `testTimeout` num PR pequeno.
+- **Palpite do `mergeConfig` confirmado:** na tarefa 5, a config temporária com `mergeConfig` concatenou o `include` e rodou 544 testes; por isso o `vitest.long.config.mts` monta o `test` à mão.
+- **Sem `coverage`:** o config copia o `test` da base inteiro, com o `coverage`, e troca `include`, `exclude` e `testTimeout`. O `coverage` herdado só vale com `--coverage`, que o alvo não passa. Tirá-lo exigiria uma desestruturação com variável sem uso, que o lint recusa, ou copiar campo a campo, que se afastaria da base sem aviso.
+- **Ordem no noturno:** o `test-long` roda depois do `mutate`, e não logo depois do `test --coverage`: os passos param na primeira falha, e um estouro do tempo-limite tiraria o sinal da mutação a cada noite. O job continua falhando se o `test-long` falhar.
+- **`tsconfig.spec.json`:** fora da lista de arquivos, ganhou o `vitest.long.config.mts` no `include`, como os outros configs, para o typecheck.
+- **Plantas repetidas:** o spec longo tem as próprias funções da planta do M/M/1 e da disponibilidade, que recebem o cenário, em vez de compartilhá-las com o spec do PR; um helper compartilhado exigiria spec próprio para duas plantas de teste.
+- **Helper `countCoveringSeeds`:** test-first (falhou pela falta do módulo, depois passou). A tabela do spec tem as duas pontas do intervalo exatamente no alvo, um intervalo acima, um abaixo, um sem meia-largura e um sem média.
+- **Mutação:** o *dry run* rodou 537 testes (os 535 da tarefa 6 mais os 2 do helper), sem o spec longo. A rodada completa foi interrompida em 03/12/2026 a pedido do usuário (máquina ocupada) e refeita em 04/12/2026: 94,02% em 84 min (estimativa do planejamento: cerca de 10 min a mais que os 79 do 6a; foram 5), com 2 sobreviventes nas linhas do 6b, ambos mensagens de erro do `compile-plant.ts` (equivalentes; ver `sim-engine.md`, "Mutação (sub-plano 6b)"). Rodada pela Stryker direto, o mesmo comando do alvo `mutate`, para o progresso aparecer no terminal.
 
 **Commit sugerido:** `test(sim-engine): run the long steady-state tests in the nightly CI` (e `docs: close sub-plan 6b` para as docs, se o usuário preferir separar).
 

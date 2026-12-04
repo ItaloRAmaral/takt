@@ -23,6 +23,9 @@
       "mutate": {
         "command": "stryker run libs/sim-engine/stryker.config.mjs"
       },
+      "test-long": {
+        "command": "vitest run --config libs/sim-engine/vitest.long.config.mts"
+      },
       "measure-math": {
         "command": "vitest run --config libs/sim-engine/vitest.measure.config.mts"
       }
