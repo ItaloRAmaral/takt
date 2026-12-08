@@ -2,6 +2,7 @@ import type { Plant } from '@takt/plant-schema';
 import { itemAt } from '../collections/item-at.js';
 import { SimulationError } from '../errors/simulation-error.js';
 import { compilePlant } from '../model/compile-plant.js';
+import { describeStructure } from '../model/describe-structure.js';
 import type {
   CompletedReplication,
   DeadlockedReplication,
@@ -26,7 +27,8 @@ export const SHIFT_LOAD_WARNING_RATIO = 0.85;
  * bottleneck across replications (RN-SIM-020) and, in a shift, the warning
  * of a loaded bottleneck (RN-SIM-011). In the steady state, the indicators
  * count only the window after the warm-up (RN-SIM-008). Only replication 0
- * records the log.
+ * records the log. Every result carries the state of each replication at
+ * its end, which the continue mode resumes (RN-SIM-007).
  *
  * @param plant - A plant accepted by `validatePlant`.
  * @param scenarioId - One of the plant's scenarios, in the shift or the
@@ -101,6 +103,7 @@ export function run(
     mode: scenario.mode,
     seed: scenario.seed,
     replicationCount: scenario.replicationCount,
+    startSec: compiled.startSec,
     durationSec: compiled.durationSec,
     warmupSec: compiled.warmupSec,
     indicators,
@@ -115,6 +118,13 @@ export function run(
     ),
     log: itemAt(completed, 0).log,
     warnings: scenario.mode === 'shift' ? warningsOf(indicators) : [],
+    savedState: {
+      engineVersion: ENGINE_VERSION,
+      seed: scenario.seed,
+      endSec: compiled.endSec,
+      structure: describeStructure(plant),
+      replications: completed.map(({ saved }) => saved),
+    },
   };
 }
 

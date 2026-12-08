@@ -90,6 +90,31 @@ describe('run', () => {
     expect(result).toMatchObject({ mode: 'steadyState', warmupSec: 150 });
   });
 
+  it('UC-SIM-002: a run returns its start and the state it saved', () => {
+    const result = run(randomLine, 'base', options);
+
+    expect(result).toMatchObject({
+      startSec: 0,
+      savedState: {
+        engineVersion: ENGINE_VERSION,
+        seed: 4,
+        endSec: 600,
+        structure: {
+          elements: [
+            { id: 'src1', type: 'production.source' },
+            { id: 'm1', type: 'production.station' },
+            { id: 'snk1', type: 'production.sink' },
+          ],
+          connections: [
+            { from: 'src1', to: 'm1' },
+            { from: 'm1', to: 'snk1' },
+          ],
+        },
+      },
+    });
+    expect(result.savedState.replications).toHaveLength(5);
+  });
+
   it('RN-SIM-007: a warm-up of 0 gives the indicators of the shift', () => {
     const steadyLine = makeLinePlant(
       [makeSource(), makeStation(), makeSink()],

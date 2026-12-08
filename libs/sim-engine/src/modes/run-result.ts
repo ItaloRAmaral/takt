@@ -4,6 +4,7 @@ import type {
   LogEvent,
   ReplicationIndicators,
 } from '../replication/replication-result.js';
+import type { SavedState } from '../replication/saved-state.js';
 import type { BottleneckSummary } from '../stats/bottleneck-summary.js';
 import type { Estimate } from '../stats/estimate.js';
 import type { SeriesSlice } from '../stats/series.js';
@@ -139,6 +140,11 @@ export interface RunResult {
   readonly seed: number;
   /** How many replications ran. */
   readonly replicationCount: number;
+  /**
+   * When each replication started on the absolute clock, in seconds: 0 when
+   * it started empty (RN-SIM-007).
+   */
+  readonly startSec: number;
   /** How long each replication ran, in seconds. */
   readonly durationSec: number;
   /**
@@ -156,4 +162,6 @@ export interface RunResult {
   readonly log: readonly LogEvent[] | null;
   /** The warnings of the result. */
   readonly warnings: readonly RunWarning[];
+  /** The state of each replication at its end, which the continue mode resumes (RN-SIM-007). */
+  readonly savedState: SavedState;
 }

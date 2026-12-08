@@ -3,4 +3,4 @@
  * `package.json`, recorded in every result (RN-SIM-001). A different result
  * for the same plant, scenario and seed requires a new version.
  */
-export const ENGINE_VERSION = '0.2.0';
+export const ENGINE_VERSION = '0.3.0';

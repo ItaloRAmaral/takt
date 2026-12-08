@@ -17,6 +17,7 @@ import type {
   CompiledPlant,
   CompiledRouting,
 } from './compiled-plant.js';
+import { streamKeyOf } from './stream-key.js';
 import { toVariability } from './to-variability.js';
 
 /**
@@ -171,7 +172,10 @@ function compileElement(
         ...base,
         interarrival: toVariability(element.params.interarrival),
         queueCapacity: element.params.queueCapacity,
-        streamStart: streamStartOf(graph, `${element.id}:interarrival`),
+        streamStart: streamStartOf(
+          graph,
+          streamKeyOf(element.id, 'interarrival'),
+        ),
         routing: compileRouting(element, graph),
       };
 
@@ -180,10 +184,13 @@ function compileElement(
         kind: 'station',
         ...base,
         cycle: toVariability(element.params.cycle),
-        streamStart: streamStartOf(graph, `${element.id}:cycle`),
+        streamStart: streamStartOf(graph, streamKeyOf(element.id, 'cycle')),
         idealCycleSec: element.params.idealCycleSec,
         defectRate: element.params.defectRate,
-        defectStreamStart: streamStartOf(graph, `${element.id}:defect`),
+        defectStreamStart: streamStartOf(
+          graph,
+          streamKeyOf(element.id, 'defect'),
+        ),
         failure: compileFailure(element.id, element.params.failure, graph),
         inputIndices: inputsOf(element, graph),
         routing: compileRouting(element, graph),
@@ -234,8 +241,8 @@ function compileFailure(
   return {
     timeToFailure: toVariability(failure.timeToFailure),
     repairTime: toVariability(failure.repairTime),
-    failureStreamStart: streamStartOf(graph, `${id}:failure`),
-    repairStreamStart: streamStartOf(graph, `${id}:repair`),
+    failureStreamStart: streamStartOf(graph, streamKeyOf(id, 'failure')),
+    repairStreamStart: streamStartOf(graph, streamKeyOf(id, 'repair')),
   };
 }
 
@@ -272,7 +279,7 @@ function compileRouting(element: RoutedElement, graph: Graph): CompiledRouting {
         cumulativePct: runningSums(
           routing.shares.map(({ sharePct }) => sharePct),
         ),
-        streamStart: streamStartOf(graph, `${element.id}:routing`),
+        streamStart: streamStartOf(graph, streamKeyOf(element.id, 'routing')),
       };
 
     case 'shortestQueue':
@@ -424,20 +431,23 @@ function timesOf(element: PlantElement): TimeField[] {
 function streamKeysOf(element: PlantElement): string[] {
   const routingKeys =
     'routing' in element && element.routing?.rule === 'byPercentage'
-      ? [`${element.id}:routing`]
+      ? [streamKeyOf(element.id, 'routing')]
       : [];
 
   switch (element.type) {
     case 'production.source':
-      return [`${element.id}:interarrival`, ...routingKeys];
+      return [streamKeyOf(element.id, 'interarrival'), ...routingKeys];
 
     case 'production.station':
       return [
-        `${element.id}:cycle`,
-        `${element.id}:defect`,
+        streamKeyOf(element.id, 'cycle'),
+        streamKeyOf(element.id, 'defect'),
         ...(element.params.failure === null
           ? []
-          : [`${element.id}:failure`, `${element.id}:repair`]),
+          : [
+              streamKeyOf(element.id, 'failure'),
+              streamKeyOf(element.id, 'repair'),
+            ]),
         ...routingKeys,
       ];
 

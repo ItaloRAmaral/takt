@@ -21,6 +21,7 @@ import { acceptsHead, hasRoom, moveParts } from './move-parts.js';
 import type { ReplicationResult } from './replication-result.js';
 import { UNDECIDED } from './routing.js';
 import type { RunOptions } from './run-options.js';
+import { saveReplication } from './save-replication.js';
 import {
   takeStatisticsSnapshot,
   type StatisticsSnapshot,
@@ -143,6 +144,7 @@ export function simulateReplication(
     series: summarizeSeries(run.series),
     finalState: describeFinalState(run),
     log: run.log,
+    saved: saveReplication(run),
   };
 }
 

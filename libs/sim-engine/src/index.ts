@@ -33,6 +33,16 @@ export type {
   StationStatus,
 } from './replication/replication-result.js';
 export type {
+  SavedElement,
+  SavedEvent,
+  SavedPart,
+  SavedReplication,
+  SavedState,
+  SavedStream,
+  SavedStructure,
+  SavedTimeWeightedValue,
+} from './replication/saved-state.js';
+export type {
   RunOptions,
   SimulationLimit,
   SimulationLimits,

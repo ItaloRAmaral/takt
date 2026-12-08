@@ -305,7 +305,7 @@ Nenhuma.
   - **Resultado:** `RunResult.startSec: number` e `RunResult.savedState: SavedState`.
   - **Versão:** `ENGINE_VERSION = '0.3.0'`.
 
-- [ ] **Passo 1: testes que falham.**
+- [x] **Passo 1: testes que falham.**
   - **`stream-key.spec.ts`:** a tabela `streamKeyOf('m1', 'cycle')` → `'m1:cycle'`, uma linha por propósito. A compilação existente continua achando as mesmas sequências: os testes de `compile-plant.spec.ts` não mudam.
   - **`describe-structure.spec.ts`:** `describeStructure` da `fullPlant` dá o `id` e o `type` de cada elemento e o `from` e o `to` de cada conexão, na ordem do documento.
   - **`save-replication.spec.ts`**, com a linha determinística de 28.800 s, pelo `run(plant, 'base', options).savedState.replications[0]`:
@@ -319,15 +319,27 @@ Nenhuma.
     Os instantes vêm da pesquisa (seção 8). A ordem vem do laço da replicação (`arrive` agenda a próxima chegada; `moveParts` roda depois dos eventos do instante).
   - **`run.spec.ts`:** `UC-SIM-002: a run returns its start and the state it saved`. No turno, `startSec` é 0, e `savedState` traz `engineVersion` `'0.3.0'`, a semente do cenário, `endSec` igual à duração, a estrutura da planta e N replicações.
   - **`golden-run.spec.ts`:** o par [turno, regime estável] na entrada nova `0.3.0`.
-- [ ] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA porque `saveReplication`, `describeStructure` e os campos do resultado não existem.
-- [ ] **Passo 3: implementar.**
+- [x] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA porque `saveReplication`, `describeStructure` e os campos do resultado não existem.
+- [x] **Passo 3: implementar.**
   - **Eventos:** `saveReplication` lê os encaixes agendados (`positions[slot] !== -1`) e os ordena pela sequência. Cada um é guardado com o `kind` e o `elementIndex` do encaixe.
   - **Sequências:** a chave de cada encaixe sorteado vem de `streamKeyOf`. A de chegada é `interarrival`, a de fim de processamento é `cycle`, e as de falha e reparo têm o próprio nome. As sequências de roteamento e defeito vêm dos mapas.
   - **Valores:** os vetores por elemento vão por cópia. `Infinity` em `availableSinceSec` vira `null`.
   - **Onde roda:** `simulateReplication` chama `saveReplication` só na replicação completa.
   - **Resultado:** o `run` devolve `startSec: compiled.startSec` e `savedState: { engineVersion: ENGINE_VERSION, seed, endSec: compiled.endSec, structure: describeStructure(plant), replications: completed.map(({ saved }) => saved) }`.
   - **Versão:** sobe o `package.json` e o `ENGINE_VERSION` e acrescenta a entrada `0.3.0` ao `GOLDEN_RUNS`, sem mexer nas outras (`sim-engine.md`, "Quando o resultado muda de propósito").
-- [ ] **Passo 4: rodar e ver passar.** `pnpm nx test sim-engine --coverage` · Esperado: PASSA.
+- [x] **Passo 4: rodar e ver passar.** `pnpm nx test sim-engine --coverage` · Esperado: PASSA.
+
+**Diferenças na execução (08/12/2026):**
+- **Replicações nos testes:** o esquema exige pelo menos 5. O teste do estado salvo da linha determinística roda 5 replicações, todas iguais, e confere a `replications[0]`. O teste do JSON roda a `fullPlant` em 1 h com 5 replicações.
+- **Versão no `run.spec.ts`:** o teste compara `savedState.engineVersion` com `ENGINE_VERSION`, como o teste existente da versão do resultado, em vez do literal `'0.3.0'`. A troca de versão já é coberta pelo resultado fixo.
+- **Nomes dos campos** (o plano só listava o conteúdo):
+  - `SavedElement` usa `partIds`, `availableSinceSec`, `decidedPartId`, `down`, `pausedRemainingSec`, `beltRunning`, `beltSec`, `beltSinceSec`, `entryOpen`, `lastEntryBeltSec`, `transitSec` e `spacingSec` (`null` fora da esteira), `arrivalCount`, `lostCount`, `finishCount`, `defectCount` e `statusClock`;
+  - `SavedPart` usa `partId`, `arrivalSec`, `entrySec`, `entryBeltSec`, `destination` e `reworkCount`;
+  - as contagens do `SavedReplication` ficam soltas (`exitCount`, `leadTimeSumSec`, `scrapCount`, `reworkCount`), sem um objeto `counts`.
+- **Ordem guardada:**
+  - as sequências vão na ordem dos encaixes sorteados, depois as de defeito e as de roteamento, por elemento;
+  - as peças vão por número.
+- **Resultado fixo:** a entrada `0.3.0` do par é `fa53985c3c98edb8`. A tarefa 5 a troca pela do trio.
 
 **Commit sugerido:** `feat(sim-engine): save the state of each replication and return it in every result`.
 
