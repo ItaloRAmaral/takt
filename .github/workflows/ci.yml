@@ -22,9 +22,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx affected -t lint typecheck build --base=origin/main
       - run: pnpm nx run-many -t test --coverage
-      # GHSA-ghv9-86vm-4v8m (cross-spawn, Windows only): its fix, 7.1.0, is 7 days old on
-      # 2026-12-05; remove --ignore when cross-spawn is updated.
-      - run: pnpm audit --audit-level high --ignore GHSA-ghv9-86vm-4v8m
+      - run: pnpm audit --audit-level high
 
   gitleaks:
     runs-on: ubuntu-latest
