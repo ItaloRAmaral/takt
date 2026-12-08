@@ -162,7 +162,7 @@ export function settleConveyors(run: Run, tSec: number): void {
  * const finalConveyor = describeConveyor(run, conveyor);
  */
 export function describeConveyor(run: Run, conveyor: Conveyor): FinalConveyor {
-  const endSec = run.plant.durationSec;
+  const endSec = run.plant.endSec;
 
   return {
     elementId: conveyor.id,

@@ -41,11 +41,12 @@ export interface StatisticsSnapshot {
  * limit counts the whole replication.
  *
  * @param run - The replication, with every instant before `tSec` handled.
- * @param tSec - The end of the warm-up, in seconds.
+ * @param tSec - The end of the warm-up on the absolute clock, in seconds:
+ *   `plant.startSec + plant.warmupSec`.
  * @returns The snapshot.
  *
  * @example
- * const snapshot = takeStatisticsSnapshot(run, plant.warmupSec);
+ * const snapshot = takeStatisticsSnapshot(run, plant.startSec + plant.warmupSec);
  */
 export function takeStatisticsSnapshot(
   run: Run,

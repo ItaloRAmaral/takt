@@ -122,6 +122,8 @@ export function compilePlant(
   const graph = { plant: applied, indexById, streamIndices };
 
   return {
+    startSec: 0,
+    endSec: durationSec,
     durationSec,
     warmupSec,
     elements: applied.elements.map((element, index) =>

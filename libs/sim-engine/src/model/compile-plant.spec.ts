@@ -27,6 +27,8 @@ describe('compilePlant', () => {
     const compiled = compilePlant(plant, 'base', options);
 
     expect(compiled).toEqual({
+      startSec: 0,
+      endSec: 28_800,
       durationSec: 28_800,
       warmupSec: 0,
       elements: [
@@ -762,6 +764,22 @@ describe('compilePlant', () => {
       const compiled = compilePlant(plant, 'base', options);
 
       expect(compiled.warmupSec).toBe(warmupSec);
+    },
+  );
+
+  it.each([
+    { mode: 'shift', warmupMin: null },
+    { mode: 'steadyState', warmupMin: 10 },
+  ] as const)(
+    'RN-SIM-007: a $mode compiles a start of 0 and an end at the duration',
+    ({ mode, warmupMin }) => {
+      const plant = makePlant({
+        scenarios: [makeScenario({ mode, durationSec: 3600, warmupMin })],
+      });
+
+      const compiled = compilePlant(plant, 'base', options);
+
+      expect(compiled).toMatchObject({ startSec: 0, endSec: 3600 });
     },
   );
 

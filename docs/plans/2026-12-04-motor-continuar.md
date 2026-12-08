@@ -214,6 +214,10 @@ Nenhuma.
 - [x] **Passo 7: índice.** Status deste plano em `docs/plans/README.md` passa a "Aprovado" quando o usuário aprovar.
 - [x] **Passo 8:** `pnpm exec prettier --check .` · Esperado: sem avisos.
 
+**Diferenças na execução (08/12/2026):**
+- **RN-SIM-007:** o exemplo ganhou o caso "turno das 8 h às 16 h, continuado das 16 h às 24 h com o cenário 'M3 mais rápida'", e o "Quando violada" aponta para a lista de recusas.
+- **Roteiro, linha do 7:** a resposta foi na coluna "Sub-plano que decide", onde estava a nota.
+
 **Commit sugerido:** `docs: write the continue-mode rules of the engine run` · arquivos: os listados.
 
 ---
@@ -237,19 +241,23 @@ Nenhuma.
   - `CompiledPlant.startSec: number` e `CompiledPlant.endSec: number`;
   - `createSeries(startSec: number, endSec: number): SeriesTotals`.
 
-- [ ] **Passo 1: testes que falham.**
+- [x] **Passo 1: testes que falham.**
   - **`series.spec.ts`:**
     - `createSeries starts its slices at the start of the run`: `createSeries(1800, 1950)` tem as fatias [1800, 1860), [1860, 1920) e [1920, 1950).
     - `addWipArea starts the area at the first slice when the WIP comes from before it`: `addWipArea(createSeries(1800, 1920), 1750, 1830, 2)` dá área 60 na primeira fatia e 0 na segunda.
     - `recordSeriesExit` em 1865 cai na segunda fatia de `createSeries(1800, 1920)`.
   - **`compile-plant.spec.ts`:** `RN-SIM-007: a shift and a steady state compile a start of 0 and an end at the duration`. O teste existente `UC-SIM-002: compiles each element...` ganha `startSec: 0` e `endSec: 28_800`.
-- [ ] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA (assinatura de `createSeries`, campos ausentes).
-- [ ] **Passo 3: implementar.**
+- [x] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA (assinatura de `createSeries`, campos ausentes).
+- [x] **Passo 3: implementar.**
   - A compilação devolve `startSec: 0` e `endSec: durationSec`.
   - O laço roda enquanto o próximo evento for `< plant.endSec`. A fotografia sai no primeiro instante `>= plant.startSec + plant.warmupSec`.
   - `addWipArea` final, `summarizeIndicators` (fim e janela), `remainingSecOf`, `repairRemainingSec` e `describeConveyor` usam `plant.endSec`.
   - O índice da fatia é `Math.floor((t − slices[0].startSec) / 60)`. O início da área é `Math.max(fromSec, slices[0].startSec)`.
-- [ ] **Passo 4: rodar e ver passar.** `pnpm nx test sim-engine --coverage` · Esperado: PASSA, **inclusive o resultado fixo na entrada `0.2.0`**. Isso prova que turno e regime estável não mudaram de valor.
+- [x] **Passo 4: rodar e ver passar.** `pnpm nx test sim-engine --coverage` · Esperado: PASSA, **inclusive o resultado fixo na entrada `0.2.0`**. Isso prova que turno e regime estável não mudaram de valor.
+
+**Diferenças na execução (08/12/2026):**
+- **`series.spec.ts`:** os três testes que já existiam passam a chamar `createSeries(0, 150)`, pela assinatura nova. O teste do `recordSeriesExit` se chama `recordSeriesExit finds the slice from the start of the run`.
+- **`compile-plant.spec.ts`:** o teste do turno e do regime estável é uma tabela `it.each` com os dois modos, `RN-SIM-007: a $mode compiles a start of 0 and an end at the duration`.
 
 **Commit sugerido:** `refactor(sim-engine): run the replication on an absolute clock from its start`.
 

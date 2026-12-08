@@ -98,11 +98,13 @@ export function simulateReplication(
 
   let snapshot: StatisticsSnapshot | null = null;
 
-  while (nextEventTimeSec(run.queue) < plant.durationSec) {
+  const cutSec = plant.startSec + plant.warmupSec;
+
+  while (nextEventTimeSec(run.queue) < plant.endSec) {
     const tSec = nextEventTimeSec(run.queue);
 
-    if (snapshot === null && tSec >= plant.warmupSec) {
-      snapshot = takeStatisticsSnapshot(run, plant.warmupSec);
+    if (snapshot === null && tSec >= cutSec) {
+      snapshot = takeStatisticsSnapshot(run, cutSec);
     }
 
     while (nextEventTimeSec(run.queue) === tSec) {
@@ -129,14 +131,14 @@ export function simulateReplication(
     }
   }
 
-  addWipArea(run.series, run.wip.sinceSec, plant.durationSec, run.wip.value);
+  addWipArea(run.series, run.wip.sinceSec, plant.endSec, run.wip.value);
 
   return {
     outcome: 'completed',
     replication,
     indicators: summarizeIndicators(
       run,
-      snapshot ?? takeStatisticsSnapshot(run, plant.warmupSec),
+      snapshot ?? takeStatisticsSnapshot(run, cutSec),
     ),
     series: summarizeSeries(run.series),
     finalState: describeFinalState(run),
@@ -213,7 +215,7 @@ function createRun(
     replication,
     deadlockCheckDue: false,
     wip: createTimeWeightedValue(0),
-    series: createSeries(plant.durationSec),
+    series: createSeries(plant.startSec, plant.endSec),
     arrivalCountByElement: plant.elements.map(() => 0),
     lostCountByElement: plant.elements.map(() => 0),
     finishCountByElement: plant.elements.map(() => 0),
