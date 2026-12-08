@@ -60,6 +60,8 @@ Atualizado em 30/11/2026.
 | Log de eventos | Event log | `eventLog`; no motor, `log` do resultado da replicação (`LogEvent`) |
 | Série por intervalo (fatia de 1 minuto) | Time series (slice) | `series` (`SeriesSlice`) |
 | Estado final | Final state | `finalState` |
+| Estado salvo (de onde o modo continuar retoma) | Saved state | `savedState` (`SavedState`) |
+| Início da execução (T0) | Run start | `startSec` |
 | Módulo | Module | `module` (`production`, `inventory`, `planning`, `maintenance`, `quality`) |
 
 ## Indicadores

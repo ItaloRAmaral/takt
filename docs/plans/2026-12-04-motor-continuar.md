@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Proposto |
+| Status | Aprovado |
 | Data | 04/12/2026 |
 | Pedido | "pode começar a pesquisa do 6c" (04/12/2026), para a linha 6c do roteiro: "Modo continuar no `run`: o estado salvo nas opções da execução, de que estado final cada replicação continua, se o gerador continua ou usa nova subsequência, e quando um estado salvo deixa de ser compatível com a planta". Depois da pesquisa: "concordo com as 3 recomendações, pode escrever o plano"; e, sobre os três casos de troca de parâmetro: "concordo com os 3" |
 | Contexto | [Roteiro](2026-11-04-roteiro-motor.md) (linha 6c e pendências); [UC-SIM-002](../product/use-cases/uc-sim-002-executar-simulacao.md) passo 3 e extensão 3a; [RN-SIM-001, 007, 008, 010 e 011](../product/rules/simulation.md); [códigos](../product/rules/README.md); [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md); [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md); [ADR-0013](../adr/0013-erros-esperados.md); [ADR-0009](../adr/0009-estrategia-de-testes.md); [ADR-0008](../adr/0008-validacao-de-dados.md); [pesquisa do continuar](../research/continuar-do-turno-anterior.md); [`sim-engine.md`](../architecture/sim-engine.md); [`code-style.md`](../architecture/code-style.md) seções 3, 7 e 10 |
@@ -55,6 +55,9 @@ Todas vêm da [pesquisa do continuar](../research/continuar-do-turno-anterior.md
 | Esteira com peças cujo comprimento ou velocidade mudou | Recusar | 04/12/2026 |
 | Semente do cenário diferente da semente da execução de origem | Recusar | 04/12/2026 |
 | Estação parada no estado salvo cujo cenário tira a falha | Recusar | 04/12/2026 |
+| Esteira com peças cuja capacidade mudou | Recusar, como comprimento e velocidade: a capacidade muda o espaçamento já agendado. Esteira vazia aceita qualquer troca | 08/12/2026 |
+| Eventos já sorteados com o parâmetro antigo | Valem como foram sorteados; o parâmetro novo vale do próximo sorteio. A falha pendente de uma estação funcionando some quando o cenário tira a falha | 08/12/2026 |
+| Estado salvo de outro cenário da mesma planta, ou com outra duração | Aceitar os dois | 08/12/2026 |
 
 ## Decisões técnicas deste plano
 
@@ -71,7 +74,7 @@ Todas vêm da [pesquisa do continuar](../research/continuar-do-turno-anterior.md
 | Falha acrescentada pelo cenário | Sequências novas de falha e reparo, na subsequência da replicação, como num turno. A primeira falha é sorteada a partir de T0, só para a estação cuja replicação salva não tem evento de falha nem de reparo pendente. Uma estação com falha na origem sempre tem um dos dois: a falha, funcionando, ou o reparo, parada (`failStation` e `repairStation`) | Como uma estação com falha no começo de um turno, que falha no relógio de calendário desde 0 (RN-SIM-015) |
 | Sequências que não existiam na origem | Roteamento que passa a ser por percentual, ou falha nova: a sequência começa no início da subsequência da replicação. Sequências guardadas que o cenário não usa mais são ignoradas | Mesma regra do turno, pela chave. A semente é a mesma (recusada se não for), então a chave dá a mesma sequência que um turno usaria |
 | Destino já decidido | Vale como foi decidido (RN-SIM-019, uma decisão por passagem). Exceção: num elemento cuja primeira peça está pronta para sair (`availableSinceSec` finito), com destino "fila mais curta", e cuja regra não é mais essa, a peça é decidida de novo na restauração, pela regra nova, como peça boa, na ordem do documento. Só a peça pronta: as outras guardam o destino da passagem anterior (`enter` não o apaga), que nunca é lido, porque elas decidem de novo quando ficam prontas | Com outra regra, o elemento não tem mais a lista de destinos da fila mais curta, e a peça ficaria presa. Ela é boa, porque uma estação com defeitos exige a regra por qualidade (RN-SIM-004), então a regra antiga era de uma estação com taxa 0. Olhar todas as peças pegaria destinos antigos e sortearia números a mais, o que quebraria a igualdade com o regime estável (achado do revisor) |
-| Esteira | Recusar quando a esteira tem peças no estado salvo e o `transitSec` ou o `spacingSec` compilado muda. Ou seja, quando muda o comprimento, a velocidade **ou a capacidade**, porque o espaçamento é o tempo de trânsito dividido pela capacidade. Esteira vazia aceita qualquer troca; vazia, ela tem sempre a entrada aberta, porque o espaçamento não passa do trânsito | Decisão do usuário para comprimento e velocidade. A capacidade entra porque muda o espaçamento já agendado. **A confirmar com o usuário**: estreita o "aceitar capacidade maior" só nesse caso |
+| Esteira | Recusar quando a esteira tem peças no estado salvo e o `transitSec` ou o `spacingSec` compilado muda. Ou seja, quando muda o comprimento, a velocidade **ou a capacidade**, porque o espaçamento é o tempo de trânsito dividido pela capacidade. Esteira vazia aceita qualquer troca; vazia, ela tem sempre a entrada aberta, porque o espaçamento não passa do trânsito | Decisão do usuário (04/12/2026 para comprimento e velocidade, 08/12/2026 para a capacidade). A capacidade entra porque muda o espaçamento já agendado; isso estreita o "aceitar capacidade maior" só nesse caso |
 | Capacidade abaixo das peças guardadas | Recusar quando uma fonte guarda mais peças que a `queueCapacity` nova, ou um buffer mais que a `capacity` nova, em alguma das N replicações que continuam | Decisão do usuário. A esteira já cai na linha anterior. A estação tem capacidade 1 fixa |
 | Códigos | Novos em `RunIssueCode`, um por motivo, para a interface explicar cada um:<br>• `MISSING_SAVED_STATE`: caminho `['scenarios', i, 'mode']`;<br>• `SAVED_STATE_ENGINE_CHANGED`: caminho `[]`;<br>• `SAVED_STATE_PLANT_CHANGED`: caminho `[]`;<br>• `SAVED_STATE_SEED_CHANGED`: `['scenarios', i, 'seed']`;<br>• `SAVED_STATE_TOO_FEW_REPLICATIONS`: `['scenarios', i, 'replicationCount']`;<br>• `SAVED_STATE_OVER_CAPACITY`, com `elementId`: caminho do parâmetro, na sobreposição do cenário se houver, senão no elemento, como o `EMPTY_TRUNCATION`;<br>• `SAVED_STATE_CONVEYOR_CHANGED`, com `elementId`: o caminho da primeira sobreposição do cenário nessa esteira entre `lengthM`, `speedMPerMin` e `capacity`; sem sobreposição (a planta base mudou), `['elements', índice, 'params']`;<br>• `SAVED_STATE_REPAIR_REMOVED`, com `elementId`: caminho do parâmetro `failure`, como o de capacidade | RN-SIM-007 e UC-SIM-002 3a pedem `INVALID_PLANT`. Um código genérico não diria ao professor o que mudou |
 | Ordem das verificações | Depois das verificações que a compilação já faz (`EMPTY_TRUNCATION`, `STREAM_COLLISION`). Sem estado: só `MISSING_SAVED_STATE`. Versão diferente: só `SAVED_STATE_ENGINE_CHANGED`. Estrutura diferente: só `SAVED_STATE_PLANT_CHANGED`. Senão, todos os outros de uma vez: semente, replicações e, por elemento na ordem do documento, um problema por código, juntando as N replicações que continuam | Com outra versão ou outra estrutura, o resto não pode ser lido com segurança. Os outros são independentes, e mostrar todos poupa idas e vindas |
@@ -175,7 +178,7 @@ Nenhuma.
   - `docs/plans/2026-11-04-roteiro-motor.md`;
   - `docs/plans/README.md`.
 
-- [ ] **Passo 1: RN-SIM-007.** Acrescentar, em "Quando violada", os detalhes do continuar:
+- [x] **Passo 1: RN-SIM-007.** Acrescentar, em "Quando violada", os detalhes do continuar:
   - a replicação i continua da i, e N vai até o número salvo;
   - o gerador continua;
   - o relógio é absoluto;
@@ -188,28 +191,28 @@ Nenhuma.
   - os oito códigos, com o que cada um recusa;
   - a origem (pesquisa do continuar e decisões do usuário de 04/12/2026);
   - e tirar a linha "Em aberto" da RN-SIM-007.
-- [ ] **Passo 2: as outras regras que o continuar muda.**
+- [x] **Passo 2: as outras regras que o continuar muda.**
   - **RN-SIM-001:** no continuar, o resultado depende também do estado salvo, que registra a versão do motor e a semente.
   - **RN-SIM-008:** "séries desde 0" e "o teto conta a replicação inteira" valem no turno e no regime estável; no continuar, as séries começam em T0 e o teto conta a continuação.
   - **RN-SIM-010:** no continuar, a comparação justa exige também o mesmo estado salvo.
   - **RN-SIM-015:** "a primeira falha conta desde o instante 0" vale para quem começa vazio; no continuar, a falha pendente vale como sorteada, e a falha acrescentada pelo cenário conta desde T0.
   - **RN-SIM-018:** a replicação cobre [0, T) no turno e no regime estável, e [T0, T0 + D) no continuar.
   - **RN-SIM-019:** a exceção da peça decidida de novo, com remissão à RN-SIM-007.
-- [ ] **Passo 3: códigos.** Uma linha por código novo na tabela de problemas de `rules/README.md`, com o contexto "Execução", como o `MISSING_WARMUP`.
-- [ ] **Passo 4: UC-SIM-002.** Mudanças no caso de uso:
+- [x] **Passo 3: códigos.** Uma linha por código novo na tabela de problemas de `rules/README.md`, com o contexto "Execução", como o `MISSING_WARMUP`.
+- [x] **Passo 4: UC-SIM-002.** Mudanças no caso de uso:
   - **Passo 3:** o estado salvo da replicação de mesmo número, com o relógio continuando de T0.
   - **Extensão 3a:** os códigos.
   - **Garantia de sucesso:** o estado salvo e o instante de início no resultado.
   - **"Pendentes":** tirar "compatibilidade do estado salvo (RN-SIM-007)".
   - **Data:** atualizar.
-- [ ] **Passo 5: glossário.** "estado salvo" → `savedState` e "início da execução" → `startSec`, se ainda não houver.
-- [ ] **Passo 6: roteiro.** Mudanças no roteiro:
+- [x] **Passo 5: glossário.** "estado salvo" → `savedState` e "início da execução" → `startSec`, se ainda não houver.
+- [x] **Passo 6: roteiro.** Mudanças no roteiro:
   - linha 6c com status "Em andamento" e o link deste plano;
   - pendência do 6c marcada como decidida, com as respostas;
   - pendência nova, sem sub-plano dono ainda: "esquema Zod estrito do `SavedState` na borda que o receber de fora (persistência ou importação), ADR-0008";
   - na linha do sub-plano 7, a nota "(se escolher guardar o estado, passa a depender do 6c)" com a resposta: o 6c entrega o estado salvo.
-- [ ] **Passo 7: índice.** Status deste plano em `docs/plans/README.md` passa a "Aprovado" quando o usuário aprovar.
-- [ ] **Passo 8:** `pnpm exec prettier --check .` · Esperado: sem avisos.
+- [x] **Passo 7: índice.** Status deste plano em `docs/plans/README.md` passa a "Aprovado" quando o usuário aprovar.
+- [x] **Passo 8:** `pnpm exec prettier --check .` · Esperado: sem avisos.
 
 **Commit sugerido:** `docs: write the continue-mode rules of the engine run` · arquivos: os listados.
 

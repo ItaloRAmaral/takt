@@ -83,6 +83,14 @@ Cada problema de uma planta inválida é `{ elementId?, path, code }` ([ADR-0008
 | `MISSING_WARMUP` | Regime estável sem aquecimento informado; só o motor detecta, ao executar ([RN-SIM-007](simulation.md)) | Execução |
 | `EMPTY_TRUNCATION` | Normal truncada sem probabilidade em dupla precisão (intervalo longe demais da média); só o motor detecta, ao preparar a execução | Execução |
 | `STREAM_COLLISION` | Duas sequências de números aleatórios da execução com o mesmo número; só o motor detecta, ao preparar a execução | Execução |
+| `MISSING_SAVED_STATE` | Modo continuar sem estado salvo nas opções da execução; só o motor detecta, ao executar ([RN-SIM-007](simulation.md)) | Execução |
+| `SAVED_STATE_ENGINE_CHANGED` | Estado salvo por outra versão do motor; com ele, nenhum outro problema do estado salvo é listado; só o motor detecta, ao executar ([RN-SIM-007](simulation.md)) | Execução |
+| `SAVED_STATE_PLANT_CHANGED` | Estado salvo de outra estrutura de planta (elementos, tipos, conexões ou a ordem delas); com ele, nenhum outro problema do estado salvo é listado; só o motor detecta, ao executar ([RN-SIM-007](simulation.md)) | Execução |
+| `SAVED_STATE_SEED_CHANGED` | Semente do cenário diferente da semente da execução salva; só o motor detecta, ao executar ([RN-SIM-007](simulation.md)) | Execução |
+| `SAVED_STATE_TOO_FEW_REPLICATIONS` | Cenário com mais replicações que as do estado salvo; só o motor detecta, ao executar ([RN-SIM-007](simulation.md)) | Execução |
+| `SAVED_STATE_OVER_CAPACITY` | Fila da fonte ou buffer com capacidade abaixo das peças que guardava no estado salvo; só o motor detecta, ao executar ([RN-SIM-007](simulation.md)) | Execução |
+| `SAVED_STATE_CONVEYOR_CHANGED` | Esteira com peças no estado salvo cujo comprimento, velocidade ou capacidade mudou; só o motor detecta, ao executar ([RN-SIM-007](simulation.md)) | Execução |
+| `SAVED_STATE_REPAIR_REMOVED` | Estação em reparo no estado salvo cujo cenário tira a falha; só o motor detecta, ao executar ([RN-SIM-007](simulation.md)) | Execução |
 
 ## Índice
 

@@ -26,7 +26,7 @@ Atualizado em 02/12/2026.
 | [Falhas, defeitos, esteira, roteamento e retrabalho (sub-plano 5)](2026-11-26-motor-falhas-defeitos-esteira-roteamento.md) | Concluído (30/11/2026) | 26/11/2026 |
 | [`run` no modo turno (sub-plano 6a)](2026-12-01-motor-run-no-turno.md) | Concluído (01/12/2026) | 01/12/2026 |
 | [`run` no regime estável (sub-plano 6b)](2026-12-02-motor-regime-estavel.md) | Concluído (04/12/2026) | 02/12/2026 |
-| [`run` no modo continuar (sub-plano 6c)](2026-12-04-motor-continuar.md) | Proposto | 04/12/2026 |
+| [`run` no modo continuar (sub-plano 6c)](2026-12-04-motor-continuar.md) | Aprovado | 04/12/2026 |
 
 ## Medição do revisor
 
