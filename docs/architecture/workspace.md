@@ -35,8 +35,6 @@ Para atualizar uma dependência: um pull request só para isso, com a versão pu
 
 Alertas abertos de propósito:
 - `minimatch` 10.2.5, via ESLint. A única correção é a versão principal 11, que o ESLint ainda não aceita, e os padrões vêm só da nossa configuração. Fecha quando o ESLint aceitar o `minimatch` 11.
-- `cross-spawn` 7.0.6, via ESLint ([GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), crítico, publicado em 01/12/2026): injeção de comando **só no Windows**, ao rodar arquivos *batch*; o Takt roda em Linux, no CI e no WSL. A correção, 7.1.0, foi publicada em 28/11/2026 e só passa da idade mínima de 7 dias em 05/12/2026. Até lá, o `pnpm audit` do `ci.yml` usa `--ignore GHSA-ghv9-86vm-4v8m` (decisão do fundador em 02/12/2026). Fecha num pull request que atualiza o `cross-spawn` e tira o `--ignore`.
-
 ## Segurança da instalação (`pnpm-workspace.yaml`)
 
 - `strictDepBuilds: true` com `allowBuilds`: um pacote com script de instalação faz a instalação falhar até ser decidido. `allowBuilds` substitui o `onlyBuiltDependencies` citado nos ADRs 0001 e 0010, removido no pnpm 11. Hoje os dois scripts conhecidos estão **negados**, depois de lidos: o do `nx` (atualiza o cliente do Nx Cloud) e o do `@swc/core` (faria `npm install @swc/wasm` por fora da política). Liberar um exige ler o script e anotar o motivo no pull request.
@@ -94,7 +92,7 @@ O Prettier ignora `*.md`, `.claude/`, o lockfile e as saídas de build, cobertur
 
 | Workflow | Quando | O que faz |
 | --- | --- | --- |
-| `ci.yml`, job `checks` | Pull request para a `main` | Instalação congelada; `nx affected -t lint typecheck build`; testes com cobertura em todos os projetos; `pnpm audit --audit-level high`, hoje com um GHSA ignorado (ver "Alertas abertos de propósito") |
+| `ci.yml`, job `checks` | Pull request para a `main` | Instalação congelada; `nx affected -t lint typecheck build`; testes com cobertura em todos os projetos; `pnpm audit --audit-level high` |
 | `ci.yml`, job `gitleaks` | Idem | `gitleaks-action` com o gitleaks 8.30.1, sem comentários no pull request |
 | `ci.yml`, job `semgrep` | Idem | `semgrep scan --config p/default --metrics=off --error` no container oficial |
 | `nightly.yml` | 06:00 UTC e manual | Se a `main` mudou desde a última execução bem-sucedida na `main`: testes com cobertura, mutação e os specs longos do motor (`sim-engine:test-long`, depois da mutação, para uma falha deles não a impedir), sempre na `main` |
