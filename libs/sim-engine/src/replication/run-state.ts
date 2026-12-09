@@ -6,6 +6,7 @@ import type {
   CompiledElement,
   CompiledPlant,
 } from '../model/compiled-plant.js';
+import { streamKeyOf, type StreamPurpose } from '../model/stream-key.js';
 import type { RandomStream, StreamStart } from '../rng/mrg32k3a.js';
 import { addWipArea, type SeriesTotals } from '../stats/series.js';
 import {
@@ -13,6 +14,7 @@ import {
   type TimeWeightedValue,
 } from '../stats/time-weighted.js';
 import type { LogEvent, StationStatus } from './replication-result.js';
+import type { SavedStream } from './saved-state.js';
 import { decideDestination } from './routing.js';
 
 /** A source of the run. */
@@ -48,6 +50,27 @@ export type DrawnSlot =
       readonly time: Variability;
       readonly streamStart: StreamStart;
     };
+
+const PURPOSE_BY_KIND: Readonly<Record<DrawnSlot['kind'], StreamPurpose>> = {
+  arrival: 'interarrival',
+  finishProcessing: 'cycle',
+  failure: 'failure',
+  repair: 'repair',
+};
+
+/**
+ * The key of a drawn slot's random stream, under which a saved state keeps
+ * its position.
+ *
+ * @param slot - The drawn slot.
+ * @returns The key, `<id>:<purpose>`.
+ *
+ * @example
+ * drawnStreamKey({ kind: 'finishProcessing', element: m1, time, streamStart }); // 'm1:cycle'
+ */
+export function drawnStreamKey({ kind, element }: DrawnSlot): string {
+  return streamKeyOf(element.id, PURPOSE_BY_KIND[kind]);
+}
 
 /**
  * A possible event of a conveyor, whose time comes from its belt: its first
@@ -159,6 +182,12 @@ export interface Run {
   readonly routingStreams: ReadonlyMap<number, RandomStream>;
   /** The defect stream of each station. */
   readonly defectStreams: ReadonlyMap<number, RandomStream>;
+  /**
+   * The saved streams this replication does not use (a rule or a failure
+   * the scenario took away), kept as they were for a later continuation
+   * that uses them again (RN-SIM-007).
+   */
+  readonly carriedStreams: SavedStream[];
   /** For each element, the destinations of its shortest-queue rule; empty without one. */
   readonly shortestQueueTargetsByElement: readonly (readonly number[])[];
   /** For each element, whether the available part of an input goes to it. */

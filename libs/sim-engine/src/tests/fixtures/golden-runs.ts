@@ -7,5 +7,5 @@
 export const GOLDEN_RUNS: Readonly<Record<string, string>> = {
   '0.1.0': 'fe66e2251f2ace1e',
   '0.2.0': 'ae71d3bb019016fe',
-  '0.3.0': 'fa53985c3c98edb8',
+  '0.3.0': '975b241e6201756b',
 };

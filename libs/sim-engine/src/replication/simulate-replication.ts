@@ -19,6 +19,7 @@ import {
 import { countStuck, describeWaits, findDeadlockCycle } from './deadlock.js';
 import { acceptsHead, hasRoom, moveParts } from './move-parts.js';
 import type { ReplicationResult } from './replication-result.js';
+import { restoreRun } from './restore-run.js';
 import { UNDECIDED } from './routing.js';
 import type { RunOptions } from './run-options.js';
 import { saveReplication } from './save-replication.js';
@@ -59,7 +60,9 @@ import {
  * order, until a whole pass moves nothing; a source queue left above its
  * capacity loses its newest arrival (RN-SIM-018); and a belt whose first part
  * is at the end stops, while a stopped belt whose first part left moves again.
- * An event at or after the end is not processed. The indicators cover the
+ * An event at or after the end is not processed. With a saved state (the
+ * continue mode), the replication starts from the saved replication with
+ * its number instead of empty at 0 (RN-SIM-007). The indicators cover the
  * window from the warm-up to the end (0 in a shift): a snapshot of the
  * statistics, taken before the first instant at or after the cut, is subtracted
  * from the totals, so the cut changes no event, slice or final state
@@ -91,11 +94,15 @@ export function simulateReplication(
 ): ReplicationResult {
   const run = createRun(plant, replication, options);
 
-  run.drawnSlots.forEach(({ kind }, slot) => {
-    if (kind === 'arrival' || kind === 'failure') {
-      scheduleDrawn(run, slot, 0);
-    }
-  });
+  if (plant.savedState === null) {
+    run.drawnSlots.forEach(({ kind }, slot) => {
+      if (kind === 'arrival' || kind === 'failure') {
+        scheduleDrawn(run, slot, 0);
+      }
+    });
+  } else {
+    restoreRun(run, itemAt(plant.savedState.replications, replication));
+  }
 
   let snapshot: StatisticsSnapshot | null = null;
 
@@ -197,6 +204,7 @@ function createRun(
     decidedPartByElement: plant.elements.map(() => 0),
     routingStreams: createRoutingStreams(plant, replication),
     defectStreams: createDefectStreams(plant, replication),
+    carriedStreams: [],
     shortestQueueTargetsByElement: plant.elements.map((element) =>
       'routing' in element && element.routing.rule === 'shortestQueue'
         ? element.routing.toIndices

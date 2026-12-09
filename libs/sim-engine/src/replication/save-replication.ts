@@ -2,7 +2,7 @@ import { itemAt } from '../collections/item-at.js';
 import { streamKeyOf, type StreamPurpose } from '../model/stream-key.js';
 import type { RandomStream } from '../rng/mrg32k3a.js';
 import type { TimeWeightedValue } from '../stats/time-weighted.js';
-import type { DrawnSlot, Run } from './run-state.js';
+import { drawnStreamKey, type Run } from './run-state.js';
 import type {
   SavedElement,
   SavedEvent,
@@ -11,13 +11,6 @@ import type {
   SavedStream,
   SavedTimeWeightedValue,
 } from './saved-state.js';
-
-const PURPOSE_BY_KIND: Readonly<Record<DrawnSlot['kind'], StreamPurpose>> = {
-  arrival: 'interarrival',
-  finishProcessing: 'cycle',
-  failure: 'failure',
-  repair: 'repair',
-};
 
 /**
  * Saves a replication at its end, as plain JSON, so a continuation resumes
@@ -49,17 +42,15 @@ export function saveReplication(run: Run): SavedReplication {
 }
 
 function saveStreams(run: Run): SavedStream[] {
-  const drawn = run.drawnSlots.map(({ kind, element }, slot) =>
-    saveStream(
-      streamKeyOf(element.id, PURPOSE_BY_KIND[kind]),
-      itemAt(run.streams, slot),
-    ),
+  const drawn = run.drawnSlots.map((drawnSlot, slot) =>
+    saveStream(drawnStreamKey(drawnSlot), itemAt(run.streams, slot)),
   );
 
   return [
     ...drawn,
     ...saveStreamsByElement(run, run.defectStreams, 'defect'),
     ...saveStreamsByElement(run, run.routingStreams, 'routing'),
+    ...run.carriedStreams.map(({ key, state }) => saveStream(key, state)),
   ];
 }
 
@@ -76,7 +67,7 @@ function saveStreamsByElement(
   );
 }
 
-function saveStream(key: string, stream: RandomStream): SavedStream {
+function saveStream(key: string, stream: Readonly<RandomStream>): SavedStream {
   const { s10, s11, s12, s20, s21, s22 } = stream;
 
   return { key, state: { s10, s11, s12, s20, s21, s22 } };

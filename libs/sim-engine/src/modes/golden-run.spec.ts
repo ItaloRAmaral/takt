@@ -21,14 +21,24 @@ const goldenPlant: Plant = requireValidPlant({
       warmupMin: 10,
       replicationCount: 5,
     }),
+    makeScenario({
+      id: 'next',
+      mode: 'continue',
+      durationSec: 3600,
+      replicationCount: 5,
+    }),
   ],
 });
 
 describe('golden run', () => {
-  it('RN-SIM-001: a shift and a steady-state run give the fingerprint recorded for this engine version', () => {
+  it('RN-SIM-001: a shift, a steady-state and a continue run give the fingerprint recorded for this engine version', () => {
+    const shift = run(goldenPlant, 'base', options);
+    const steady = run(goldenPlant, 'steady', options);
+
     const results = [
-      run(goldenPlant, 'base', options),
-      run(goldenPlant, 'steady', options),
+      shift,
+      steady,
+      run(goldenPlant, 'next', { ...options, savedState: shift.savedState }),
     ];
 
     expect(fingerprintJson(results)).toBe(GOLDEN_RUNS[ENGINE_VERSION]);

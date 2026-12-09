@@ -26,14 +26,15 @@ export const SHIFT_LOAD_WARNING_RATIO = 0.85;
  * them: each indicator as a mean with its 95% interval (RN-SIM-003), the
  * bottleneck across replications (RN-SIM-020) and, in a shift, the warning
  * of a loaded bottleneck (RN-SIM-011). In the steady state, the indicators
- * count only the window after the warm-up (RN-SIM-008). Only replication 0
- * records the log. Every result carries the state of each replication at
- * its end, which the continue mode resumes (RN-SIM-007).
+ * count only the window after the warm-up (RN-SIM-008). In the continue
+ * mode, replication i resumes the saved replication i from where it ended
+ * (RN-SIM-007). Only replication 0 records the log. Every result carries the
+ * state of each replication at its end, which the continue mode resumes.
  *
  * @param plant - A plant accepted by `validatePlant`.
- * @param scenarioId - One of the plant's scenarios, in the shift or the
- *   steady-state mode.
- * @param options - The safety limits and whether to record the log.
+ * @param scenarioId - One of the plant's scenarios, in any mode.
+ * @param options - The safety limits, whether to record the log and, for
+ *   the continue mode, the saved state it resumes.
  * @returns The estimates, every replication and what reproduces the result.
  * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` as soon as a limit
  *   is passed, with the replication of an event limit; `INVALID_PLANT` as

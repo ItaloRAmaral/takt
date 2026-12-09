@@ -424,7 +424,7 @@ Nenhuma.
 - Consome: `CompiledPlant.savedState`, `startSec` e `endSec` (tarefas 2 e 4); `RunResult.savedState` (tarefa 3).
 - Produz: `restoreRun(run: Run, saved: SavedReplication): void`, só para `simulateReplication`.
 
-- [ ] **Passo 1: testes que falham.** Os testes da tabela, linhas "UC-SIM-002 passo 3" e "UC-SIM-002 no `run`", todos pelo `run`.
+- [x] **Passo 1: testes que falham.** Os testes da tabela, linhas "UC-SIM-002 passo 3" e "UC-SIM-002 no `run`", todos pelo `run`.
   - **Igualdade com o regime estável:** compara a continuação de 1.800 s depois de um turno de 1.800 s com o regime estável de 3.600 s e aquecimento de 30 min, na `fullPlant`, com N = 1:
     - `replications[0]` (indicadores e estado final) e `savedState.replications` iguais;
     - `series` igual a `steady.series.slice(30)`;
@@ -436,14 +436,35 @@ Nenhuma.
   - **Falha tirada:** estação com falha fixa, funcionando no fim da origem, e um cenário que continua com `failure: null`. Nenhum `fail` no log da continuação.
   - **Reparo em curso com a falha mantida:** estação com falha fixa, em reparo no fim da origem. Na continuação, a próxima falha só vem depois do fim do reparo, uma vez.
   - **Resultado fixo:** o cenário `next` (continuar, 1 h, 5 replicações) entra. O trio é `[turno, regime estável, run(goldenPlant, 'next', { ...options, savedState: turno.savedState })]`, e a impressão da entrada `0.3.0` é trocada pela do trio (decisão técnica "Versão do motor").
-- [ ] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA porque a continuação começa vazia.
-- [ ] **Passo 3: implementar.** `simulateReplication` chama `restoreRun` com `itemAt(plant.savedState.replications, replication)` quando o estado existe; senão, agenda chegadas e falhas em 0, como hoje. `restoreRun` faz, em ordem:
+- [x] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA porque a continuação começa vazia.
+- [x] **Passo 3: implementar.** `simulateReplication` chama `restoreRun` com `itemAt(plant.savedState.replications, replication)` quando o estado existe; senão, agenda chegadas e falhas em 0, como hoje. `restoreRun` faz, em ordem:
   1. copia os campos de cada elemento e das peças, sem compartilhar referência com o estado recebido;
   2. reconstrói as sequências pela chave, copiando a guardada quando existe;
   3. reagenda os eventos guardados, na ordem, descartando os sem encaixe;
   4. agenda a primeira falha, a partir de T0, só das estações com falha cuja replicação salva não tem evento de falha nem de reparo pendente (a origem não tinha falha ali);
   5. em cada elemento, na ordem do documento, cuja primeira peça está pronta para sair (`availableSinceSec` finito), com destino "fila mais curta", e cuja regra não é mais essa: decide o destino de novo, pela regra nova, como peça boa. As outras peças têm o destino decidido quando ficam prontas, como hoje.
-- [ ] **Passo 4: rodar e ver passar.** `pnpm nx test sim-engine --coverage` · Esperado: PASSA.
+- [x] **Passo 4: rodar e ver passar.** `pnpm nx test sim-engine --coverage` · Esperado: PASSA.
+
+**Diferenças na execução (09/12/2026):**
+- **Vermelho:** os 17 testes falharam antes do código com `Index -N is outside the array`: a continuação começava vazia em 0, e a primeira saída caía antes da primeira fatia da série.
+- **N = 5, e não 1:** o esquema exige ao menos 5 replicações por cenário. As igualdades com o regime estável comparam os indicadores e o estado final da replicação 0, a série da execução, o log e o estado salvo das 5 replicações.
+- **Planta "fila mais curta seguida de percentual":**
+  - a do plano (duas estações que levam a um buffer por percentual) não tem peça com destino antigo "fila mais curta" num elemento que sorteia: as peças que saíram do buffer de fila mais curta ficam nas estações, em processo, e as estações têm uma só saída;
+  - a usada tem o buffer `b1` (fila mais curta) com duas saídas: a estação `m1`, que divide por percentual entre `m2` e o sumidouro, e o buffer `bA`, que divide por percentual entre `m2` e `m3`;
+  - assim o teste pega os dois descuidos possíveis da restauração: decidir de novo a peça em processo numa estação que sorteia (`m1`) e a peça que não é a primeira num buffer que sorteia (`bA`).
+- **Teste da troca de regra:** buffer de fila mais curta com duas estações de 1.000 s, as duas ocupadas no fim da origem, e a continuação troca a regra por percentual 50/50. O teste confere que a peça 5, a primeira do buffer, sai dele na continuação, sem depender da estação que o sorteio escolhe.
+- **Teste das replicações por número:** a origem tem 6 replicações, e a continuação e o regime estável, 5. Isso cobre também o foco 5 ("N menor: as N primeiras continuam").
+- **`drawnStreamKey` em `run-state.ts`:** o mapa do tipo de evento para o propósito da sequência estava em `save-replication.ts`, e a restauração também precisa dele. Fica num lugar só, pela decisão técnica "Chave de cada sequência".
+- **`TimeWeightedValue`:** a documentação passa a dizer "depois que a replicação começa, mude só por `changeTimeWeightedValue`", porque a restauração copia os campos direto.
+- **Documentação do `run` e do `simulateReplication`:** falam do modo continuar (a correção do `@param scenarioId` registrada na tarefa 4).
+- **Resultado fixo:** a impressão da `0.3.0` passa de `fa53985c3c98edb8` (par) para `975b241e6201756b` (trio).
+- **Sonda descartada:** um spec temporário confirmou que o turno da linha carregada do teste da RN-SIM-011 avisa (`activeRatio` 0,90). O spec foi apagado.
+- **Revisão de código (09/12/2026), com a primeira mutação de `restore-run.ts` em 93,75% (5 sobreviventes):**
+  - **Falha acrescentada:** a restauração confere se o encaixe de falha ou o de reparo ficou agendado na fila, em vez de varrer os eventos guardados de cada estação. É o mesmo critério, custa menos e acaba com os 3 sobreviventes da varredura.
+  - **Peça presa na fila mais curta:** sai a condição "a regra não é mais fila mais curta". Com essa regra, decidir de novo devolve o mesmo destino sem sortear, então a condição era um mutante equivalente.
+  - **Teste novo `RN-SIM-007: a finished part waiting for the shortest queue is routed again as a good part`:** a estação termina a peça e quebra no mesmo instante, fica em reparo no fim da origem, e a continuação troca a regra para qualidade. O teste passou já com o código existente; ele mata o sobrevivente "como peça defeituosa".
+  - **Sequências sem uso levadas adiante (decisão do usuário):** a decisão técnica "Sequências que não existiam na origem" dizia que as guardadas sem uso eram ignoradas. Assim, uma sequência que some numa continuação (uma falha tirada, um percentual que vira fila mais curta) recomeçaria do início se voltasse depois, repetindo os números já sorteados. Agora o `Run` ganha `carriedStreams`, a restauração põe ali as sequências guardadas que a planta não usa, e o salvamento as devolve depois das outras. A RN-SIM-007 ganha a frase correspondente. Teste novo: `RN-SIM-007: a stream the continuation does not use is saved for a later one` (vermelho antes do código: o estado salvo não tinha `b1:routing`).
+- **Mutação** (`stryker run ... --mutate` em `restore-run.ts`, `save-replication.ts` e no trecho novo do `simulate-replication.ts`), depois da revisão: 100%.
 
 **Commit sugerido:** `feat(sim-engine): continue each replication from its saved state`.
 
