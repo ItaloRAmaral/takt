@@ -18,7 +18,7 @@ Atualizado em 02/12/2026.
 | Plano | Status | Data |
 | --- | --- | --- |
 | [Workspace Nx do marco 1](2026-11-03-workspace-nx.md) | Concluído (PR #1, 04/11/2026) | 03/11/2026 |
-| [Roteiro: esquema da planta e motor (marco 1)](2026-11-04-roteiro-motor.md) | Aprovado; sub-planos 1 a 5, 6a e 6b concluídos | 04/11/2026 |
+| [Roteiro: esquema da planta e motor (marco 1)](2026-11-04-roteiro-motor.md) | Aprovado; sub-planos 1 a 5, 6a, 6b e 6c concluídos | 04/11/2026 |
 | [Fundamentos do motor (sub-plano 1)](2026-11-04-motor-fundamentos.md) | Concluído (05/11/2026) | 04/11/2026 |
 | [Medição da D4 e `log`/`exp` do motor (sub-plano 2)](2026-11-18-motor-d4-log-exp.md) | Concluído (18/11/2026) | 18/11/2026 |
 | [Esquema da planta v1 (sub-plano 3)](2026-11-25-esquema-da-planta-v1.md) | Concluído (25/11/2026) | 25/11/2026 |
@@ -26,7 +26,7 @@ Atualizado em 02/12/2026.
 | [Falhas, defeitos, esteira, roteamento e retrabalho (sub-plano 5)](2026-11-26-motor-falhas-defeitos-esteira-roteamento.md) | Concluído (30/11/2026) | 26/11/2026 |
 | [`run` no modo turno (sub-plano 6a)](2026-12-01-motor-run-no-turno.md) | Concluído (01/12/2026) | 01/12/2026 |
 | [`run` no regime estável (sub-plano 6b)](2026-12-02-motor-regime-estavel.md) | Concluído (04/12/2026) | 02/12/2026 |
-| [`run` no modo continuar (sub-plano 6c)](2026-12-04-motor-continuar.md) | Aprovado | 04/12/2026 |
+| [`run` no modo continuar (sub-plano 6c)](2026-12-04-motor-continuar.md) | Concluído (09/12/2026) | 04/12/2026 |
 
 ## Medição do revisor
 

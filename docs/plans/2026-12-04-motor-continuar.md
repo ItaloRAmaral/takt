@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Aprovado |
+| Status | Concluído (09/12/2026) |
 | Data | 04/12/2026 |
 | Pedido | "pode começar a pesquisa do 6c" (04/12/2026), para a linha 6c do roteiro: "Modo continuar no `run`: o estado salvo nas opções da execução, de que estado final cada replicação continua, se o gerador continua ou usa nova subsequência, e quando um estado salvo deixa de ser compatível com a planta". Depois da pesquisa: "concordo com as 3 recomendações, pode escrever o plano"; e, sobre os três casos de troca de parâmetro: "concordo com os 3" |
 | Contexto | [Roteiro](2026-11-04-roteiro-motor.md) (linha 6c e pendências); [UC-SIM-002](../product/use-cases/uc-sim-002-executar-simulacao.md) passo 3 e extensão 3a; [RN-SIM-001, 007, 008, 010 e 011](../product/rules/simulation.md); [códigos](../product/rules/README.md); [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md); [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md); [ADR-0013](../adr/0013-erros-esperados.md); [ADR-0009](../adr/0009-estrategia-de-testes.md); [ADR-0008](../adr/0008-validacao-de-dados.md); [pesquisa do continuar](../research/continuar-do-turno-anterior.md); [`sim-engine.md`](../architecture/sim-engine.md); [`code-style.md`](../architecture/code-style.md) seções 3, 7 e 10 |
@@ -480,18 +480,23 @@ Nenhuma.
   - `docs/plans/README.md`;
   - este plano.
 
-- [ ] **Passo 1: propriedade.** `RN-SIM-007: a shift continued for the same length equals the steady state that ran through it, for any plant`.
+- [x] **Passo 1: propriedade.** `RN-SIM-007: a shift continued for the same length equals the steady state that ran through it, for any plant`.
   - **Entrada:** `arbitraryPlant()`, com os cenários `first` (turno de 0,5 h), `next` (continuar de 0,5 h) e `steady` (regime de 1 h com aquecimento de 30 min).
   - **Replicação 0:** indicadores, estado final e `saved` iguais; a série é `steady.series.slice(30)`; o log são os eventos com `tSec >= 1800`.
   - **Configuração:** `seed: 42`, `numRuns: 100`.
 
   É um teste escrito depois do código. Ele precisa matar mutantes do `restore-run.ts` na mutação; os que sobreviverem vão para o relatório.
-- [ ] **Passo 2: mutação.** `pnpm nx run sim-engine:mutate` · Esperado: pelo menos 80%. Ler cada sobrevivente novo e registrar em `sim-engine.md` como faltando teste ou equivalente.
-- [ ] **Passo 3: docs.**
+- [x] **Passo 2: mutação.** `pnpm nx run sim-engine:mutate` · Esperado: pelo menos 80%. Ler cada sobrevivente novo e registrar em `sim-engine.md` como faltando teste ou equivalente.
+- [x] **Passo 3: docs.**
   - **`sim-engine.md`:** seção "Continuar (sub-plano 6c)", com o relógio absoluto, o estado salvo, a restauração, os códigos, a versão `0.3.0` com a impressão nova, "Testes do sub-plano 6c" e "Mutação (sub-plano 6c)".
   - **Roteiro:** linha 6c "Concluído (DD/MM/AAAA)".
   - **Índice e plano:** status "Concluído".
-- [ ] **Passo 4: verificação final.** `pnpm nx run-many -t lint typecheck test` e `pnpm exec prettier --check .` · Esperado: tudo passa; ler a saída inteira do lint.
+- [x] **Passo 4: verificação final.** `pnpm nx run-many -t lint typecheck test` e `pnpm exec prettier --check .` · Esperado: tudo passa; ler a saída inteira do lint.
+
+**Diferenças na execução (09/12/2026):**
+- **Propriedade no nível da replicação**, como a do corte: o turno roda pelo `run` (5 replicações, sem log) só para dar o estado salvo, porque o esquema exige 5 replicações no cenário; a continuação e o regime rodam só a replicação 0. Medido: 1,6 s, contra 1,0 s da propriedade do corte (o plano estimava menos de 2×).
+- **Mutação completa:** 94,98%, em 164 min, contra 84 no 6b; o único sobrevivente nas linhas do 6c é a mensagem do erro do estado salvo, equivalente (detalhes em `sim-engine.md`, "Mutação (sub-plano 6c)").
+- **`sim-engine.md`:** além das seções novas, as frases das seções anteriores que o 6c deixou erradas ("o modo `continue` é defeito até o 6c", "fatias desde 0", a forma da `CompiledPlant`, o argumento de `takeStatisticsSnapshot`, os campos do `RunResult`) ganharam a forma de hoje ou uma remissão à seção do continuar.
 
 **Commit sugerido:** `test(sim-engine): check that continuing a shift equals the steady state, for any plant`, e `docs: close sub-plan 6c`.
 
