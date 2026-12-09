@@ -19,9 +19,31 @@ export type SimulationErrorCode =
  * - `MISSING_WARMUP`: a steady state without a warm-up (RN-SIM-007).
  * - `INVALID_WARMUP`: a warm-up that, in whole seconds, reaches the duration
  *   (RN-SIM-007).
+ * - `MISSING_SAVED_STATE`: the continue mode without a saved state.
+ * - `SAVED_STATE_ENGINE_CHANGED`: a state saved by another engine version.
+ * - `SAVED_STATE_PLANT_CHANGED`: a state saved from another plant structure.
+ * - `SAVED_STATE_SEED_CHANGED`: a scenario seed other than the saved one.
+ * - `SAVED_STATE_TOO_FEW_REPLICATIONS`: more replications than were saved.
+ * - `SAVED_STATE_OVER_CAPACITY`: a source queue or buffer below the parts it
+ *   saved.
+ * - `SAVED_STATE_CONVEYOR_CHANGED`: a conveyor holding parts with a new
+ *   length, speed or capacity.
+ * - `SAVED_STATE_REPAIR_REMOVED`: a station under repair whose failure the
+ *   scenario removes.
  */
 export type RunIssueCode =
-  'EMPTY_TRUNCATION' | 'STREAM_COLLISION' | 'MISSING_WARMUP' | 'INVALID_WARMUP';
+  | 'EMPTY_TRUNCATION'
+  | 'STREAM_COLLISION'
+  | 'MISSING_WARMUP'
+  | 'INVALID_WARMUP'
+  | 'MISSING_SAVED_STATE'
+  | 'SAVED_STATE_ENGINE_CHANGED'
+  | 'SAVED_STATE_PLANT_CHANGED'
+  | 'SAVED_STATE_SEED_CHANGED'
+  | 'SAVED_STATE_TOO_FEW_REPLICATIONS'
+  | 'SAVED_STATE_OVER_CAPACITY'
+  | 'SAVED_STATE_CONVEYOR_CHANGED'
+  | 'SAVED_STATE_REPAIR_REMOVED';
 
 /**
  * One reason a plant cannot run, in the shape of the plant problems

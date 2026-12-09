@@ -367,18 +367,43 @@ Nenhuma.
   - **Verificação:** `findSavedStateIssues(input: SavedStateCheck): RunIssue[]`, com `SavedStateCheck` = `{ plant: Plant, scenario: Scenario, scenarioIndex: number, elements: readonly CompiledElement[], savedState: SavedState | undefined }`. A estrutura vem de `describeStructure(plant)`; as capacidades, a falha e o `transitSec` e o `spacingSec`, de `elements`.
   - **Códigos:** os oito códigos em `RunIssueCode`.
 
-- [ ] **Passo 1: testes que falham.** Os testes da tabela do plano de testes, linha "RN-SIM-007, compatibilidade", mais `UC-SIM-002: a continue run returns its mode, its start and a cut of 0` (em `run.spec.ts`, conferindo só os metadados). Plantas:
+- [x] **Passo 1: testes que falham.** Os testes da tabela do plano de testes, linha "RN-SIM-007, compatibilidade", mais `UC-SIM-002: a continue run returns its mode, its start and a cut of 0` (em `run.spec.ts`, conferindo só os metadados). Plantas:
   - **Fonte e buffer:** a linha `src1 → m1 → b1 → m2 → snk1`, com `m2` lenta, para o buffer encher.
   - **Esteira:** a linha com uma esteira no meio, cortada enquanto há peça em cima.
   - **Reparo:** uma estação com falha fixa cortada durante o reparo (`makeFailingStation`).
 
   Cada teste confere `code: 'INVALID_PLANT'` e a lista exata de `issues`, com `elementId` e `path`. O teste "aceita" confere `startSec` igual ao `endSec` salvo, `endSec` igual a `startSec + durationSec`, e `warmupSec` 0.
-- [ ] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA porque o continuar ainda lança o defeito.
-- [ ] **Passo 3: implementar.**
+- [x] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA porque o continuar ainda lança o defeito.
+- [x] **Passo 3: implementar.**
   - A `compilePlant` tira o defeito do continuar. Ela chama `findSavedStateIssues` depois de compilar os elementos e lança `INVALID_PLANT` com as `issues`, se houver.
   - O caminho do parâmetro (sobreposição ou elemento) sai do `findEmptyTruncations` para uma função local compartilhada, `paramPathOf`, sem mudar o comportamento dele.
   - Fora do continuar, `savedState` é `null` e `startSec` é 0.
-- [ ] **Passo 4: rodar e ver passar.** `pnpm nx test sim-engine --coverage` · Esperado: PASSA.
+- [x] **Passo 4: rodar e ver passar.** `pnpm nx test sim-engine --coverage` · Esperado: PASSA.
+
+**Diferenças na execução (08/12/2026):**
+- **`MISSING_SAVED_STATE`:**
+  - a `compilePlant` o lança antes da verificação, e `SavedStateCheck.savedState` passa a ser `SavedState`, sem `undefined`;
+  - assim a verificação não tem um ramo impossível ("sem problemas e sem estado"), que daria um mutante equivalente.
+- **`paramPathOf`:** fica em `model/param-path.ts`, um arquivo próprio, porque a compilação e a verificação usam a função.
+- **Teste `UC-SIM-002: a continue run returns its mode, its start and a cut of 0`:**
+  - vai para a tarefa 5;
+  - até existir a restauração, uma replicação do continuar começaria vazia em T0, e a primeira saída cairia antes da primeira fatia da série;
+  - entre os commits das tarefas 4 e 5, o `run` no continuar ainda não funciona; os dois vão no mesmo PR.
+- **Testes além da tabela do plano** (os 6 primeiros vieram da leitura dos mutantes prováveis, e os 3 últimos, dos sobreviventes da mutação nos arquivos novos):
+  - o início e o fim de uma conexão trocados, em linhas separadas da tabela da estrutura;
+  - buffer e esteira da planta base (sem sobreposição), com o caminho no elemento;
+  - esteira com peças, mais comprida e com o mesmo espaçamento;
+  - estação em reparo que mantém a falha, e estação funcionando que perde a falha (foco 8);
+  - capacidade conferida em qualquer replicação que continua, e não nas que não continuam;
+  - estação em reparo e esteira com peças em só algumas replicações;
+  - esteira com peças e a mesma correia.
+- **Planta da esteira:** ganha um buffer depois da esteira. Assim a primeira sobreposição de `capacity` é de outro elemento, e o teste prova que o caminho procura a esteira certa.
+- **Revisão de código (08/12/2026):**
+  - o caminho do `SAVED_STATE_CONVEYOR_CHANGED` continua na primeira sobreposição da esteira, mesmo quando ela não muda nada (decisão do usuário: caso raro, e o `elementId` aponta a esteira certa);
+  - o `@param scenarioId` do `run` ("in the shift or the steady-state mode") é corrigido na tarefa 5, quando o `run` passa a rodar o continuar.
+- **Mutação dos arquivos novos** (`stryker run ... --mutate` em `check-saved-state.ts` e `param-path.ts`): 100%.
+  - No `compile-plant.ts`, os sobreviventes são os equivalentes já conhecidos: as mensagens de erro, o cenário desconhecido (o `itemAt` lança o defeito do mesmo jeito) e as chaves de sequência a mais, que não mudam os números das outras.
+  - Entre esses, a única linha nova é a mensagem do estado salvo.
 
 **Commit sugerido:** `feat(sim-engine): compile the continue mode and refuse incompatible saved states`.
 

@@ -9,6 +9,7 @@ import { itemAt } from '../collections/item-at.js';
 import { truncationMass } from '../distributions/truncated-normal.js';
 import { SimulationError, type RunIssue } from '../errors/simulation-error.js';
 import type { RunOptions } from '../replication/run-options.js';
+import type { SavedState } from '../replication/saved-state.js';
 import { findStreamStart, type StreamStart } from '../rng/mrg32k3a.js';
 import { assignStreamIndices, streamIndexOf } from '../rng/stream-index.js';
 import type {
@@ -17,6 +18,11 @@ import type {
   CompiledPlant,
   CompiledRouting,
 } from './compiled-plant.js';
+import {
+  findSavedStateIssues,
+  type SavedStateCheck,
+} from './check-saved-state.js';
+import { paramPathOf } from './param-path.js';
 import { streamKeyOf } from './stream-key.js';
 import { toVariability } from './to-variability.js';
 
@@ -33,17 +39,20 @@ import { toVariability } from './to-variability.js';
  *
  * @param plant - A plant accepted by `validatePlant`.
  * @param scenarioId - One of the plant's scenarios.
- * @param options - The run options; only the limits are read here.
- * @returns The plant as one replication of the scenario runs it.
+ * @param options - The run options: the limits and, in the continue mode,
+ *   the saved state.
+ * @returns The plant as one replication of the scenario runs it; in the
+ *   continue mode, from the end of the saved run, with the saved state.
  * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` when the plant has
  *   more elements, or the scenario a longer duration, than the limits;
  *   `INVALID_PLANT` with `MISSING_WARMUP` for a steady state without a
  *   warm-up, with `INVALID_WARMUP` for a warm-up that reaches the duration in
- *   whole seconds (RN-SIM-007), with every `EMPTY_TRUNCATION`, or with a
- *   `STREAM_COLLISION`.
+ *   whole seconds (RN-SIM-007), with every `EMPTY_TRUNCATION`, with a
+ *   `STREAM_COLLISION`, or, in the continue mode, with the reasons the saved
+ *   state cannot continue (`findSavedStateIssues`).
  * @throws {Error} Without a code, a defect of the caller: an unknown
- *   scenario, the continue mode (it runs from sub-plan 6c on), or an element
- *   without a routing rule whose number of outputs is not one.
+ *   scenario, or an element without a routing rule whose number of outputs
+ *   is not one.
  *
  * @example
  * const compiled = compilePlant(plant, 'base', { limits, recordLog: false });
@@ -72,10 +81,6 @@ export function compilePlant(
   }
 
   const scenario = itemAt(plant.scenarios, scenarioIndex);
-
-  if (scenario.mode === 'continue') {
-    throw new Error('The continue mode runs from sub-plan 6c on.');
-  }
 
   if (scenario.mode === 'steadyState' && scenario.warmupMin === null) {
     throwWarmupIssue(scenarioIndex, 'MISSING_WARMUP');
@@ -121,17 +126,60 @@ export function compilePlant(
     applied.elements.map((element, index) => [element.id, index]),
   );
   const graph = { plant: applied, indexById, streamIndices };
+  const elements = applied.elements.map((element, index) =>
+    compileElement(element, index, graph),
+  );
+  const savedState =
+    scenario.mode === 'continue'
+      ? checkSavedState(
+          { plant, scenario, scenarioIndex, elements },
+          options.savedState,
+        )
+      : null;
+  const startSec = savedState?.endSec ?? 0;
 
   return {
-    startSec: 0,
-    endSec: durationSec,
+    startSec,
+    endSec: startSec + durationSec,
     durationSec,
     warmupSec,
-    elements: applied.elements.map((element, index) =>
-      compileElement(element, index, graph),
-    ),
+    elements,
     reworkLimit: applied.settings.reworkLimit,
+    savedState,
   };
+}
+
+function checkSavedState(
+  input: Omit<SavedStateCheck, 'savedState'>,
+  savedState: SavedState | undefined,
+): SavedState {
+  if (savedState === undefined) {
+    throwSavedStateIssues(input.scenarioIndex, [
+      {
+        path: ['scenarios', input.scenarioIndex, 'mode'],
+        code: 'MISSING_SAVED_STATE',
+      },
+    ]);
+  }
+
+  const issues = findSavedStateIssues({ ...input, savedState });
+
+  if (issues.length > 0) {
+    throwSavedStateIssues(input.scenarioIndex, issues);
+  }
+
+  return savedState;
+}
+
+function throwSavedStateIssues(
+  scenarioIndex: number,
+  issues: readonly RunIssue[],
+): never {
+  throw new SimulationError(
+    'INVALID_PLANT',
+    { issues },
+    `The saved state cannot continue scenario ${String(scenarioIndex)}.`,
+  );
 }
 
 function throwWarmupIssue(
@@ -335,26 +383,17 @@ function findEmptyTruncations(
   applied.elements.forEach((element, index) => {
     for (const { param, field, distribution } of timesOf(element)) {
       if (isEmptyTruncation(distribution)) {
-        const overrideIndex = scenario.overrides.findIndex(
-          (override) =>
-            'elementId' in override &&
-            override.elementId === element.id &&
-            override.param === param,
-        );
-
         issues.push({
           elementId: element.id,
-          path:
-            overrideIndex === -1
-              ? ['elements', index, 'params', param, ...field]
-              : [
-                  'scenarios',
-                  scenarioIndex,
-                  'overrides',
-                  overrideIndex,
-                  'value',
-                  ...field,
-                ],
+          path: [
+            ...paramPathOf(
+              scenario,
+              scenarioIndex,
+              { id: element.id, index },
+              param,
+            ),
+            ...field,
+          ],
           code: 'EMPTY_TRUNCATION',
         });
       }

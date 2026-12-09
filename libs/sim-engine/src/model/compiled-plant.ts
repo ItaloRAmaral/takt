@@ -1,4 +1,5 @@
 import type { Variability } from '../distributions/variability.js';
+import type { SavedState } from '../replication/saved-state.js';
 import type { StreamStart } from '../rng/mrg32k3a.js';
 
 /**
@@ -163,7 +164,10 @@ export type CompiledElement =
  * in seconds, the element graph built and the random streams assigned.
  */
 export interface CompiledPlant {
-  /** When a replication starts on the absolute clock, in whole seconds: 0 when it starts empty. */
+  /**
+   * When a replication starts on the absolute clock, in whole seconds: 0 when
+   * it starts empty, the end of the saved run in the continue mode.
+   */
   readonly startSec: number;
   /** When a replication ends on the absolute clock, in whole seconds: `startSec + durationSec`. */
   readonly endSec: number;
@@ -179,4 +183,9 @@ export interface CompiledPlant {
   readonly elements: readonly CompiledElement[];
   /** How many reworks each part may have (RN-SIM-006). */
   readonly reworkLimit: number;
+  /**
+   * The state each replication resumes in the continue mode, checked against
+   * the plant (RN-SIM-007); `null` in the other modes.
+   */
+  readonly savedState: SavedState | null;
 }

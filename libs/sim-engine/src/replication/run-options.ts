@@ -1,3 +1,5 @@
+import type { SavedState } from './saved-state.js';
+
 /**
  * The safety limits of a run. Passing one stops the run with
  * `SIMULATION_LIMIT_EXCEEDED`; a value equal to the limit is accepted.
@@ -20,4 +22,9 @@ export interface RunOptions {
   readonly limits: SimulationLimits;
   /** Whether the run records its event log. */
   readonly recordLog: boolean;
+  /**
+   * The state the continue mode resumes, from an earlier run of the same
+   * plant (RN-SIM-007); the other modes ignore it.
+   */
+  readonly savedState?: SavedState;
 }

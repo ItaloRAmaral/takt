@@ -59,6 +59,7 @@ describe('compilePlant', () => {
         { kind: 'sink', id: 'snk1', index: 2, inputIndices: [1] },
       ],
       reworkLimit: 2,
+      savedState: null,
     });
   });
 
@@ -690,17 +691,6 @@ describe('compilePlant', () => {
         { id: 'c1', from: 'src1', to: 'm1', kind: 'direct' },
         { id: 'c2', from: 'm1', to: 'ghost', kind: 'direct' },
       ],
-    });
-
-    const error = catchError(() => compilePlant(plant, 'base', options));
-
-    expect(error).toBeInstanceOf(Error);
-    expect(error).not.toHaveProperty('code');
-  });
-
-  it('throws a defect for a plant in the continue mode until its sub-plan', () => {
-    const plant = makePlant({
-      scenarios: [makeScenario({ mode: 'continue' })],
     });
 
     const error = catchError(() => compilePlant(plant, 'base', options));
