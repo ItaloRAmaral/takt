@@ -275,7 +275,7 @@ Nenhuma.
   - `isValidTruncation(truncatedBatchCount: number, batchCount: number): boolean`;
   - `truncationMinOf(truncatedBatchCount: number): number`, o corte em minutos.
 
-- [ ] **Passo 1: testes que falham.**
+- [x] **Passo 1: testes que falham.**
   - `meanOf`:
     - `the mean of equal values is that value` (três cópias de 0.1, que pela soma dariam 0.10000000000000002; confirmar no vermelho);
     - `the mean of different values is their sum over their count` ([1, 2, 6] → 3);
@@ -297,14 +297,22 @@ Nenhuma.
   - Propriedades, com `seed: 42` e 100 execuções:
     - `RN-SIM-009: MSER-5 cuts nothing from any constant series`: b de 6 a 400 lotes, valor inteiro de −10⁶ a 10⁶;
     - `RN-SIM-009: MSER-5 cuts any step without noise where it ends`: b de 6 a 400, k de 0 a b − 6, dois níveis inteiros diferentes.
-- [ ] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA, porque os módulos não existem.
-- [ ] **Passo 3: implementar.**
+- [x] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA, porque os módulos não existem.
+- [x] **Passo 3: implementar.**
   - **`meanOf`:** o `estimateMean` passa a usar a `meanOf` para a média.
   - **`mserTruncation`:** uma passada do fim para o começo, com média e soma dos quadrados pela recorrência de Welford (fonte numa linha). Guarda o menor MSER(d) com `<=`, para que o menor d vença o empate.
   - **`references.md`:** conferir a entrada de Welford (1962), que a pesquisa de 10/12/2026 já incluiu.
-- [ ] **Passo 4: rodar e ver passar.**
+- [x] **Passo 4: rodar e ver passar.**
   - `pnpm nx test sim-engine`, `pnpm nx lint sim-engine` e `pnpm nx typecheck sim-engine` · Esperado: PASSA.
   - Mutação de `mean-of.ts` e `mser.ts` · Esperado: nenhum sobrevivente sem leitura registrada.
+
+**Diferenças na execução (10/12/2026):**
+- **Teste a mais:** `RN-SIM-009: MSER-5 never cuts into the last 5 batches` (degrau de 15 lotes em 20 → 0; depois renomeado, ver a revisão abaixo). A mutação mostrou que trocar `tailCount <= 5` por `< 5` sobrevivia: nenhum teste conferia o fim da busca em b − 6. O teste foi escrito depois do código e passou na hora; a prova de que ele falha é o mutante, que ele mata.
+- **`toBatchMeans`** usa um laço, em vez de `Array.from` com o índice, porque o lint proíbe o parâmetro `_`.
+- **Vermelho:** os testes falharam porque os módulos não existiam. O valor 0.10000000000000002 de (0,1 + 0,1 + 0,1)/3 foi conferido no Node antes do código.
+- **Mutação** (`mean-of.ts` e `mser.ts`): 96,61%, 57 mortos, 2 sobreviventes, ambos mensagens de `Error` (equivalentes: os testes não conferem mensagens, ADR-0013); 11 erros de compilação dos mutantes.
+- **`references.md`:** a entrada de Welford (1962) já estava lá, com o DOI; conferida.
+- **Revisão de código (10/12/2026), três achados aplicados:** o teste do fim da busca virou `RN-SIM-009: MSER-5 always leaves at least 6 batches after the cut` (o nome antigo dizia outra coisa); o `estimateMean` perdeu o desvio próprio dos valores iguais, que só ficou para k = 1, porque a `meanOf` já devolve o valor e os desvios dão meia-largura 0; o teste das sobras usa 18 valores literais e o esperado `[2, 7, 12]`, sem conta no teste.
 
 **Commit sugerido:** `feat(sim-engine): truncate a series by MSER-5` · arquivos: os listados.
 
