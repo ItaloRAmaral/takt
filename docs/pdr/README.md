@@ -2,7 +2,7 @@
 
 > **Resumo.** Cada PDR registra uma decisão de produto: contexto, decisão, alternativas, consequências e as regras de negócio que ela gera. Decisões técnicas ficam nos ADRs, em [`../adr/`](../adr/README.md).
 
-Atualizado em 25/11/2026. Todos os registros abaixo foram aceitos por Italo: os PDRs 0001 a 0021 em 20/10/2026 e o 0022 em 25/11/2026.
+Atualizado em 10/12/2026. Os PDRs 0001 a 0022 foram aceitos por Italo: os 0001 a 0021 em 20/10/2026 e o 0022 em 25/11/2026. O 0023 é um rascunho (Proposto).
 
 ## Como funciona
 
@@ -37,6 +37,7 @@ Atualizado em 25/11/2026. Todos os registros abaixo foram aceitos por Italo: os 
 | [0020](0020-modos-de-simulacao-e-aquecimento.md) | Modos de simulação, assistente de aquecimento e aviso de utilização | Aceito | 20/10/2026 |
 | [0021](0021-explicacao-em-camadas.md) | Explicação em camadas e ajuda sob demanda | Aceito | 20/10/2026 |
 | [0022](0022-modelo-de-fluxo-da-planta.md) | Modelo de fluxo da planta: fila, bloqueio, falhas, esteira, retrabalho e linha travada | Aceito | 25/11/2026 |
+| [0023](0023-aviso-de-transiente-longo-no-turno.md) | Aviso de transiente longo no turno (substitui o item 4 do PDR-0020) | Proposto | 10/12/2026 |
 
 ## Regras de negócio derivadas
 
