@@ -2,13 +2,13 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Proposto |
+| Status | Proposto (revisão de 10/12/2026, depois da pesquisa na literatura; a primeira versão foi aprovada em 10/12/2026) |
 | Data | 09/12/2026 |
-| Pedido | "continue" (09/12/2026), depois do 6c concluído, para a linha 7 do roteiro: "`suggestWarmup`: replicações piloto, MSER-5 por indicador, maior corte, nova tentativa quando o corte cai na segunda metade (UC-SIM-003)", com as pendências que o roteiro dá ao 7. Respostas do usuário: "pode seguir com as recomendações A, A e A" e "1 A 2 A" |
-| Contexto | [Roteiro](2026-11-04-roteiro-motor.md) (linha 7 e pendências); [UC-SIM-003](../product/use-cases/uc-sim-003-sugerir-aquecimento.md); [RN-SIM-001, 008, 009 e 011](../product/rules/simulation.md); [códigos](../product/rules/README.md); [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md); [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) (item 7); [ADR-0013](../adr/0013-erros-esperados.md); [ADR-0009](../adr/0009-estrategia-de-testes.md); [ADR-0014](../adr/0014-log-e-exp-do-motor.md); [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) (item 8); [pesquisa da literatura do motor](../research/literatura-do-motor.md), seção do MSER-5; [pesquisa da saída das replicações](../research/saida-das-replicacoes.md), seção 5; [pesquisa do corte do aquecimento](../research/corte-do-aquecimento-e-testes-em-regime.md); [`sim-engine.md`](../architecture/sim-engine.md); [`code-style.md`](../architecture/code-style.md) seções 3, 7 e 10 |
+| Pedido | "continue" (09/12/2026), depois do 6c concluído, para a linha 7 do roteiro: "`suggestWarmup`: replicações piloto, MSER-5 por indicador, maior corte, nova tentativa quando o corte cai na segunda metade (UC-SIM-003)", com as pendências que o roteiro dá ao 7. Respostas do usuário: "pode seguir com as recomendações A, A e A" e "1 A 2 A". Revisão: "verifica se faz sentido na literatura também ok ? Da pra fazer um forum de agentes para chegar no resultado" e "continue" (10/12/2026) |
+| Contexto | [Roteiro](2026-11-04-roteiro-motor.md) (linha 7 e pendências); [UC-SIM-003](../product/use-cases/uc-sim-003-sugerir-aquecimento.md); [RN-SIM-001, 008, 009 e 011](../product/rules/simulation.md); [códigos](../product/rules/README.md); [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md); [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) (item 7); [ADR-0013](../adr/0013-erros-esperados.md); [ADR-0009](../adr/0009-estrategia-de-testes.md); [ADR-0014](../adr/0014-log-e-exp-do-motor.md); [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) (item 8); [pesquisa da literatura do motor](../research/literatura-do-motor.md), seção do MSER-5; [pesquisa da saída das replicações](../research/saida-das-replicacoes.md), seção 5; [pesquisa do corte do aquecimento](../research/corte-do-aquecimento-e-testes-em-regime.md); [`sim-engine.md`](../architecture/sim-engine.md); [`code-style.md`](../architecture/code-style.md) seções 3, 7 e 10; [pesquisa do assistente de aquecimento e do aviso do turno](../research/assistente-de-aquecimento-e-aviso-do-turno.md); [PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md) (proposto) |
 | Roteiro | [Esquema da planta e motor (marco 1)](2026-11-04-roteiro-motor.md), sub-plano 7 |
 
-**Objetivo:** a função pública `suggestWarmup` roda 5 replicações piloto de um cenário de regime estável e aplica o MSER-5 à série média de vazão, WIP e lead time. Ela sugere o maior dos cortes e estende as pilotos enquanto o corte é inválido, até 10 tentativas. O aviso do turno (RN-SIM-011) passa a usar o mesmo MSER-5, sobre a série média de WIP.
+**Objetivo:** a função pública `suggestWarmup` roda 5 replicações piloto de um cenário de regime estável e aplica o MSER-5 à série média de vazão, WIP e lead time. Ela sugere o maior dos cortes e estende as pilotos enquanto o corte é inválido, até 10 tentativas. O aviso do turno (RN-SIM-011) passa a comparar, por replicação, o WIP médio da segunda metade do turno com o do turno inteiro (PDR-0024).
 
 **Arquitetura:** o MSER-5 é uma função pura sobre números (ADR-0011, item 7).
 - **`stats/`:** lotes, truncamento e validade do corte (`mser.ts`); a série média entre replicações (`mean-series.ts`); os cortes de cada indicador (`warmup-cuts.ts`).
@@ -23,7 +23,7 @@
 - RN-SIM-009 (fecha o "Em aberto");
 - RN-SIM-011 (troca o critério);
 - RN-SIM-001 (versão 0.4.0) e RN-SIM-008 (séries desde o início, sem corte);
-- PDR-0020;
+- PDR-0020, PDR-0023 e PDR-0024 (proposto, substitui o PDR-0023);
 - ADR-0011, ADR-0013, ADR-0009, ADR-0014 e ADR-0015.
 - O "Em aberto" do ADR-0011 ("número de replicações piloto ... e de tentativas") não é editado, porque o ADR já foi aceito: a resposta fica na RN-SIM-009.
 
@@ -37,8 +37,8 @@
   - pelo menos 100 observações (fatias de 60 s);
   - lotes de 5 observações; as que não fecham um lote ficam no fim e são descartadas;
   - a busca para quando restam 5 lotes;
-  - o corte é válido só se cai nos primeiros (b₀ − 5)/2 lotes;
-  - cada nova tentativa acrescenta 10% dos lotes;
+  - o corte é válido só se 2d ≤ b − 5 (Lsol ≤ ⌊m(b₀ − c)/2⌋, com c = 5);
+  - cada nova tentativa acrescenta ⌊b₀/10⌋ lotes (10%, arredondado para baixo);
   - depois de 10 cortes inválidos seguidos, para.
 - **Erros** (ADR-0013):
   - `SIMULATION_LIMIT_EXCEEDED` e `PLANT_DEADLOCK` com os mesmos detalhes do `run`;
@@ -50,16 +50,18 @@
 
 | Pergunta | Resposta | Data |
 | --- | --- | --- |
-| Valores do MSER-5 | Os do AutoSimOA (seção "Restrições globais"), com a variante que busca na série toda menos a cauda e depois rejeita o corte fora da primeira metade; divisor (b − d)²; empate no menor d (palpite); resto descartado no fim; +10% sobre b₀ (palpite: a fonte não diz se é sobre b₀ ou sobre o b atual) | 09/12/2026 (aceitos sem objeção) |
+| Valores do MSER-5 | Os do AutoSimOA (seção "Restrições globais"), com a variante que busca na série toda menos a cauda e depois rejeita o corte fora da primeira metade; divisor (b − d)²; empate no menor d (White, Cobb e Spratt 2000: "any ties are resolved by selecting the earliest truncation point"); resto descartado no fim; +10% sobre b₀ (estimativa: a fonte escreve ⌊z·b₀⌋, lido como o b₀ da primeira tentativa) | 09/12/2026 (aceitos sem objeção) |
 | Pilotos com aquecimento 0 | Sim: o `warmupMin` do cenário é ignorado | 09/12/2026 (aceito sem objeção) |
 | Lead time nas fatias sem saída | O lote de lead time é a média ponderada pelas saídas, juntando as 5 fatias do lote e as 5 pilotos. Os lotes vazios do começo entram no corte desse indicador (palpite). Um lote vazio depois do primeiro com saída, ou nenhuma saída, deixa o lead time sem corte, e a sugestão usa só vazão e WIP | 09/12/2026 |
 | Comprimento das pilotos | A duração do cenário, arredondada para cima em minutos inteiros, com mínimo de 100 min | 09/12/2026 |
 | Sequências das pilotos | Replicações 100 a 104, que nenhuma execução usa (o esquema permite no máximo 100 replicações, numeradas de 0 a 99) | 09/12/2026 |
-| Aviso da RN-SIM-011 | Trocar o limite de 0,85 pelo corte do MSER-5 na série média de WIP do turno: avisa quando o corte passa de um quarto da duração. Turno com menos de 100 min inteiros não avisa | 09/12/2026 |
+| Aviso da RN-SIM-011 | Trocar o limite de 0,85 pelo corte do MSER-5 na série média de WIP do turno: avisa quando o corte passa de um quarto da duração. Turno com menos de 100 min inteiros não avisa. **Substituída** pela linha de 10/12/2026 sobre o PDR-0024 | 09/12/2026 |
 | Como estender as pilotos | Simular de novo desde 0, com a duração maior (opção A). A pergunta surgiu porque o continuar acha a replicação salva pela posição (`itemAt(savedState.replications, replication)`), e a piloto 100 não tem posição 100 | 09/12/2026 |
-| Código do aviso | Código novo `LONG_TRANSIENT` com `{ cutMin }`, no lugar de `HIGH_BOTTLENECK_LOAD`; a constante `SHIFT_LOAD_WARNING_RATIO` vira `SHIFT_TRANSIENT_WARNING_FRACTION = 0.25` | 09/12/2026 |
+| Código do aviso | Código novo `LONG_TRANSIENT` com `{ cutMin }`, no lugar de `HIGH_BOTTLENECK_LOAD`; a constante `SHIFT_LOAD_WARNING_RATIO` vira `SHIFT_TRANSIENT_WARNING_FRACTION = 0.25`. **Substituída** pela linha de 10/12/2026 sobre o PDR-0024 | 09/12/2026 |
 | O critério novo contraria o item 4 do PDR-0020 (achado do revisor) | Um PDR novo, "Proposto", que substitui só esse item: [PDR-0023](../pdr/0023-aviso-de-transiente-longo-no-turno.md) | 10/12/2026 |
-| Arredondamento dos +10%, fim da busca do corte e lead time na série do gráfico | ⌈b₀/10⌉ lotes (palpite); d de 0 a b − 6 (palpite: a pesquisa deixa ±1 em aberto); a série devolvida usa o lead time ponderado pelas saídas, o mesmo dos lotes do MSER-5, e difere um pouco da série do `run`, que usa a média simples | 10/12/2026 |
+| Arredondamento dos +10%, fim da busca do corte e lead time na série do gráfico | ⌊b₀/10⌋ lotes, como a fonte (revisto em 10/12/2026; antes ⌈b₀/10⌉, palpite); d de 0 a b − 6 (AutoSimOA, "b₀ − c test statistic values"; KSL e kim-convergence também); a série devolvida usa o lead time ponderado pelas saídas, o mesmo dos lotes do MSER-5, e difere um pouco da série do `run`, que usa a média simples | 10/12/2026 |
+| A literatura sustenta o plano? ([pesquisa](../research/assistente-de-aquecimento-e-aviso-do-turno.md), três frentes e um debate de três revisores) | O MSER-5 se sustenta, com a validade 2d ≤ b − 5 e a extensão de ⌊b₀/10⌋ lotes da fonte, o corte inválido sem `cutMin`, e dois testes novos (o prefixo da piloto estendida e a linha de tempos fixos de 76 s/50 s). O aviso do PDR-0023 não se sustenta e é trocado pelo do PDR-0024. A versão 0.4.0 e o golden ficam na tarefa 4 | 10/12/2026 (recomendações do relatório; o usuário pediu "continue" e aprova esta revisão) |
+| Aviso da RN-SIM-011 (revisto) | A regra do [PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md): por replicação, g = WIP médio da segunda metade − WIP médio do turno, nas fatias de 1 min inteiras; avisa quando a média de g passa de 10% da média da segunda metade e o IC de 95% de g fica acima de 0. Código `LONG_TRANSIENT` com `{ wipAverage, secondHalfWipAverage }`. A tarefa 4 e as partes do aviso na tarefa 1 só rodam depois de o PDR-0024 ser aceito | 10/12/2026 (proposto) |
 
 ## Decisões técnicas deste plano
 
@@ -69,22 +71,23 @@
 | Como as pilotos rodam | Uma cópia da planta em que o cenário pedido vira `{ ...scenario, mode: 'shift', warmupMin: null, durationH: sliceCount / 60 }`, compilada pela `compilePlant` com `{ limits, recordLog: false }`, e `simulateReplications(compiled, [100, 101, 102, 103, 104], options)` | Reusa a compilação inteira: tetos, `EMPTY_TRUNCATION` e `STREAM_COLLISION` saem com os caminhos certos, porque o cenário fica na mesma posição. `Math.round(sliceCount / 60 × 3600)` devolve `sliceCount × 60` |
 | Número da primeira piloto | `PILOT_FIRST_REPLICATION = 100`, constante interna em `suggest-warmup.ts`. Um teste confere que ela é igual a `PLANT_LIMITS.maxReplicationCount` | O motor não pode importar valores do `@takt/plant-schema` (ADR-0015, item 2), mas os specs podem |
 | Comprimento inicial | n₀ = máx(⌈`durationSec` / 60⌉, 100) fatias, com `durationSec = Math.round(durationH × 3600)`, como na compilação | Só fatias inteiras: uma última fatia mais curta teria menos saídas e puxaria a vazão para baixo |
-| Extensão | Tentativa k (k = 0 a 9): n₀ + k × 5 × ⌈b₀ / 10⌉ fatias, com b₀ = ⌊n₀ / 5⌋. No máximo 10 tentativas, e cada uma simula desde 0 | +10% dos lotes sobre b₀. Com n₀ = 100, cada tentativa acrescenta 10 fatias. O custo extra só aparece quando o corte é inválido; no pior caso, a soma das 10 tentativas dá cerca de 14,5× a primeira (estimativa) |
-| Série média | `meanSeriesOf(series: readonly (readonly SeriesSlice[])[]): MeanSeriesSlice[]`, fatia por fatia: a média das saídas e do WIP entre as replicações, e o lead time ponderado pelas saídas, `Σ(lead × saídas) / Σ saídas`, `null` sem saída em nenhuma. A média de valores iguais devolve o valor (`meanOf`, a mesma regra do `estimateMean`) | É a "série média" do UC-SIM-003, que vai para o gráfico. A regra dos valores iguais faz a linha de tempos fixos dar uma série exatamente constante; sem ela, o arredondamento de Σx/k desempataria os cortes |
+| Extensão | Tentativa k (k = 0 a 9): n₀ + k × 5 × ⌊b₀ / 10⌋ fatias, com b₀ = ⌊n₀ / 5⌋. No máximo 10 tentativas, e cada uma simula desde 0 | +10% dos lotes sobre b₀, arredondado para baixo como na fonte (AutoSimOA, ⌊z·b₀⌋). Como n₀ ≥ 100, b₀ ≥ 20 e o passo nunca é 0. Com n₀ = 100, cada tentativa acrescenta 10 fatias. O custo extra só aparece quando o corte é inválido; no pior caso, a soma das 10 tentativas dá cerca de 14,5× a primeira (estimativa) |
+| Série média | `meanSeriesOf(series: readonly (readonly SeriesSlice[])[]): MeanSeriesSlice[]`, fatia por fatia: a média das saídas e do WIP entre as replicações, e o lead time ponderado pelas saídas, `Σ(lead × saídas) / Σ saídas`, `null` sem saída em nenhuma. A média de valores iguais devolve o valor (`meanOf`, a mesma regra do `estimateMean`) | É a "série média" do UC-SIM-003, que vai para o gráfico. A regra dos valores iguais faz 5 pilotos iguais (as de uma linha de tempos fixos) darem exatamente a série de cada uma; sem ela, o arredondamento de Σx/k desempataria os cortes. A série só fica constante quando o período da linha divide 300 s (ver "Linha de tempos fixos") |
 | Lotes | `toBatchMeans(values: readonly number[]): number[]`: médias de grupos de 5 seguidos, pela `meanOf`, descartando o resto no fim | Pasupathy e Schmeiser (2010): o resto fica no fim |
 | Estatística e empate | `mserTruncation(batchMeans: readonly number[]): number` devolve o d de 0 a b − 6 que minimiza Σⱼ≥d (Yⱼ − Ȳd)² / (b − d)², com empate no menor d. A soma dos quadrados de cada cauda vem da recorrência de Welford, do fim para o começo, em O(b). Com 5 lotes ou menos, `Error` sem `code` (defeito) | A busca para quando restam 5 lotes, então a última cauda tem 6. A recorrência de Welford dá soma exatamente 0 numa cauda de valores iguais, porque cada desvio é 0. Assim, um degrau sem ruído corta exatamente no fim dele. As somas acumuladas da pesquisa, com a média global subtraída, deixam resíduos de arredondamento nas caudas constantes |
-| Validade | `isValidTruncation(truncatedBatchCount: number, batchCount: number): boolean` = `2 × d < b − 5` | "Falls into the first (b₀ − c)/2 batches", com c = 5, comparado sem divisão |
-| Corte de cada indicador | `cutsOf(series: readonly MeanSeriesSlice[]): WarmupCuts`, com `WarmupCuts = { throughput, wip, leadTime }`, cada um `IndicatorCut`:<br>• **vazão:** MSER-5 sobre as saídas médias por fatia;<br>• **WIP:** sobre o WIP médio;<br>• **lead time:** lotes ponderados pelas saídas. Sendo j₀ o primeiro lote com saída: sem nenhum, ou com um lote vazio depois de j₀, `{ status: 'noData' }`; se `2 × j₀ ≥ b − 5`, `{ status: 'invalid', cutMin: 5 × j₀ }`; senão, d = j₀ + `mserTruncation` dos lotes de j₀ em diante.<br>Nos três, o d final passa por `isValidTruncation(d, b)`; no lead time, também quando j₀ é válido e j₀ + d′ não é.<br>O corte em minutos é `d × MSER_BATCH_SIZE × SERIES_SLICE_SEC / 60` (5 × d), pela função `truncationMinOf(truncatedBatchCount: number): number` em `mser.ts`, que o aviso do turno também usa | Decisão do usuário sobre o lead time. A vazão por hora seria só uma escala da contagem por fatia, e o mínimo do MSER não muda com a escala |
-| `IndicatorCut` | `{ status: 'valid'; cutMin: number } \| { status: 'invalid'; cutMin: number } \| { status: 'noData' }` | A interface mostra o corte inválido no gráfico e explica o lead time sem corte |
+| Validade | `isValidTruncation(truncatedBatchCount: number, batchCount: number): boolean` = `2 × d <= b − 5` | Lsol ≤ ⌊m(b₀ − c)/2⌋ (AutoSimOA, analisador final), com c = 5, comparado sem divisão. Só difere do `<` com b ímpar (b = 21, d = 8) |
+| Corte de cada indicador | `cutsOf(series: readonly MeanSeriesSlice[]): WarmupCuts`, com `WarmupCuts = { throughput, wip, leadTime }`, cada um `IndicatorCut`:<br>• **vazão:** MSER-5 sobre as saídas médias por fatia;<br>• **WIP:** sobre o WIP médio;<br>• **lead time:** lotes ponderados pelas saídas. Sendo j₀ o primeiro lote com saída: sem nenhum, ou com um lote vazio depois de j₀, `{ status: 'noData' }`; se `2 × j₀ > b − 5`, `{ status: 'invalid' }`; senão, d = j₀ + `mserTruncation` dos lotes de j₀ em diante.<br>Nos três, o d final passa por `isValidTruncation(d, b)`; no lead time, também quando j₀ é válido e j₀ + d′ não é.<br>O corte em minutos é `d × MSER_BATCH_SIZE × SERIES_SLICE_SEC / 60` (5 × d), pela função `truncationMinOf(truncatedBatchCount: number): number` em `mser.ts` | Decisão do usuário sobre o lead time. A vazão por hora seria só uma escala da contagem por fatia, e o mínimo do MSER não muda com a escala |
+| `IndicatorCut` | `{ status: 'valid'; cutMin: number } \| { status: 'invalid' } \| { status: 'noData' }` | O corte inválido não é um resultado: pelo AutoSimOA, ele pede mais dados. Tirar um campo de um contrato publicado quebra quem o usa, e acrescentar depois não (pesquisa, divergência 1). A interface explica o lead time sem corte |
 | Tentativa válida | A vazão e o WIP têm corte válido, e o lead time tem corte válido ou `noData`. A sugestão é o maior `cutMin` dos cortes válidos (RN-SIM-009) | Decisão do usuário: o lead time sem dados não invalida |
 | Resultado | `WarmupSuggestion`:<br>• `engineVersion`, `rng: 'MRG32k3a'`, `scenarioId`, `seed`, como o `RunResult` (RN-SIM-001);<br>• `pilotReplications: readonly number[]` (100 a 104);<br>• `attemptCount` (de 1 a 10);<br>• `pilotDurationSec`, a duração da última tentativa;<br>• `warmupMin: number \| null`, a sugestão, `null` depois de 10 tentativas inválidas (4b);<br>• `cuts: WarmupCuts`, os da última tentativa;<br>• `series: readonly MeanSeriesSlice[]`, a série média da última tentativa | O UC-SIM-003 pede a sugestão, o corte de cada indicador e as séries médias. A versão, a semente e as replicações reproduzem a sugestão (RN-SIM-001) |
 | Sugestão acima da duração | Devolvida como está. Com um cenário mais curto que as pilotos (menos de 100 min), o corte pode passar da duração do cenário; aplicado, a compilação recusa com `INVALID_WARMUP` | O usuário aceita ou edita (RN-SIM-009), e a recusa já tem código. Cortar ou marcar a sugestão seria uma regra que ninguém pediu |
+| Linha de tempos fixos | Sem tratamento especial. Quando o período da linha não divide 300 s, os lotes oscilam e o MSER-5 acha cortes espúrios: 20 a 130 min, ou nenhuma sugestão, em cerca de 10% a 15% dos ciclos, contra um transiente real de 1 a 4 min (estimativa dos revisores, conferida no motor 0.3.0). Fica na RN-SIM-009 como limite conhecido e num teste | Cortar demais não cria viés, e os ciclos redondos de aula (60 a 150 s) dão de 0 a 10 min. Detectar a cauda periódica ou mudar o lote seria regra nova sem fonte (pesquisa, seção 2) |
 | Laço das replicações | `simulateReplications(compiled: CompiledPlant, replications: readonly number[], options: RunOptions): CompletedReplication[]` em `modes/simulate-replications.ts`, tirado do `run`. Grava o log só da primeira da lista (quando `recordLog`) e, depois de rodar todas, lança `PLANT_DEADLOCK` com `deadlockedCount`, `replicationCount` = tamanho da lista e a primeira travada | O `run` e as pilotos precisam do mesmo laço e do mesmo erro. O `run` passa `[0, ..., N − 1]` e não muda de comportamento |
-| Aviso do turno | `transientWarningsOf(series: readonly MeanSeriesSlice[], durationSec: number): RunWarning[]` em `modes/transient-warning.ts`:<br>• usa só as fatias de `SERIES_SLICE_SEC` inteiros;<br>• com menos de `MSER_MIN_OBSERVATION_COUNT` fatias, `[]`;<br>• senão, d = `mserTruncation(toBatchMeans(wip))`, e avisa `{ code: 'LONG_TRANSIENT', cutMin }` quando `cutMin × 60 > SHIFT_TRANSIENT_WARNING_FRACTION × durationSec`. Exatamente um quarto não avisa.<br>O `run` chama só no turno, com `meanSeriesOf` das replicações completas | O corte inválido também avisa: com b ≥ 20, ele passa da metade e, portanto, de um quarto. Multiplicar por 0,25 é exato em binário. A regra fica num lugar só: a constante (code-style, seção 2) |
-| Constante exportada | `SHIFT_TRANSIENT_WARNING_FRACTION = 0.25`, definida em `modes/transient-warning.ts`, substitui `SHIFT_LOAD_WARNING_RATIO` no `index.ts` | Decisão do usuário. A interface pode citar o valor no texto do aviso |
+| Aviso do turno | `transientWarningsOf(series: readonly (readonly SeriesSlice[])[]): RunWarning[]` em `modes/transient-warning.ts` (PDR-0024):<br>• em cada replicação, só as fatias de `SERIES_SLICE_SEC` inteiros; com n < 2 delas em alguma replicação, `[]`;<br>• aᵢ = `meanOf` do WIP das n fatias; hᵢ = `meanOf` do WIP das últimas ⌊n/2⌋; gᵢ = hᵢ − aᵢ;<br>• `estimateMean(g)` dá ḡ e a meia-largura; h̄ = `meanOf(h)`;<br>• avisa `{ code: 'LONG_TRANSIENT', wipAverage: meanOf(a), secondHalfWipAverage: h̄ }` quando `ḡ − halfWidth > 0` e `ḡ > SHIFT_WIP_DEFICIT_WARNING_RATIO × h̄`. Exatamente 10% não avisa, e h̄ = 0 não avisa.<br>O `run` chama só no turno, com as séries das replicações completas | As replicações são independentes, então o IC t de uma diferença por replicação é o de Law (WSC 2023), o mesmo do gargalo (RN-SIM-020). Sem a trava do IC, o alarme falso chega a 31% com N = 5 (pesquisa, seção 5). O `run` deixa de depender do MSER-5. A regra fica num lugar só: a constante (code-style, seção 2) |
+| Constante exportada | `SHIFT_WIP_DEFICIT_WARNING_RATIO = 0.1`, definida em `modes/transient-warning.ts`, substitui `SHIFT_LOAD_WARNING_RATIO` no `index.ts` | PDR-0024 (estimativa). A interface pode citar o valor no texto do aviso |
 | Versão do motor | `0.3.0` → `0.4.0` na tarefa 4, com a entrada `0.4.0` do `GOLDEN_RUNS` sobre [turno, regime estável, continuar do turno, sugestão do regime estável] | O aviso muda o resultado do turno (RN-SIM-001). A sugestão entra na impressão para que uma mudança nela também exija versão nova |
 | Teste no M/M/1 | Corte válido nos três indicadores; e, com o aquecimento sugerido, o WIP médio na faixa [3,4; 4,6] do teste do 6b, em vez de "o IC cobre L = 4" do roteiro | A pesquisa do corte do aquecimento mostra que "alvo dentro do IC de 95%" falha por acaso em 5% das mudanças no consumo de aleatórios. A faixa fixa do 6b quase nunca falha à toa |
-| Referência da recorrência | Welford, B. P. 1962. "Note on a method for calculating corrected sums of squares and products". *Technometrics* 4(3): 419–420. Entra em `references.md` na tarefa 2, depois de conferida | Fórmula da literatura no código leva a fonte numa linha (comments.md) |
+| Referência da recorrência | Welford, B. P. 1962. "Note on a method for calculating corrected sums of squares and products". *Technometrics* 4(3): 419–420. Já está em `references.md` (pesquisa de 10/12/2026); a tarefa 2 só confere a entrada | Fórmula da literatura no código leva a fonte numa linha (comments.md) |
 
 ## Foco de revisão
 
@@ -94,7 +97,7 @@
 4. Cenário com duração fora de minutos inteiros (7230 s): as pilotos rodam 7260 s.
 5. Série constante: corte 0, sem resíduo de arredondamento.
 6. Degrau sem ruído: corte exatamente no fim do degrau.
-7. Corte no limite da validade: com b = 20, d = 7 é válido e d = 8 é inválido.
+7. Corte no limite da validade: com b = 20, d = 7 é válido e d = 8 é inválido; com b = 21, d = 8 é válido e d = 9 é inválido.
 8. Observações que não fecham um lote: 1003 dá os mesmos lotes que 1000.
 9. Lead time: nenhuma saída, lote vazio no meio, lotes vazios no começo, primeira saída depois da metade, e lote com saídas de pesos diferentes.
 10. Corte inválido que fica válido numa tentativa seguinte (4a), e 10 inválidos seguidos (4b).
@@ -102,8 +105,10 @@
 12. Piloto que trava: `PLANT_DEADLOCK` com a replicação da piloto.
 13. Sugestão maior que a duração de um cenário curto: devolvida como está.
 14. Determinismo: duas sugestões iguais, e as pilotos usam as replicações 100 a 104.
-15. Aviso do turno: corte exatamente em um quarto (não avisa), acima (avisa), turno com menos de 100 fatias inteiras, última fatia mais curta, e regime estável e continuar sem aviso.
-16. Planta de exemplo: conferir quais dos três cenários avisam com o critério novo.
+15. Aviso do turno: déficit de exatamente 10% (não avisa), acima (avisa), ruído com o IC cruzando 0 (não avisa), h̄ = 0, menos de 2 fatias inteiras, última fatia mais curta, número ímpar de fatias, e regime estável e continuar sem aviso.
+16. Planta de exemplo: conferir quais dos três cenários avisam, com várias sementes, N = 5 e 30, e o controle no modo continuar.
+17. Linha de tempos fixos cujo período não divide 300 s: o corte espúrio fica fixado num teste.
+18. Extensão: as primeiras fatias da piloto estendida são iguais às da piloto curta.
 
 ## Segurança
 
@@ -121,7 +126,7 @@
 | --- | --- | --- | --- |
 | MSER-5 (focos 5 a 8) | unitário | `meanOf` (tabela); `RN-SIM-009: MSER-5 batches drop the observations that do not fill a batch at the end`; `RN-SIM-009: a batch of equal observations has that value as its mean`; `RN-SIM-009: MSER-5 cuts nothing from a constant series`; `RN-SIM-009: MSER-5 cuts a step without noise where it ends: $k batches`; `RN-SIM-009: MSER-5 picks the batch that leaves the smallest squared standard error`; `RN-SIM-009: MSER-5 needs more than 5 batches`; `RN-SIM-009: a cut is valid only in the first (b − 5)/2 batches: $d of $b` | 2 |
 | MSER-5 em qualquer série | propriedade | `RN-SIM-009: MSER-5 cuts nothing from any constant series`; `RN-SIM-009: MSER-5 cuts any step without noise where it ends` | 2 |
-| Série média e cortes (foco 9) | unitário | `RN-SIM-009: the mean series averages each slice over the replications`; `RN-SIM-009: the mean lead time of a slice weighs each replication by its exits`; `RN-SIM-009: each indicator gets its own MSER-5 cut, in minutes`; `RN-SIM-009: a cut past the first (b − 5)/2 batches is invalid: $slices slices`; `RN-SIM-009: a lead time batch weighs each slice by its exits`; `RN-SIM-009: the batches before the first exit count in the lead time cut`; `RN-SIM-009: lead time whose first exit comes in the second half is invalid`; `RN-SIM-009: lead time has no cut when no part leaves`; `RN-SIM-009: lead time has no cut when a batch after the first exit has none` | 3 |
+| Série média e cortes (focos 9, 17 e 18) | unitário | `RN-SIM-009: the mean series averages each slice over the replications`; `RN-SIM-009: the mean lead time of a slice weighs each replication by its exits`; `RN-SIM-009: each indicator gets its own MSER-5 cut, in minutes`; `RN-SIM-009: a cut past the first (b − 5)/2 batches is invalid: $slices slices`; `RN-SIM-009: a lead time batch weighs each slice by its exits`; `RN-SIM-009: the batches before the first exit count in the lead time cut`; `RN-SIM-009: lead time whose first exit comes in the second half is invalid`; `RN-SIM-009: lead time has no cut when no part leaves`; `RN-SIM-009: lead time has no cut when a batch after the first exit has none` | 3 |
 | UC-SIM-003 (focos 1 a 4, 10 a 14) | unitário | ver a tarefa 3 | 3 |
 | UC-SIM-003 no M/M/1 | literatura | `UC-SIM-003: M/M/1 with ρ = 0.8 gets a valid cut for each indicator`; `UC-SIM-003: M/M/1 with ρ = 0.8 run with the suggested warm-up holds 4 parts` | 3 |
 | RN-SIM-011 (focos 15 e 16) | unitário | ver a tarefa 4 | 4 |
@@ -139,18 +144,20 @@
     - Saídas: 0 na fatia 0 e 1 nas outras, então o corte é 5 min.
     - Lead time: 50 s em todos os lotes, então o corte é 0.
     - Sugestão: 5 min na primeira tentativa, com pilotos de 6000 s.
+    - No turno de 100 min, o WIP médio é 0,99 × 50/60 = 0,825 e o da segunda metade é 50/60: déficit de 1%, não avisa.
+  - **Linha de ciclo quebrado:** fonte fixa de 76 s, estação fixa de 50 s, regime estável de 100 min. Vazão e WIP `{ status: 'valid', cutMin: 35 }` na primeira tentativa, lead time `{ status: 'valid', cutMin: 0 }`, sugestão de 35 min (estimativa dos revisores M e S, calculada fora do motor; o valor do motor vai ao usuário no vermelho). O transiente real é de cerca de 2 min.
   - **Esteira de 50 min:** fonte fixa de 60 s com fila de 10, esteira de 50 m a 1 m/min (trânsito de 3000 s) com capacidade de 100 (espaçamento de 30 s), expedição, e regime estável de 100 min.
-    - WIP: k na fatia k até a fatia 50, e 50 daí em diante. Constante a partir do lote 10, então o corte é de 50 min, válido a partir de b = 26.
-    - Saídas: a primeira em 3060 s (fatia 51), então o lote 10 tem média 0,8 e os seguintes têm 1. O corte é de 55 min, válido a partir de b = 28.
+    - WIP: k na fatia k até a fatia 50, e 50 daí em diante. Constante a partir do lote 10, então o corte é de 50 min, válido a partir de b = 25.
+    - Saídas: a primeira em 3060 s (fatia 51), então o lote 10 tem média 0,8 e os seguintes têm 1. O corte é de 55 min, válido a partir de b = 27.
     - Lead time: 3000 s, com o primeiro lote com saída em j₀ = 10, então o corte é de 50 min.
     - Tentativas: b = 20, 22, 24, 26 e 28. A quinta é a primeira válida, com pilotos de 8400 s e sugestão de 55 min.
-  - **Esteira de 60 min, cenário de 60 min:** a mesma planta com esteira de 60 m. As pilotos começam em 100 min. Cortes: WIP 60, lead time 60 e vazão 65 min, válidos a partir de b = 32. Sétima tentativa, pilotos de 9600 s e sugestão de 65 min, acima dos 60 min do cenário.
+  - **Esteira de 60 min, cenário de 60 min:** a mesma planta com esteira de 60 m. As pilotos começam em 100 min. Cortes: WIP 60, lead time 60 e vazão 65 min, válidos a partir de b = 31 (a tentativa com b = 30 ainda é inválida). Sétima tentativa, pilotos de 9600 s e sugestão de 65 min, acima dos 60 min do cenário.
   - **Linha sobrecarregada:** fonte fixa de 30 s com fila de 1000, estação fixa de 50 s, e 100 min.
     - WIP: sobe 4 peças por lote de 300 s, com o mesmo desenho em todo lote depois do primeiro. Num trecho linear, Σ(Y − Ȳ)²/m² = s²(m² − 1)/(12m) cresce com o tamanho m da cauda, então o mínimo fica na última cauda, d = b − 6, que é inválida.
     - Lead time: sobe 120 s por lote, com o mesmo argumento.
     - Saídas: 5 no lote 0 e 6 nos outros, então o corte é de 5 min, válido.
-    - 10 tentativas inválidas (b final 38): `warmupMin` `null`, pilotos de 11.400 s, e WIP e lead time `{ status: 'invalid', cutMin: 160 }`.
-    - No turno de 100 min, o corte do WIP é d = 14, ou seja, 70 min, acima de 25: avisa.
+    - 10 tentativas inválidas (b final 38): `warmupMin` `null`, pilotos de 11.400 s, e WIP e lead time `{ status: 'invalid' }`.
+    - No turno de 100 min, o WIP médio das 100 fatias é 8119/200 = 40,595, e o das fatias 50 a 99 é 303/5 = 60,6: déficit de 33%, igual em toda replicação (meia-largura 0): avisa.
   - **Planta sem saída:** fonte fixa de 7200 s (nenhuma chegada nos 100 min). Vazão 0, WIP 0 e lead time `noData`; sugestão de 0 min.
   - **M/M/1:** o `makeMm1Plant` (chegadas exponenciais de 75 s, serviço exponencial de 60 s, 510.000 s, 10 replicações). Hoje ele é privado do `literature-steady-state.spec.ts` e do `.long.spec.ts`. A tarefa 3 o move para `tests/helpers/mm1-plant.ts`, com o spec ao lado, porque o terceiro uso pediria a terceira cópia (code-style, seção 2), e ele passa a receber `warmupMin` como parâmetro.
   - **Linha que trava:** a `reworkLoopPlant()` (`test-plants.ts`), que trava em 35 s em toda replicação, com um cenário de regime estável de 100 min.
@@ -172,7 +179,9 @@ Nenhum.
 
 ## Registros novos propostos
 
-[PDR-0023](../pdr/0023-aviso-de-transiente-longo-no-turno.md), "Proposto": substitui o item 4 do [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md), aceito, que decide o "aviso de utilização do gargalo". O critério novo da RN-SIM-011 não mede mais o gargalo, e um plano não quebra um PDR aceito (CLAUDE.md). O usuário escolheu o registro novo em 10/12/2026; o plano só é aprovado depois do PDR-0023 aceito. O ADR-0011 só delega o MSER-5 a uma função pura e não precisa de registro novo.
+[PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md), proposto em 10/12/2026: substitui o PDR-0023 inteiro, depois que a pesquisa mostrou, no motor, que o corte do MSER-5 acima de um quarto do turno avisa quase igual com e sem viés. A tarefa 4 e as partes do aviso na tarefa 1 esperam a aceitação.
+
+Antes: [PDR-0023](../pdr/0023-aviso-de-transiente-longo-no-turno.md), aceito em 10/12/2026: substitui o item 4 do [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md), aceito, que decide o "aviso de utilização do gargalo". O critério novo da RN-SIM-011 não mede mais o gargalo, e um plano não quebra um PDR aceito (CLAUDE.md). O usuário escolheu o registro novo e o aceitou em 10/12/2026. A RN-SIM-011 derivada é escrita na tarefa 1. O ADR-0011 só delega o MSER-5 a uma função pura e não precisa de registro novo.
 
 ## Cerimônia observada
 
@@ -190,33 +199,37 @@ Nenhuma.
   - `docs/product/use-cases/uc-sim-003-sugerir-aquecimento.md`;
   - `docs/product/glossary.md`;
   - `docs/plans/2026-11-04-roteiro-motor.md`;
-  - `docs/plans/README.md`.
+  - `docs/plans/README.md`;
+  - `docs/research/literatura-do-motor.md`.
 
 - [ ] **Passo 1: RN-SIM-009.** Escrever, no enunciado ou em "Quando violada", os detalhes:
-  - os valores do AutoSimOA e as escolhas da tabela "Decisões tomadas com o usuário": variante, divisor, empate, resto, +10% sobre b₀ e 10 tentativas;
+  - os valores do AutoSimOA e as escolhas da tabela "Decisões tomadas com o usuário": variante, divisor, empate e fim da busca (com as fontes), resto, validade 2d ≤ b − 5, +⌊b₀/10⌋ lotes e 10 tentativas;
   - as pilotos: replicações 100 a 104, desde o vazio, com aquecimento 0, pela duração do cenário em minutos inteiros e no mínimo 100 min;
   - a extensão, que simula de novo desde 0;
   - o lead time em lotes ponderados, e os casos sem corte;
   - a tentativa válida;
   - a sugestão em minutos, múltiplo de 5;
-  - a origem: pesquisa da literatura do motor e decisões do usuário de 09/12/2026.
+  - as pilotos separadas das replicações da execução (Law 2015, §9.5.2);
+  - os limites conhecidos, uma linha cada: linha de tempos fixos cujo período não divide 5 min (corte espúrio de até 130 min, ou sem sugestão); lead time sem corte em linhas lentas, com a sugestão que pode não cobrir o lead time das primeiras peças; sugestão que varia com a semente quando o enchimento é longo; ao comparar cenários, usar o maior aquecimento sugerido (RN-SIM-010);
+  - a origem: pesquisa da literatura do motor, pesquisa do assistente de aquecimento e do aviso do turno, e decisões do usuário de 09 e 10/12/2026.
   - Tirar a linha "Em aberto".
-- [ ] **Passo 2: RN-SIM-011.**
+- [ ] **Passo 2: RN-SIM-011** (só depois de o PDR-0024 ser aceito; a aceitação já escreve a regra, e este passo só confere).
   - Novo título: "Aviso de transiente longo no turno".
-  - Novo enunciado: no modo turno, o resultado avisa quando o corte do MSER-5 na série média de WIP passa de um quarto da duração. A série usa fatias de 1 min inteiras, pelo menos 100. Exatamente um quarto não avisa.
-  - "Padrão" 0,25, como estimativa da pesquisa da saída das replicações, seção 5.
-  - Origem: a decisão de 09/12/2026.
-  - Exemplo: "Corte do WIP: 150 min num turno de 480 min. Neste turno, a linha mal saiu do enchimento; para a capacidade de longo prazo, use o regime estável."
+  - Novo enunciado: no modo turno, por replicação, g = WIP médio da segunda metade (últimas ⌊n/2⌋ fatias de 1 min inteiras) − WIP médio do turno. O resultado avisa quando a média de g passa de 10% da média da segunda metade e o IC de 95% de g fica acima de 0. Exatamente 10% não avisa; menos de 2 fatias inteiras não avisa.
+  - "Padrão" 0,1, como estimativa da pesquisa da saída das replicações, seção 5.
+  - Origem: PDR-0024.
+  - Exemplo: "WIP médio do turno: 36,4; da segunda metade: 42,5. Neste turno, o WIP e o lead time medem sobretudo o enchimento da linha; para um turno que já começa com peças, use o modo continuar; para a capacidade de longo prazo, o regime estável."
   - Tirar o "Em aberto".
-- [ ] **Passo 3: códigos.** Em `rules/README.md`, a linha `HIGH_BOTTLENECK_LOAD` vira `LONG_TRANSIENT`, com a descrição nova e os detalhes `{ cutMin }`.
+- [ ] **Passo 3: códigos** (depois do PDR-0024). Em `rules/README.md`, a linha `HIGH_BOTTLENECK_LOAD` vira `LONG_TRANSIENT`, com a descrição nova e os detalhes `{ wipAverage, secondHalfWipAverage }`.
 - [ ] **Passo 4: `simulation.md`.**
-  - O parágrafo "Aviso" passa a descrever o critério novo, sem o 0,85.
+  - O parágrafo "Aviso" passa a descrever o critério do PDR-0024, sem o 0,85 (depois do PDR-0024).
   - A linha "MSER-5 no M/M/1" da tabela de validação passa ao critério novo: corte válido nos três indicadores, e o WIP médio na faixa [3,4; 4,6] com o aquecimento sugerido.
 - [ ] **Passo 5: UC-SIM-003.**
   - **Passo 2:** pilotos 100 a 104, pela duração do cenário em minutos inteiros e no mínimo 100 min.
   - **Garantia de sucesso:** tentativas e duração das pilotos, e o lead time que pode ficar sem corte.
   - **4a:** +10% dos lotes iniciais, simulando de novo.
   - **4b:** 10 tentativas.
+  - O que o aluno lê, uma linha por caso: "sem sugestão" (4b); o corte inválido não é desenhado como corte; "lead time: sem corte", com o motivo; a sugestão maior que a duração pede aumentar a duração; o corte 0 vem explicado; numa planta sem variabilidade, o gráfico manda.
   - **1a (nova):** a planta ou o cenário não pode rodar (`INVALID_PLANT`, como no UC-SIM-002).
   - **"Regras e decisões":** tirar o "Pendente na regra".
   - **Data:** atualizar.
@@ -232,7 +245,8 @@ Nenhuma.
   - A nota "(se escolher guardar o estado, passa a depender do 6c ...)" recebe a resposta: simula de novo e não depende do 6c.
   - A célula "Testes que provam a entrega" da linha 7 troca "IC da média truncada cobre L = 4" pela faixa [3,4; 4,6].
 - [ ] **Passo 8: índice.** A linha deste plano entra em `docs/plans/README.md`, com status "Aprovado" quando o usuário aprovar.
-- [ ] **Passo 9:** `pnpm exec prettier --check .` · Esperado: sem avisos.
+- [ ] **Passo 9: pesquisa da literatura do motor.** Três correções que a pesquisa nova pede em `docs/research/literatura-do-motor.md`: a variante da primeira metade detecta o corte inválido quando o mínimo cai em ⌊n/2⌋; a citação "will increasingly underestimate the truncate point..." fica marcada como não encontrada; as pilotos separadas passam a ter fonte (Law 2015, §9.5.2).
+- [ ] **Passo 10:** `pnpm exec prettier --check .` · Esperado: sem avisos.
 
 **Commit sugerido:** `docs: write the warm-up assistant rules of the engine` · arquivos: os listados.
 
@@ -242,7 +256,7 @@ Nenhuma.
 
 **Arquivos:**
 - Criar: `libs/sim-engine/src/stats/mean-of.ts`, `libs/sim-engine/src/stats/mser.ts`
-- Modificar: `libs/sim-engine/src/stats/estimate.ts` (usa `meanOf`), `docs/product/references.md` (Welford, 1962)
+- Modificar: `libs/sim-engine/src/stats/estimate.ts` (usa `meanOf`)
 - Testar: `libs/sim-engine/src/stats/mean-of.spec.ts`, `libs/sim-engine/src/stats/mser.spec.ts`
 
 **Interfaces:**
@@ -271,7 +285,7 @@ Nenhuma.
     - e crescem daí em diante.
     - Esperado: 1.
   - `RN-SIM-009: MSER-5 needs more than 5 batches`: 5 lotes → `Error` sem `code`.
-  - `RN-SIM-009: a cut is valid only in the first (b − 5)/2 batches: $d of $b`: (7, 20) → `true`; (8, 20) → `false`.
+  - `RN-SIM-009: a cut is valid only in the first (b − 5)/2 batches: $d of $b`: (7, 20) → `true`; (8, 20) → `false`; (8, 21) → `true`; (9, 21) → `false`.
   - `RN-SIM-009: a cut of d batches lasts 5 × d minutes`: 3 → 15.
   - Propriedades, com `seed: 42` e 100 execuções:
     - `RN-SIM-009: MSER-5 cuts nothing from any constant series`: b de 6 a 400 lotes, valor inteiro de −10⁶ a 10⁶;
@@ -280,7 +294,7 @@ Nenhuma.
 - [ ] **Passo 3: implementar.**
   - **`meanOf`:** o `estimateMean` passa a usar a `meanOf` para a média.
   - **`mserTruncation`:** uma passada do fim para o começo, com média e soma dos quadrados pela recorrência de Welford (fonte numa linha). Guarda o menor MSER(d) com `<=`, para que o menor d vença o empate.
-  - **`references.md`:** Welford, 1962, com o DOI conferido.
+  - **`references.md`:** conferir a entrada de Welford (1962), que a pesquisa de 10/12/2026 já incluiu.
 - [ ] **Passo 4: rodar e ver passar.**
   - `pnpm nx test sim-engine`, `pnpm nx lint sim-engine` e `pnpm nx typecheck sim-engine` · Esperado: PASSA.
   - Mutação de `mean-of.ts` e `mser.ts` · Esperado: nenhum sobrevivente sem leitura registrada.
@@ -328,15 +342,15 @@ Nenhuma.
       - WIP com 10 nas 10 primeiras fatias e 0 no resto → `{ status: 'valid', cutMin: 10 }`;
       - saídas com 2 nas 15 primeiras e 1 no resto → `{ status: 'valid', cutMin: 15 }`;
       - lead time constante de 50 → `{ status: 'valid', cutMin: 0 }`.
-    - `RN-SIM-009: a cut past the first (b − 5)/2 batches is invalid: $slices slices`: WIP com degrau de 35 fatias → `{ status: 'valid', cutMin: 35 }`; de 40 → `{ status: 'invalid', cutMin: 40 }`.
+    - `RN-SIM-009: a cut past the first (b − 5)/2 batches is invalid: $slices slices`: WIP com degrau de 35 fatias → `{ status: 'valid', cutMin: 35 }`; de 40 → `{ status: 'invalid' }`.
     - `RN-SIM-009: a lead time batch weighs each slice by its exits`:
       - primeiro lote com saídas [1, 3, 1, 1, 1] e lead time [10, 50, 40, 40, 40];
       - o resto com 1 saída de 40;
       - ponderado, o lote dá 280/7 = 40, então o lead time é `{ status: 'valid', cutMin: 0 }`;
       - a média simples daria 36 e corte de 5.
     - `RN-SIM-009: the batches before the first exit count in the lead time cut`: sem saída nas 25 primeiras fatias, e 1 saída de 50 s no resto → `{ status: 'valid', cutMin: 25 }`.
-    - `RN-SIM-009: lead time whose first exit comes in the second half is invalid`: sem saída nas 40 primeiras → `{ status: 'invalid', cutMin: 40 }`.
-    - `RN-SIM-009: lead time is invalid when its cut after the first exit passes the first (b − 5)/2 batches`: sem saída nas 10 primeiras fatias (j₀ = 2), depois 1 saída por fatia, com lead time 100 até a fatia 49 e 50 daí em diante → d = 2 + 8 = 10 → `{ status: 'invalid', cutMin: 50 }`.
+    - `RN-SIM-009: lead time whose first exit comes in the second half is invalid`: sem saída nas 40 primeiras (j₀ = 8, 16 > 15) → `{ status: 'invalid' }`.
+    - `RN-SIM-009: lead time is invalid when its cut after the first exit passes the first (b − 5)/2 batches`: sem saída nas 10 primeiras fatias (j₀ = 2), depois 1 saída por fatia, com lead time 100 até a fatia 49 e 50 daí em diante → d = 2 + 8 = 10 → `{ status: 'invalid' }`.
     - `RN-SIM-009: lead time has no cut when no part leaves` → `{ status: 'noData' }`.
     - `RN-SIM-009: lead time has no cut when a batch after the first exit has none`: sem saída nas fatias 50 a 54 → `{ status: 'noData' }`.
   - O spec do `makeMeanSeries`: as colunas viram fatias de 60 s desde 0, e a última termina no `endSec` dado.
@@ -353,7 +367,7 @@ Nenhuma.
   - `UC-SIM-003: a suggestion may pass the duration of a scenario shorter than the pilots`: esteira de 60 min com cenário de 60 min → `warmupMin: 65`, `attemptCount: 7`, `pilotDurationSec: 9600`.
   - `UC-SIM-003: after 10 invalid cuts in a row the result has no suggestion`: linha sobrecarregada. Esperado:
     - `warmupMin: null`, `attemptCount: 10`, `pilotDurationSec: 11_400`;
-    - cortes: vazão `{ status: 'valid', cutMin: 5 }`, WIP `{ status: 'invalid', cutMin: 160 }`, lead time `{ status: 'invalid', cutMin: 160 }`.
+    - cortes: vazão `{ status: 'valid', cutMin: 5 }`, WIP `{ status: 'invalid' }`, lead time `{ status: 'invalid' }`.
   - `UC-SIM-003: a line where no part leaves suggests from throughput and WIP` → `warmupMin: 0`, lead time `{ status: 'noData' }`.
   - `UC-SIM-003: pilots longer than the duration limit throw SIMULATION_LIMIT_EXCEEDED`: linha sobrecarregada com `durationSec: 6000` → `{ code: 'SIMULATION_LIMIT_EXCEEDED', details: { limit: 'durationSec', replication: null } }`. A primeira tentativa, igual ao teto, roda; a segunda passa.
   - `UC-SIM-003: a pilot past the event limit throws SIMULATION_LIMIT_EXCEEDED with its replication`: linha equilibrada com `eventCount: 10` → `details: { limit: 'eventCount', replication: 100 }`.
@@ -363,6 +377,8 @@ Nenhuma.
   - `UC-SIM-003: the pilots are replications 100 to 104, which no run uses`: `pilotReplications` igual a `[100, 101, 102, 103, 104]`, e a primeira igual a `PLANT_LIMITS.maxReplicationCount`.
   - `RN-SIM-009: the mean series is the mean of pilot replications 100 to 104`. É a `fullPlant` em regime estável de 100 min. No Arrange, `compilePlant` de uma cópia em turno de 6000 s, `simulateReplication` de 100 a 104 e `meanSeriesOf`. Act: `suggestWarmup`. Assert: `series` igual.
   - `RN-SIM-001: two suggestions for the same plant and scenario are identical` (`fullPlant`).
+  - `RN-SIM-009: an extended pilot repeats the slices of the shorter one`: `fullPlant` compilada em turnos de 6000 s e 6600 s; `simulateReplications` da replicação 100 nas duas; as 100 primeiras fatias da longa iguais às da curta.
+  - `UC-SIM-003: a fixed line whose cycle does not divide 5 min gets a cut longer than its transient`: linha de ciclo quebrado ("Dados de teste") → `warmupMin: 35`, `attemptCount: 1`, vazão e WIP `{ status: 'valid', cutMin: 35 }`. Se o motor der outro valor no vermelho, parar e mostrar ao usuário.
 - [ ] **Passo 3: literatura.** Antes, mover o `makeMm1Plant` para `tests/helpers/mm1-plant.ts`, com o spec (a planta é válida e tem ρ = 0,8), e trocar a cópia dos dois specs de literatura pelo import.
   - `UC-SIM-003: M/M/1 with ρ = 0.8 gets a valid cut for each indicator`: os três cortes com `status: 'valid'`, e `warmupMin` não nulo.
   - `UC-SIM-003: M/M/1 with ρ = 0.8 run with the suggested warm-up holds 4 parts`. Arrange: `suggestWarmup` e a planta com `warmupMin` igual à sugestão. Act: `run`. Assert: WIP médio em (3,4; 4,6).
@@ -382,7 +398,9 @@ Nenhuma.
 
 ---
 
-## Tarefa 4: aviso do turno pelo MSER-5 e versão 0.4.0
+## Tarefa 4: aviso do turno pela segunda metade e versão 0.4.0
+
+**Pré-requisito:** o PDR-0024 aceito.
 
 **Arquivos:**
 - Criar: `libs/sim-engine/src/modes/transient-warning.ts`
@@ -400,38 +418,41 @@ Nenhuma.
 - Testar: `libs/sim-engine/src/modes/transient-warning.spec.ts`
 
 **Interfaces:**
-- Consome: `meanSeriesOf`, `toBatchMeans` e `mserTruncation`.
+- Consome: `meanOf` (tarefa 2), `estimateMean` e `SERIES_SLICE_SEC`.
 - Produz:
-  - `RunWarning = { readonly code: 'LONG_TRANSIENT'; readonly cutMin: number }`;
-  - `transientWarningsOf(series: readonly MeanSeriesSlice[], durationSec: number): RunWarning[]`;
-  - `SHIFT_TRANSIENT_WARNING_FRACTION = 0.25`, exportada no lugar de `SHIFT_LOAD_WARNING_RATIO`;
+  - `RunWarning = { readonly code: 'LONG_TRANSIENT'; readonly wipAverage: number; readonly secondHalfWipAverage: number }`;
+  - `transientWarningsOf(series: readonly (readonly SeriesSlice[])[]): RunWarning[]`;
+  - `SHIFT_WIP_DEFICIT_WARNING_RATIO = 0.1`, exportada no lugar de `SHIFT_LOAD_WARNING_RATIO`;
   - `ENGINE_VERSION = '0.4.0'`.
 
 - [ ] **Passo 1: testes que falham.**
-  - `transientWarningsOf`, com `makeMeanSeries`:
-    - `RN-SIM-011: a shift warns when the WIP cut passes a quarter of it: $stepSlices slices`. Com 100 fatias e 6000 s: degrau de 25 fatias → `[]` (25 min é exatamente um quarto); de 30 → `[{ code: 'LONG_TRANSIENT', cutMin: 30 }]`.
-    - `RN-SIM-011: a shift with fewer than 100 whole minutes does not warn`: 99 fatias com degrau de 60 → `[]`.
-    - `RN-SIM-011: a last slice shorter than a minute does not count`: 99 fatias inteiras e uma de 30 s, com degrau de 60 → `[]`.
+  - `transientWarningsOf`, com 5 replicações de `makeMeanSeries` (as fatias têm os campos de `SeriesSlice`):
+    - `RN-SIM-011: a shift warns when its WIP falls more than 10% below the second half's: $emptySlices empty slices`. 100 fatias, WIP 0 nas primeiras e 10 no resto, igual nas 5: 10 vazias → `[]` (a = 9, h = 10, exatamente 10%; 0,1 × 10 é exato); 20 vazias → `[{ code: 'LONG_TRANSIENT', wipAverage: 8, secondHalfWipAverage: 10 }]`.
+    - `RN-SIM-011: a deficit within the noise of the replications does not warn`: 2 fatias, a segunda com WIP 10 e a primeira com 2, 14, 2, 14, 2 → ḡ = 1,6 > 1, mas a meia-largura é cerca de 4,1 → `[]`.
+    - `RN-SIM-011: an empty shift does not warn`: WIP 0 em tudo → `[]`.
+    - `RN-SIM-011: a shift with fewer than 2 whole minutes does not warn`: 1 fatia inteira e uma de 30 s → `[]`.
+    - `RN-SIM-011: a last slice shorter than a minute does not count`: fatias inteiras com WIP 10 e 10 e uma última de 30 s com 100 → `[]` (contada, avisaria).
+    - `RN-SIM-011: the second half of an odd shift is its last ⌊n/2⌋ minutes`: 3 fatias com WIP 0, 6 e 10 → `secondHalfWipAverage: 10` e `wipAverage: 16 / 3` (com ⌈n/2⌉ seria 8).
   - No `run.spec.ts`, os testes `RN-SIM-011: warns above an active fraction of 0.85` saem, e entram:
-    - `RN-SIM-011: an overloaded shift warns of a long transient`: linha sobrecarregada em turno de 100 min → `[{ code: 'LONG_TRANSIENT', cutMin: 70 }]`;
+    - `RN-SIM-011: an overloaded shift warns of a long transient`: linha sobrecarregada em turno de 100 min → um aviso `LONG_TRANSIENT` com `wipAverage` 40,595 e `secondHalfWipAverage` 60,6 (`toBeCloseTo`, 9 casas; frações 8119/200 e 303/5);
     - `RN-SIM-011: a balanced shift does not warn`: linha equilibrada em turno de 100 min → `[]`;
     - `RN-SIM-011: a steady state does not warn`: linha sobrecarregada em regime estável de 100 min com aquecimento de 10 → `[]`.
-  - No `continue.spec.ts`, o teste `RN-SIM-011: a continuation does not warn of a loaded bottleneck` vira `RN-SIM-011: a continuation does not warn of a long transient`. A `loadedLine` roda 3600 s, abaixo das 100 fatias, e nunca avisaria. A planta passa a ser a linha sobrecarregada, com turno e continuação de 100 min cada: no turno ela avisa, e a continuação, com o WIP ainda subindo, avisaria se o `run` não olhasse o modo.
+  - No `continue.spec.ts`, o teste `RN-SIM-011: a continuation does not warn of a loaded bottleneck` vira `RN-SIM-011: a continuation does not warn of a long transient`. A planta passa a ser a linha sobrecarregada, com turno e continuação de 100 min cada: no turno ela avisa, e a continuação, com o WIP ainda subindo, avisaria se o `run` não olhasse o modo.
   - Golden: `RN-SIM-001: a shift, a steady-state and a continue run and a warm-up suggestion give the fingerprint recorded for this engine version`. Os resultados ganham `suggestWarmup(goldenPlant, 'steady', options)`, e a impressão nova vai para a entrada `0.4.0`. As entradas antigas não mudam.
 - [ ] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA, porque `transientWarningsOf` não existe e o `run` ainda avisa pela fração ativa.
 - [ ] **Passo 3: implementar.**
   - `transientWarningsOf`, pela decisão técnica "Aviso do turno".
-  - O `run` troca `warningsOf` por `transientWarningsOf(meanSeriesOf(completed.map(({ series }) => series)), compiled.durationSec)`, só no turno.
+  - O `run` troca `warningsOf` por `transientWarningsOf(completed.map(({ series }) => series))`, só no turno.
   - A versão sobe para `0.4.0` no `package.json` e no `ENGINE_VERSION`, com a entrada nova no `GOLDEN_RUNS`.
 - [ ] **Passo 4: planta de exemplo.**
-  - Rodar o `run` dos três cenários da `demo-line`.
-  - Mostrar ao usuário quais avisam e com que corte, antes de fixar o esperado no `demo-line.spec.ts`. O critério mudou, então o esperado muda, mas a mudança passa por ele.
+  - Num script temporário no scratchpad (não versionado), rodar o `run` dos três cenários da `demo-line`, um turno de 120 min dela e a `fullPlant` (retrabalho e esteira), com sementes 1 a 20 e N = 5 e 30, cada um contra o controle no modo continuar (o mesmo cenário continuado de um turno de 24 h). Esse é o "Em aberto" do PDR-0024.
+  - Mostrar ao usuário quais avisam e com que WIPs, antes de fixar o esperado no `demo-line.spec.ts`. O critério mudou, então o esperado pode mudar, mas a mudança passa por ele.
   - Registrar o resultado em "Diferenças na execução".
 - [ ] **Passo 5: rodar e ver passar.**
   - `pnpm nx run-many -t lint typecheck test` · Esperado: PASSA.
   - Mutação de `transient-warning.ts` e `run.ts` · Esperado: nenhum sobrevivente sem leitura registrada.
 
-**Commit sugerido:** `feat(sim-engine): warn of a long transient in a shift by MSER-5` · arquivos: os listados.
+**Commit sugerido:** `feat(sim-engine): warn of a long transient when a shift's WIP lags its second half` · arquivos: os listados.
 
 ---
 
@@ -447,7 +468,7 @@ Nenhuma.
 - [ ] **Passo 1: `sim-engine.md`.**
   - Atualizar a data.
   - Na tabela de estrutura, os arquivos novos de `stats/` e `modes/`, e `makeMeanSeries` nos auxiliares.
-  - Na API pública: `suggestWarmup`, `SHIFT_TRANSIENT_WARNING_FRACTION` e os tipos novos, sem `SHIFT_LOAD_WARNING_RATIO`.
+  - Na API pública: `suggestWarmup`, `SHIFT_WIP_DEFICIT_WARNING_RATIO` e os tipos novos, sem `SHIFT_LOAD_WARNING_RATIO`.
   - Seções novas "Assistente de aquecimento (sub-plano 7)", "Testes do sub-plano 7" e "Mutação (sub-plano 7)".
   - Trocar o `HIGH_BOTTLENECK_LOAD` nas seções antigas pelo aviso novo, com a nota da mudança.
   - A impressão `0.4.0`.
@@ -483,3 +504,8 @@ Nenhuma.
 | 14 | O `INVALID_PLANT` da compilação não tinha teste nem extensão no UC-SIM-003 | plan-reviewer (sugestão) | Sim | Teste com `EMPTY_TRUNCATION` e extensão 1a |
 | 15 | O resultado não trazia o `rng`, que a RN-SIM-001 lista | plan-reviewer (suposição) | Sim | Campo incluído, como no `RunResult` |
 | 16 | Arredondamento dos +10% (⌈b₀/10⌉), fim da busca (d até b − 6) e lead time ponderado também na série do gráfico | plan-reviewer (suposições) | Sim | O usuário concordou com as três recomendações (10/12/2026) |
+| 17 | Validade `2d < b − 5` e extensão ⌈b₀/10⌉ diferem da fonte (2d ≤ b − 5; ⌊z·b₀⌋) | pesquisa (frente 1) | Sim | Alinhados à fonte; testes (8, 21) e (9, 21) |
+| 18 | O critério T/4 do aviso avisa quase igual com e sem viés, e muda com a semente | pesquisa (frente 3) e debate | Sim | PDR-0024; tarefa 4 reescrita |
+| 19 | Linhas de tempos fixos com período que não divide 300 s dão cortes espúrios | pesquisa (frentes 1 e 2) e debate | Sim | Documentado na RN-SIM-009 e fixado num teste |
+| 20 | A extensão supõe que a piloto longa repete a curta, sem teste | pesquisa (frente 2) | Sim | Teste do prefixo |
+| 21 | O corte inválido com `cutMin` | debate (M e S; P contra) | Sim | Tirado do contrato |

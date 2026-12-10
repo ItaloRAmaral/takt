@@ -8,7 +8,7 @@ Atualizado em 26/11/2026. Os registros 0001 a 0012 foram aceitos por Italo em 20
 
 - **Um ADR por decisão**, numerado em sequência (`NNNN-titulo.md`), a partir do [modelo](template.md).
 - **Completos e enxutos:** decisão, alternativas, riscos e conformidade, com detalhe suficiente para implementar sem adivinhar. Estrutura de pastas, fluxos e exemplos de código vão para [`../architecture/`](../architecture/README.md). Os ADRs 0001 a 0007 foram escritos antes desta regra e mantêm parte desse detalhe.
-- **Status:** **proposto** (rascunho, editável) → **aceito** (só depois da aprovação final de Italo; a partir daí não é editado) → **substituído** (uma mudança num ADR aceito vira um ADR novo, que cita o antigo no campo "Substitui"; o antigo recebe só a nota "Substituído por ADR-NNNN"). ADRs experimentais têm data de revisão.
+- **Status:** **proposto** (rascunho, editável) → **aceito** (só depois da aprovação final de Italo; a partir daí não é editado) → **substituído** (uma mudança num ADR aceito vira um ADR novo, que cita o antigo no campo "Substitui"; o antigo recebe só a nota "Substituído por ADR-NNNN"). Quando o novo substitui só parte do antigo, o campo "Substitui" do novo diz qual parte, e o antigo recebe só a nota "Aceito; item N substituído por ADR-NNNN" no status e no índice. ADRs experimentais têm data de revisão.
 - **Seção "Riscos de segurança"** obrigatória: ameaças que a decisão cria ou trata, com a mitigação; se não houver impacto, isso é dito explicitamente.
 - **Seção "Conformidade"** obrigatória: lint, teste ou revisão que garante a decisão.
 - **Seção "Em aberto"**: o que ainda não foi decidido, para não virar decisão silenciosa.

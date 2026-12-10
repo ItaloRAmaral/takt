@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Proposto |
+| Status | Aceito |
 | Data | 10/12/2026 |
 | Relator | Italo |
-| Aprovadores | pendente |
+| Aprovadores | Italo |
 | Substitui | [PDR-0020](0020-modos-de-simulacao-e-aquecimento.md), só o item 4 da decisão ("Aviso de utilização do gargalo") e a regra derivada `RN-SIM-011` na forma que ele dava. Os outros itens continuam valendo |
 
 ## Contexto

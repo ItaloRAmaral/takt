@@ -27,7 +27,7 @@ Atualizado em 09/12/2026.
 | [`run` no modo turno (sub-plano 6a)](2026-12-01-motor-run-no-turno.md) | Concluído (01/12/2026) | 01/12/2026 |
 | [`run` no regime estável (sub-plano 6b)](2026-12-02-motor-regime-estavel.md) | Concluído (04/12/2026) | 02/12/2026 |
 | [`run` no modo continuar (sub-plano 6c)](2026-12-04-motor-continuar.md) | Concluído (09/12/2026) | 04/12/2026 |
-| [Assistente de aquecimento (sub-plano 7)](2026-12-09-motor-assistente-de-aquecimento.md) | Proposto | 09/12/2026 |
+| [Assistente de aquecimento (sub-plano 7)](2026-12-09-motor-assistente-de-aquecimento.md) | Proposto (revisão de 10/12/2026, depois da pesquisa) | 09/12/2026 |
 
 ## Medição do revisor
 
