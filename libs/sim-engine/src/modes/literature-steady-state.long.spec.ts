@@ -7,41 +7,16 @@ import {
   makeLinePlant,
   makeScenario,
   makeSink,
-  makeSource,
   makeStation,
   testLimits,
 } from '../tests/helpers/make-plant.js';
+import { makeMm1Plant } from '../tests/helpers/mm1-plant.js';
 import { requireValidPlant } from '../tests/helpers/require-valid-plant.js';
 import { run } from './run.js';
 
 const options: RunOptions = { limits: testLimits, recordLog: false };
 
 const seeds = Array.from(new Array<number>(200).keys(), (index) => index + 1);
-
-function makeMm1Plant(scenario: Scenario): Plant {
-  return requireValidPlant(
-    makeLinePlant(
-      [
-        makeSource({
-          params: {
-            interarrival: { dist: 'exponential', meanSec: 75 },
-            queueCapacity: 10_000,
-          },
-        }),
-        makeStation({
-          params: {
-            cycle: { dist: 'exponential', meanSec: 60 },
-            idealCycleSec: 60,
-            defectRate: 0,
-            failure: null,
-          },
-        }),
-        makeSink(),
-      ],
-      scenario,
-    ),
-  );
-}
 
 function makeAvailabilityPlant(scenario: Scenario): Plant {
   return requireValidPlant(
@@ -87,14 +62,10 @@ function estimateAvailability(seed: number): Estimate {
 
 describe('steady-state mode against the literature, long runs', () => {
   it('UC-SIM-002: M/M/1 with ρ = 0.8 over 20 long replications holds 4 parts within 5% and keeps each 5 time units within 5%', () => {
-    const plant = makeMm1Plant(
-      makeScenario({
-        mode: 'steadyState',
-        durationSec: 2_190_000,
-        warmupMin: 500,
-        replicationCount: 20,
-      }),
-    );
+    const plant = makeMm1Plant({
+      durationSec: 2_190_000,
+      replicationCount: 20,
+    });
 
     const result = run(plant, 'base', options);
 

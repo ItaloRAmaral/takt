@@ -349,7 +349,7 @@ Nenhuma.
   - no `index.ts`: `suggestWarmup` e os tipos `WarmupSuggestion`, `WarmupCuts`, `IndicatorCut` e `MeanSeriesSlice`;
   - para os testes: `makeMeanSeries(columns: { readonly exitCounts: readonly number[]; readonly wipAverages: readonly number[]; readonly leadTimesSec: readonly (number | null)[]; readonly endSec?: number })`. Gera fatias de 60 s desde 0, e a última termina em `endSec`, quando dado.
 
-- [ ] **Passo 1: testes que falham (`stats/`).**
+- [x] **Passo 1: testes que falham (`stats/`).**
   - `RN-SIM-009: the mean series averages each slice over the replications`: duas replicações de duas fatias. Confere a média das saídas e do WIP e o `null` na fatia sem saída em nenhuma.
   - `RN-SIM-009: the mean lead time of a slice weighs each replication by its exits`: na mesma fatia, saídas 1 e 3 com lead time 10 e 50 → 40.
   - `cutsOf`, com séries de 100 fatias de `makeMeanSeries`:
@@ -369,7 +369,7 @@ Nenhuma.
     - `RN-SIM-009: lead time has no cut when no part leaves` → `{ status: 'noData' }`.
     - `RN-SIM-009: lead time has no cut when a batch after the first exit has none`: sem saída nas fatias 50 a 54 → `{ status: 'noData' }`.
   - O spec do `makeMeanSeries`: as colunas viram fatias de 60 s desde 0, e a última termina no `endSec` dado.
-- [ ] **Passo 2: testes que falham (`suggestWarmup`).** As plantas são as de "Dados de teste".
+- [x] **Passo 2: testes que falham (`suggestWarmup`).** As plantas são as de "Dados de teste".
   - `UC-SIM-003: a fixed line that fills in its first minute gets a suggestion of 5 min`. Esperado:
     - `engineVersion: ENGINE_VERSION`, `scenarioId` e `seed` do cenário, `pilotReplications: [100, 101, 102, 103, 104]`;
     - `warmupMin: 5`, `attemptCount: 1`, `pilotDurationSec: 6000`;
@@ -394,20 +394,42 @@ Nenhuma.
   - `RN-SIM-001: two suggestions for the same plant and scenario are identical` (`fullPlant`).
   - `RN-SIM-009: an extended pilot repeats the slices of the shorter one`: `fullPlant` compilada em turnos de 6000 s e 6600 s; `simulateReplications` da replicação 100 nas duas; as 100 primeiras fatias da longa iguais às da curta.
   - `UC-SIM-003: a fixed line whose cycle does not divide 5 min gets a cut longer than its transient`: linha de ciclo quebrado ("Dados de teste") → `warmupMin: 35`, `attemptCount: 1`, vazão e WIP `{ status: 'valid', cutMin: 35 }`. Se o motor der outro valor no vermelho, parar e mostrar ao usuário.
-- [ ] **Passo 3: literatura.** Antes, mover o `makeMm1Plant` para `tests/helpers/mm1-plant.ts`, com o spec (a planta é válida e tem ρ = 0,8), e trocar a cópia dos dois specs de literatura pelo import.
+- [x] **Passo 3: literatura.** Antes, mover o `makeMm1Plant` para `tests/helpers/mm1-plant.ts`, com o spec (a planta é válida e tem ρ = 0,8), e trocar a cópia dos dois specs de literatura pelo import.
   - `UC-SIM-003: M/M/1 with ρ = 0.8 gets a valid cut for each indicator`: os três cortes com `status: 'valid'`, e `warmupMin` não nulo.
   - `UC-SIM-003: M/M/1 with ρ = 0.8 run with the suggested warm-up holds 4 parts`. Arrange: `suggestWarmup` e a planta com `warmupMin` igual à sugestão. Act: `run`. Assert: WIP médio em (3,4; 4,6).
   - São testes de literatura: se um corte vier inválido depois das 10 tentativas, ou o WIP sair da faixa, a execução para e mostra ao usuário, em vez de trocar a semente ou a faixa.
-- [ ] **Passo 4: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA, porque os módulos não existem.
-- [ ] **Passo 5: implementar.**
+- [x] **Passo 4: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA, porque os módulos não existem.
+- [x] **Passo 5: implementar.**
   - `meanSeriesOf`, com a `meanOf`.
   - `cutsOf`.
   - `simulateReplications`, tirado do `run`, sem mudar o resultado: os testes do `run` e o resultado fixo `0.3.0` continuam passando.
   - `suggestWarmup`: as decisões técnicas "Como as pilotos rodam", "Comprimento inicial", "Extensão" e "Tentativa válida". O laço é de no máximo 10 tentativas, e cada uma compila e simula de novo.
   - JSDoc em toda exportação.
-- [ ] **Passo 6: rodar e ver passar.**
+- [x] **Passo 6: rodar e ver passar.**
   - `pnpm nx test sim-engine --coverage`, lint e typecheck · Esperado: PASSA, com 90% nas duas metas.
   - Mutação dos arquivos novos · Esperado: nenhum sobrevivente sem leitura registrada.
+
+**Diferenças na execução (10/12/2026):**
+- **Vermelho:** os seis specs novos falharam porque os módulos não existiam. `an empty list has no weighted mean` passou no vermelho: chamar uma função que não existe lança `TypeError`, que já é um `Error` sem `code`.
+- **Valores calculados à mão:** todos bateram no motor, inclusive os 35 min da linha de ciclo quebrado (estimativa dos revisores).
+- **`fullPlant` com a semente 3** nos testes da série média e do determinismo. Com a semente 7, a `fullPlant` em regime estável de 100 min não tem corte válido na primeira tentativa: as pilotos rodam 160 fatias, e o teste que montava o esperado com 6000 s falhou. Em outras sementes, as tentativas variaram: 42 → 10, 1 → 2, 2 → 9, 3 → 1. O usuário escolheu a semente 3 (opção A, 10/12/2026).
+- **`weightedMeanOf`** (nova, em `mean-of.ts`, com três testes): a média ponderada com a mesma regra dos valores iguais da `meanOf`. Sem ela, 5 pilotos iguais com lead time de 0,1 s dariam 0,10000000000000002. A série média e os lotes de lead time a usam, pela `leadTimeOf` exportada de `mean-series.ts`.
+- **`suggestedWarmupMinOf`** (a regra "Tentativa válida") saiu de `suggest-warmup.ts` e virou exportação de `warmup-cuts.ts`, com dois testes em tabela. O mutante que troca `leadTime.status === 'invalid'` por `false` sobrevivia, e nenhuma planta pequena dá lead time inválido com vazão e WIP válidos.
+- **`makeMm1Plant`** recebe os campos do cenário (`durationSec`, `warmupMin`, `replicationCount`), em vez de só o `warmupMin`, porque o spec longo usa 2.190.000 s e 20 replicações. Foi movido antes de ter spec, então o spec passou na hora.
+- **Testes a mais, escritos depois do código** (cada um mata um mutante ou cobre uma linha):
+  - `UC-SIM-003: an unknown scenario is a defect of the caller` (linha sem cobertura);
+  - `only the first replication given records the log`, em `simulate-replications.spec.ts`, que o plano não listava;
+  - `RN-SIM-009: lead time whose first exit comes in the last 5 batches is invalid`: a guarda de j₀ evita o `Error` da `mserTruncation`;
+  - `RN-SIM-009: the batches before the first exit count in the lead time cut` virou tabela, com 5 e 25 fatias (j₀ = 1 mata `=== +1`);
+  - `RN-SIM-009: lead time is invalid when its cut after the first exit passes the first (b − 5)/2 batches` já estava no passo 1, mas faltava no "Plano de testes".
+- **`leadTimeOf`** perdeu a condição `exitCount > 0`: fatia sem saída já tem lead time `null`, e os dois mutantes dela sobreviviam.
+- **Cobertura:** 99,74% das linhas e 99,26% das ramificações no motor; os arquivos novos ficaram com 100%.
+- **Mutação** dos arquivos novos e do `run.ts`: 92,74%. Os 9 sobreviventes são equivalentes:
+  - 6 mensagens de erro (os testes não conferem mensagens, ADR-0013);
+  - `recordLog: true` nas pilotos: o log delas nunca sai;
+  - `scenario.id === scenarioId` trocado por `true`: a compilação só lê o cenário pedido;
+  - a guarda do `-1` em `leadTimeCutOf`, removida ou trocada por `false`: sem ela, `slice(-1)` pega o último lote, que é `null`, e o resultado também é `noData`.
+- **Revisão de código (10/12/2026), quatro ajustes aplicados, sem mudança de comportamento:** o JSDoc do `cutsOf` reescrito em duas frases; o comentário da `EXTENSION_BATCH_DIVISOR` diz ⌊b₀ / 10⌋ lotes; o exemplo da `suggestedWarmupMinOf` mostra os cortes de entrada; as exportações do `index.ts` voltaram à ordem dos caminhos.
 
 **Commit sugerido:** `feat(sim-engine): suggest the warm-up from MSER-5 pilot replications` · arquivos: os listados.
 

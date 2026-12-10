@@ -1,16 +1,11 @@
 import type { Plant } from '@takt/plant-schema';
 import { itemAt } from '../collections/item-at.js';
-import { SimulationError } from '../errors/simulation-error.js';
 import { compilePlant } from '../model/compile-plant.js';
 import { describeStructure } from '../model/describe-structure.js';
-import type {
-  CompletedReplication,
-  DeadlockedReplication,
-} from '../replication/replication-result.js';
 import type { RunOptions } from '../replication/run-options.js';
-import { simulateReplication } from '../replication/simulate-replication.js';
 import { ENGINE_VERSION } from '../version.js';
 import type { RunIndicators, RunResult, RunWarning } from './run-result.js';
+import { simulateReplications } from './simulate-replications.js';
 import { summarizeRun } from './summarize-run.js';
 
 /**
@@ -55,45 +50,11 @@ export function run(
     plant.scenarios,
     plant.scenarios.findIndex(({ id }) => id === scenarioId),
   );
-  const unlogged: RunOptions = { ...options, recordLog: false };
-  const completed: CompletedReplication[] = [];
-  const deadlocked: DeadlockedReplication[] = [];
-
-  for (
-    let replication = 0;
-    replication < scenario.replicationCount;
-    replication += 1
-  ) {
-    const result = simulateReplication(
-      compiled,
-      replication,
-      replication === 0 ? options : unlogged,
-    );
-
-    if (result.outcome === 'completed') {
-      completed.push(result);
-    } else {
-      deadlocked.push(result);
-    }
-  }
-
-  const firstDeadlock = deadlocked[0];
-
-  if (firstDeadlock !== undefined) {
-    throw new SimulationError(
-      'PLANT_DEADLOCK',
-      {
-        deadlockedCount: deadlocked.length,
-        replicationCount: scenario.replicationCount,
-        first: {
-          replication: firstDeadlock.replication,
-          tSec: firstDeadlock.deadlock.tSec,
-          elementIds: firstDeadlock.deadlock.elementIds,
-        },
-      },
-      `${String(deadlocked.length)} of ${String(scenario.replicationCount)} replications deadlocked, first replication ${String(firstDeadlock.replication)} at ${String(firstDeadlock.deadlock.tSec)} s.`,
-    );
-  }
+  const completed = simulateReplications(
+    compiled,
+    [...Array(scenario.replicationCount).keys()],
+    options,
+  );
 
   const { indicators, series } = summarizeRun(completed);
 

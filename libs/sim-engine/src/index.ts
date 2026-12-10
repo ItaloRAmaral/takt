@@ -20,6 +20,8 @@ export type {
   SourceEstimates,
   StationEstimates,
 } from './modes/run-result.js';
+export { suggestWarmup } from './modes/suggest-warmup.js';
+export type { WarmupSuggestion } from './modes/warmup-suggestion.js';
 export type {
   FinalConveyor,
   FinalSource,
@@ -49,6 +51,8 @@ export type {
 } from './replication/run-options.js';
 export type { BottleneckSummary } from './stats/bottleneck-summary.js';
 export type { Estimate } from './stats/estimate.js';
+export type { MeanSeriesSlice } from './stats/mean-series.js';
 export type { StationOee } from './stats/oee.js';
 export type { SeriesSlice } from './stats/series.js';
+export type { IndicatorCut, WarmupCuts } from './stats/warmup-cuts.js';
 export { ENGINE_VERSION } from './version.js';
