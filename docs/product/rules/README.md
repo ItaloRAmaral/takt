@@ -2,7 +2,7 @@
 
 > **Resumo.** Regras exatas e testáveis do Takt, com ID estável (`RN-<DOMÍNIO>-NNN`). Cada regra nasce de um PDR e aparece no nome dos testes que a verificam. Os casos de uso citam as regras; não as reescrevem.
 
-Atualizado em 02/12/2026.
+Atualizado em 10/12/2026.
 
 ## Formato
 
@@ -49,7 +49,7 @@ Um aviso não impede o resultado: acompanha-o, com um código que a interface tr
 
 | Código | Quando | Acompanha |
 | --- | --- | --- |
-| `HIGH_BOTTLENECK_LOAD` | Modo turno com a fração ativa média do gargalo acima de 0,85 ([RN-SIM-011](simulation.md)) | `{ elementId, activeRatio }` |
+| `LONG_TRANSIENT` | Modo turno em que o WIP médio do turno fica mais de 10% abaixo do da segunda metade, com o intervalo de confiança da diferença acima de 0 ([RN-SIM-011](simulation.md)) | `{ wipAverage, secondHalfWipAverage }`: o WIP médio do turno e o da segunda metade, médios entre as replicações |
 
 ## Códigos de problema da planta
 

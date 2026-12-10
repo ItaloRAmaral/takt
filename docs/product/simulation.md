@@ -2,7 +2,7 @@
 
 > **Resumo.** O motor é o principal ativo técnico: simulação de eventos discretos, determinística com semente fixa, com replicações e intervalo de confiança. A cena 3D só reproduz o log de eventos. Antes de aparecer em aula, o motor precisa reproduzir resultados conhecidos da literatura.
 
-Atualizado em 02/12/2026 · Decisões: [PDR-0008](../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md) · Regras: [rules/simulation.md](rules/simulation.md).
+Atualizado em 10/12/2026 · Decisões: [PDR-0008](../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md), [PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md) · Regras: [rules/simulation.md](rules/simulation.md).
 
 ## Como funciona
 
@@ -29,7 +29,7 @@ O usuário escolhe; cada modo é explicado na interface ([PDR-0020](../pdr/0020-
 
 **Por que importa (fato, Law; Banks et al.):** começar vazio subestima filas e WIP, e mais replicações não corrigem esse viés. No M/M/1 com ρ = 0,8, a média de L num turno de 480 unidades de tempo é 3,79, não 4.
 
-**Aviso:** no modo turno, com a fração ativa média do gargalo (processando ou em reparo) acima de 0,85, o resultado avisa que o turno mede sobretudo o enchimento da linha ([RN-SIM-011](rules/simulation.md)). O 0,85 é uma estimativa que só vale para ciclo de cerca de 60 s com variabilidade exponencial (Whitt, 1989); o sub-plano 7 do motor o troca pelo corte do MSER-5 na série de WIP do turno.
+**Aviso:** no modo turno, o resultado compara, em cada replicação, o WIP médio da segunda metade do turno com o do turno inteiro. Quando o do turno fica mais de 10% abaixo e o intervalo de confiança da diferença fica acima de 0, avisa que o WIP e o lead time do turno medem sobretudo o enchimento da linha, mostra os dois WIPs e sugere o modo continuar ou o regime estável ([RN-SIM-011](rules/simulation.md), [PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md)). Os 10% são uma estimativa; o critério anterior, a fração ativa do gargalo acima de 0,85, avisava com buffers pequenos mesmo sem viés ([pesquisa do assistente de aquecimento e do aviso do turno](../research/assistente-de-aquecimento-e-aviso-do-turno.md), seção 5).
 
 ## Indicadores do MVP
 
@@ -64,7 +64,7 @@ Testes automáticos escritos **antes** do motor. O motor está pronto para a sal
 | Esteira determinística entre duas estações | Soma o trânsito ao lead time sem mudar a vazão | RN-SIM-016 |
 | Turno vazio, M/M/1 com ρ = 0,8, T = 480 | Média de L ≈ 3,79 (viés de começar vazio); separar de 4 exige cerca de 1.000 replicações | [Pesquisa sobre aquecimento](../research/aquecimento-em-simulacao-didatica.md) |
 | Lei de Little em janela finita, contando o WIP inicial | Igualdade exata, sem estatística (teste unitário) | Little (2011), LL.1 e LL.2 |
-| MSER-5 no M/M/1 com ρ = 0,8 | Corte válido, e o IC da média truncada cobre L = 4. O corte típico é pequeno (mediana de 10 a 15 unidades de tempo, em simulação própria da pesquisa), não "algumas centenas" | [Literatura do motor](../research/literatura-do-motor.md) |
+| MSER-5 no M/M/1 com ρ = 0,8 | Corte válido nos três indicadores, e, com o aquecimento sugerido, o WIP médio na faixa [3,4; 4,6], a mesma do teste do regime estável. O corte típico é pequeno (mediana de 10 a 15 unidades de tempo, em simulação própria da pesquisa), não "algumas centenas" | [Literatura do motor](../research/literatura-do-motor.md) |
 | k estações paralelas idênticas, tempo c | Capacidade = k / c | Hopp e Spearman |
 
 Os casos de regime estável (M/M/1, M/M/1/K, Little em regime, Hopp e Spearman, disponibilidade) rodam no modo regime estável. Comparar com modelos analíticos verifica o código; não valida as regras próprias do Takt ([Sargent, 2010](https://www.informs-sim.org/wsc10papers/016.pdf)). Cada caso só fecha com condições do modelo (fila ilimitada e fonte nunca bloqueada no M/M/1; bloqueio depois do serviço na linha em série; falhas no relógio de calendário e MTBF contado do fim do reparo na disponibilidade; LL.2, não LL.1, num turno que termina com peças), listadas na [pesquisa da literatura do motor](../research/literatura-do-motor.md). **Estimativa:** ±5% em L com ρ = 0,8 exige cerca de 1,7×10⁵ unidades de tempo somadas entre replicações, pela regra de duração de Whitt ([WSC 1989](https://informs-sim.org/wsc89papers/1989_0014.pdf)); testes rápidos de regressão podem usar ρ = 0,5.

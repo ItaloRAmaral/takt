@@ -2,7 +2,7 @@
 
 > **Resumo.** Termos do Takt em português, o equivalente em inglês (interface) e o nome usado no código. O código é sempre em inglês; esta tabela é a ponte e a fonte para a internacionalização.
 
-Atualizado em 30/11/2026.
+Atualizado em 10/12/2026.
 
 ## Produto e acesso
 
@@ -62,6 +62,10 @@ Atualizado em 30/11/2026.
 | Estado final | Final state | `finalState` |
 | Estado salvo (de onde o modo continuar retoma) | Saved state | `savedState` (`SavedState`) |
 | Início da execução (T0) | Run start | `startSec` |
+| Aquecimento | Warm-up | `warmup` (`warmupMin`) |
+| Replicação piloto | Pilot replication | `pilotReplications` |
+| Corte (do aquecimento) | Cut | `cut` (`cutMin`) |
+| Sugestão de aquecimento | Warm-up suggestion | `WarmupSuggestion` |
 | Módulo | Module | `module` (`production`, `inventory`, `planning`, `maintenance`, `quality`) |
 
 ## Indicadores

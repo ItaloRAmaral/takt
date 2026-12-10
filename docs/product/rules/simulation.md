@@ -95,10 +95,19 @@ Origem: [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md). Base: [p
 ### RN-SIM-009: Assistente de aquecimento
 
 - **Enunciado:** no modo regime estável, o assistente roda replicações piloto, calcula o aquecimento por MSER-5 para cada indicador (vazão, WIP, lead time) sobre a média entre replicações e sugere o **maior** deles. Mostra o gráfico com o corte e o valor de cada indicador. O usuário aceita ou edita.
-- **Origem:** PDR-0020.
+  - **Pilotos:** as replicações 100 a 104, que nenhuma execução usa, separadas das replicações que medem. Partem do vazio, sem aquecimento (o do cenário é ignorado), e duram a duração do cenário arredondada para cima em minutos inteiros, no mínimo 100 min.
+  - **Série:** a média das 5 pilotos, fatia de 1 min por fatia. A vazão é a contagem de saídas por fatia; o WIP, a média no tempo; o lead time, a média ponderada pelas saídas.
+  - **MSER-5:** lotes de 5 fatias; as fatias que não fecham um lote ficam no fim e são descartadas. Com b lotes, o corte d, de 0 a b − 6, minimiza Σ(Yⱼ − Ȳ_d)² / (b − d)² sobre os lotes de d em diante; no empate, vence o menor d. O corte é válido só se 2d ≤ b − 5. Em minutos, é 5d, múltiplo de 5.
+  - **Lead time:** os lotes são ponderados pelas saídas. Os lotes vazios do começo entram no corte; se o primeiro lote com saída já é inválido como corte, o lead time é inválido. Sem nenhuma saída, ou com um lote vazio depois do primeiro com saída, o lead time fica sem corte, e a sugestão usa só vazão e WIP.
+  - **Tentativa válida:** a vazão e o WIP têm corte válido, e o lead time tem corte válido ou fica sem corte.
+- **Origem:** PDR-0020; valores do AutoSimOA (Hoad, Robinson e Davies; analisador final), na [pesquisa da literatura do motor](../../research/literatura-do-motor.md) e na [pesquisa do assistente de aquecimento e do aviso do turno](../../research/assistente-de-aquecimento-e-aviso-do-turno.md); empate no menor d: White, Cobb e Spratt (2000); pilotos separadas: Law (2015), §9.5.2; decisões do fundador em 09 e 10/12/2026.
 - **Exemplo:** "Sugestão: 320 min (maior entre vazão 210, WIP 320, lead time 280)."
-- **Quando violada:** se o corte cair na segunda metade da série, o resultado é inválido; o assistente estende a corrida e tenta de novo e, depois de algumas tentativas, pede a decisão do usuário.
-- **Em aberto:** número de replicações piloto e de tentativas.
+- **Quando violada:** se um corte é inválido, o assistente acrescenta 10% dos lotes da primeira tentativa (⌊b₀/10⌋, arredondado para baixo) e simula as pilotos de novo desde 0. Depois de 10 tentativas inválidas seguidas, devolve o resultado sem sugestão, e o usuário decide.
+- **Limites conhecidos:**
+  - **Linha de tempos fixos** cujo período não divide 5 min: os lotes oscilam, e o MSER-5 pode sugerir de 20 a 130 min, ou nada, para um transiente real de poucos minutos (estimativa da pesquisa, conferida no motor). Cortar demais não cria viés; o gráfico mostra o que aconteceu.
+  - **Linhas lentas** (abaixo de cerca de 12 peças por hora, estimativa): o lead time costuma ficar sem corte, e a sugestão pode não cobrir o lead time das primeiras peças.
+  - **Enchimento longo:** a sugestão pode mudar com a semente.
+  - **Ao comparar cenários,** use o maior aquecimento sugerido entre eles (RN-SIM-010).
 
 ### RN-SIM-010: Comparação justa de cenários
 

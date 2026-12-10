@@ -202,7 +202,7 @@ Nenhuma.
   - `docs/plans/README.md`;
   - `docs/research/literatura-do-motor.md`.
 
-- [ ] **Passo 1: RN-SIM-009.** Escrever, no enunciado ou em "Quando violada", os detalhes:
+- [x] **Passo 1: RN-SIM-009.** Escrever, no enunciado ou em "Quando violada", os detalhes:
   - os valores do AutoSimOA e as escolhas da tabela "Decisões tomadas com o usuário": variante, divisor, empate e fim da busca (com as fontes), resto, validade 2d ≤ b − 5, +⌊b₀/10⌋ lotes e 10 tentativas;
   - as pilotos: replicações 100 a 104, desde o vazio, com aquecimento 0, pela duração do cenário em minutos inteiros e no mínimo 100 min;
   - a extensão, que simula de novo desde 0;
@@ -213,18 +213,18 @@ Nenhuma.
   - os limites conhecidos, uma linha cada: linha de tempos fixos cujo período não divide 5 min (corte espúrio de até 130 min, ou sem sugestão); lead time sem corte em linhas lentas, com a sugestão que pode não cobrir o lead time das primeiras peças; sugestão que varia com a semente quando o enchimento é longo; ao comparar cenários, usar o maior aquecimento sugerido (RN-SIM-010);
   - a origem: pesquisa da literatura do motor, pesquisa do assistente de aquecimento e do aviso do turno, e decisões do usuário de 09 e 10/12/2026.
   - Tirar a linha "Em aberto".
-- [ ] **Passo 2: RN-SIM-011** (a aceitação do PDR-0024 já escreveu a regra em 10/12/2026; este passo só confere o texto abaixo).
+- [x] **Passo 2: RN-SIM-011** (a aceitação do PDR-0024 já escreveu a regra em 10/12/2026; este passo só confere o texto abaixo).
   - Novo título: "Aviso de transiente longo no turno".
   - Novo enunciado: no modo turno, por replicação, g = WIP médio da segunda metade (últimas ⌊n/2⌋ fatias de 1 min inteiras) − WIP médio do turno. O resultado avisa quando a média de g passa de 10% da média da segunda metade e o IC de 95% de g fica acima de 0. Exatamente 10% não avisa; menos de 2 fatias inteiras não avisa.
   - "Padrão" 0,1, como estimativa da pesquisa da saída das replicações, seção 5.
   - Origem: PDR-0024.
   - Exemplo: "WIP médio do turno: 36,4; da segunda metade: 42,5. Neste turno, o WIP e o lead time medem sobretudo o enchimento da linha; para um turno que já começa com peças, use o modo continuar; para a capacidade de longo prazo, o regime estável."
   - Tirar o "Em aberto".
-- [ ] **Passo 3: códigos.** Em `rules/README.md`, a linha `HIGH_BOTTLENECK_LOAD` vira `LONG_TRANSIENT`, com a descrição nova e os detalhes `{ wipAverage, secondHalfWipAverage }`.
-- [ ] **Passo 4: `simulation.md`.**
+- [x] **Passo 3: códigos.** Em `rules/README.md`, a linha `HIGH_BOTTLENECK_LOAD` vira `LONG_TRANSIENT`, com a descrição nova e os detalhes `{ wipAverage, secondHalfWipAverage }`.
+- [x] **Passo 4: `simulation.md`.**
   - O parágrafo "Aviso" passa a descrever o critério do PDR-0024, sem o 0,85.
   - A linha "MSER-5 no M/M/1" da tabela de validação passa ao critério novo: corte válido nos três indicadores, e o WIP médio na faixa [3,4; 4,6] com o aquecimento sugerido.
-- [ ] **Passo 5: UC-SIM-003.**
+- [x] **Passo 5: UC-SIM-003.**
   - **Passo 2:** pilotos 100 a 104, pela duração do cenário em minutos inteiros e no mínimo 100 min.
   - **Garantia de sucesso:** tentativas e duração das pilotos, e o lead time que pode ficar sem corte.
   - **4a:** +10% dos lotes iniciais, simulando de novo.
@@ -233,20 +233,27 @@ Nenhuma.
   - **1a (nova):** a planta ou o cenário não pode rodar (`INVALID_PLANT`, como no UC-SIM-002).
   - **"Regras e decisões":** tirar o "Pendente na regra".
   - **Data:** atualizar.
-- [ ] **Passo 6: glossário.**
+- [x] **Passo 6: glossário.**
   - "Aquecimento" → `warmup` (`warmupMin`);
   - "Replicação piloto" → `pilot replication` (`pilotReplications`);
   - "Corte (do aquecimento)" → `cut` (`cutMin`);
   - "Sugestão de aquecimento" → `WarmupSuggestion`;
   - atualizar a data.
-- [ ] **Passo 7: roteiro.**
+- [x] **Passo 7: roteiro.**
   - Linha 7: "Em andamento", com o link deste plano.
   - Pendências do 7 marcadas como decididas, com as respostas: o lead time `null` no MSER-5, o aviso da RN-SIM-011, os valores do AutoSimOA e a extensão 2a.
   - A nota "(se escolher guardar o estado, passa a depender do 6c ...)" recebe a resposta: simula de novo e não depende do 6c.
   - A célula "Testes que provam a entrega" da linha 7 troca "IC da média truncada cobre L = 4" pela faixa [3,4; 4,6].
-- [ ] **Passo 8: índice.** A linha deste plano entra em `docs/plans/README.md`, com status "Aprovado" quando o usuário aprovar.
-- [ ] **Passo 9: pesquisa da literatura do motor.** Três correções que a pesquisa nova pede em `docs/research/literatura-do-motor.md`: a variante da primeira metade detecta o corte inválido quando o mínimo cai em ⌊n/2⌋; a citação "will increasingly underestimate the truncate point..." fica marcada como não encontrada; as pilotos separadas passam a ter fonte (Law 2015, §9.5.2).
-- [ ] **Passo 10:** `pnpm exec prettier --check .` · Esperado: sem avisos.
+- [x] **Passo 8: índice.** A linha deste plano entra em `docs/plans/README.md`, com status "Aprovado" quando o usuário aprovar.
+- [x] **Passo 9: pesquisa da literatura do motor.** Três correções que a pesquisa nova pede em `docs/research/literatura-do-motor.md`: a variante da primeira metade detecta o corte inválido quando o mínimo cai em ⌊n/2⌋; a citação "will increasingly underestimate the truncate point..." fica marcada como não encontrada; as pilotos separadas passam a ter fonte (Law 2015, §9.5.2).
+- [x] **Passo 10:** `pnpm exec prettier --check .` · Esperado: sem avisos.
+
+**Diferenças na execução (10/12/2026):**
+- **RN-SIM-011 (passo 2):** já escrita no aceite do PDR-0024; conferida contra o texto do passo, sem mudança.
+- **RN-SIM-009:** os limites conhecidos ficaram num item próprio, "Limites conhecidos", depois de "Quando violada", em vez de soltos no enunciado.
+- **UC-SIM-003:** além do pedido no passo 5, a extensão 2b (piloto que trava: `PLANT_DEADLOCK`), que o plano já testa na tarefa 3 e o caso de uso não citava; e os casos de "o que o aluno lê" numa seção própria.
+- **`simulation.md` e a tabela de códigos:** já descrevem o aviso do PDR-0024, que o motor só ganha na tarefa 4, no mesmo pull request.
+- **Pesquisa da literatura do motor (passo 9):** a correção da variante também na tabela de conferência, que repetia "nunca detecta corte inválido".
 
 **Commit sugerido:** `docs: write the warm-up assistant rules of the engine` · arquivos: os listados.
 
