@@ -2,7 +2,7 @@
 
 > **Resumo.** O motor é determinístico com semente fixa, e a cena 3D só reproduz o que ele calculou. Os indicadores vêm de replicações, com média e intervalo de confiança. O roteamento entre elementos segue regras definidas pelo usuário.
 
-Atualizado em 08/12/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md).
+Atualizado em 10/12/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md), [PDR-0024](../../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md).
 
 ### RN-SIM-001: Determinismo
 
@@ -107,16 +107,18 @@ Origem: [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md). Base: [p
 - **Exemplo:** ao reduzir o tempo de M3, as falhas de M1 acontecem nos mesmos instantes nos dois cenários.
 - **Quando violada:** a comparação é bloqueada, com o motivo.
 
-### RN-SIM-011: Aviso de utilização do gargalo
+### RN-SIM-011: Aviso de transiente longo no turno
 
-- **Enunciado:** no modo turno, se a fração ativa média do gargalo (processando ou em reparo, média entre as replicações, RN-SIM-020) passar de 0,85, o resultado avisa que o turno mede sobretudo o enchimento da linha e sugere o modo regime estável. Exatamente 0,85 não avisa.
-- **Origem:** PDR-0020; limite e fração ativa: decisão do fundador em 01/12/2026, a partir da [pesquisa da saída das replicações](../../research/saida-das-replicacoes.md), seção 5.
-- **Exemplo:** "Fração ativa do gargalo: 0,91. Neste turno, a linha mal saiu do enchimento; para a capacidade de longo prazo, use o regime estável."
+- **Enunciado:** no modo turno, em cada replicação, contam só as fatias de 1 min inteiras; com n delas, a segunda metade são as últimas ⌊n/2⌋. Seja aᵢ o WIP médio do turno, hᵢ o da segunda metade e gᵢ = hᵢ − aᵢ. O resultado avisa que o WIP e o lead time do turno medem sobretudo o enchimento da linha quando valem as duas condições:
+  - a média de g passa de 10% da média de h. Exatamente 10% não avisa, nem h médio igual a 0;
+  - o intervalo de confiança de 95% da média de g (RN-SIM-003) fica inteiro acima de 0.
+
+  Com menos de 2 fatias inteiras, não avisa. O aviso mostra o WIP médio do turno e o da segunda metade, médios entre as replicações, e sugere o modo continuar, para um turno que já começa com peças, e o regime estável, para a capacidade de longo prazo.
+- **Origem:** [PDR-0024](../../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md), a partir da [pesquisa do assistente de aquecimento e do aviso do turno](../../research/assistente-de-aquecimento-e-aviso-do-turno.md), seção 5.
+- **Exemplo:** "WIP médio do turno: 36,4; da segunda metade: 42,5. Neste turno, o WIP e o lead time medem sobretudo o enchimento da linha; para um turno que já começa com peças, use o modo continuar; para a capacidade de longo prazo, o regime estável."
 - **Quando violada:** não se aplica (aviso).
-- **Padrão:** 0,85.
-  - **Estimativa:** o transiente de uma fila cresce como (1 − ρ)⁻² (Whitt, WSC 1989). Pela aproximação de tráfego pesado, 0,85 corresponde a cerca de 10% de viés na média só com variabilidade exponencial e ciclo de cerca de 60 s num turno de 8 h; com ciclo de 120 s, o mesmo viés aparece em cerca de 0,80, e com 30 s, em cerca de 0,90.
-  - **Palpite:** a fração ativa, e não só a processando, porque com falhas a carga que governa a fila é a do tempo efetivo de processo (*Factory Physics*, não conferido).
-- **Em aberto:** o sub-plano 7 do motor, que traz o MSER-5, troca o limite fixo pelo corte do MSER-5 na série média de WIP do turno (proposta da pesquisa: avisar quando o corte passa de um quarto do turno).
+- **Padrão:** 0,1.
+  - **Estimativa:** o mesmo viés relativo de 10% da [pesquisa da saída das replicações](../../research/saida-das-replicacoes.md), seção 5, que dava o 0,85 anterior. A regra exata não tem fonte publicada; medida no motor 0.3.0, deu no máximo 4% de alarme falso e de 92% a 100% de aviso nos transientes fortes da planta de exemplo.
 
 ### RN-SIM-012: Resultado diz a que pergunta responde
 

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Aceito |
+| Status | Substituído por [PDR-0024](0024-aviso-de-transiente-pela-segunda-metade-do-turno.md) |
 | Data | 10/12/2026 |
 | Relator | Italo |
 | Aprovadores | Italo |

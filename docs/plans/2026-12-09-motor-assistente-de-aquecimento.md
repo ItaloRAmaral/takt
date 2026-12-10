@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Proposto (revisão de 10/12/2026, depois da pesquisa na literatura; a primeira versão foi aprovada em 10/12/2026) |
+| Status | Aprovado (10/12/2026; revisão depois da pesquisa na literatura aprovada no mesmo dia) |
 | Data | 09/12/2026 |
 | Pedido | "continue" (09/12/2026), depois do 6c concluído, para a linha 7 do roteiro: "`suggestWarmup`: replicações piloto, MSER-5 por indicador, maior corte, nova tentativa quando o corte cai na segunda metade (UC-SIM-003)", com as pendências que o roteiro dá ao 7. Respostas do usuário: "pode seguir com as recomendações A, A e A" e "1 A 2 A". Revisão: "verifica se faz sentido na literatura também ok ? Da pra fazer um forum de agentes para chegar no resultado" e "continue" (10/12/2026) |
-| Contexto | [Roteiro](2026-11-04-roteiro-motor.md) (linha 7 e pendências); [UC-SIM-003](../product/use-cases/uc-sim-003-sugerir-aquecimento.md); [RN-SIM-001, 008, 009 e 011](../product/rules/simulation.md); [códigos](../product/rules/README.md); [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md); [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) (item 7); [ADR-0013](../adr/0013-erros-esperados.md); [ADR-0009](../adr/0009-estrategia-de-testes.md); [ADR-0014](../adr/0014-log-e-exp-do-motor.md); [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) (item 8); [pesquisa da literatura do motor](../research/literatura-do-motor.md), seção do MSER-5; [pesquisa da saída das replicações](../research/saida-das-replicacoes.md), seção 5; [pesquisa do corte do aquecimento](../research/corte-do-aquecimento-e-testes-em-regime.md); [`sim-engine.md`](../architecture/sim-engine.md); [`code-style.md`](../architecture/code-style.md) seções 3, 7 e 10; [pesquisa do assistente de aquecimento e do aviso do turno](../research/assistente-de-aquecimento-e-aviso-do-turno.md); [PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md) (proposto) |
+| Contexto | [Roteiro](2026-11-04-roteiro-motor.md) (linha 7 e pendências); [UC-SIM-003](../product/use-cases/uc-sim-003-sugerir-aquecimento.md); [RN-SIM-001, 008, 009 e 011](../product/rules/simulation.md); [códigos](../product/rules/README.md); [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md); [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) (item 7); [ADR-0013](../adr/0013-erros-esperados.md); [ADR-0009](../adr/0009-estrategia-de-testes.md); [ADR-0014](../adr/0014-log-e-exp-do-motor.md); [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) (item 8); [pesquisa da literatura do motor](../research/literatura-do-motor.md), seção do MSER-5; [pesquisa da saída das replicações](../research/saida-das-replicacoes.md), seção 5; [pesquisa do corte do aquecimento](../research/corte-do-aquecimento-e-testes-em-regime.md); [`sim-engine.md`](../architecture/sim-engine.md); [`code-style.md`](../architecture/code-style.md) seções 3, 7 e 10; [pesquisa do assistente de aquecimento e do aviso do turno](../research/assistente-de-aquecimento-e-aviso-do-turno.md); [PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md) |
 | Roteiro | [Esquema da planta e motor (marco 1)](2026-11-04-roteiro-motor.md), sub-plano 7 |
 
 **Objetivo:** a função pública `suggestWarmup` roda 5 replicações piloto de um cenário de regime estável e aplica o MSER-5 à série média de vazão, WIP e lead time. Ela sugere o maior dos cortes e estende as pilotos enquanto o corte é inválido, até 10 tentativas. O aviso do turno (RN-SIM-011) passa a comparar, por replicação, o WIP médio da segunda metade do turno com o do turno inteiro (PDR-0024).
@@ -23,7 +23,7 @@
 - RN-SIM-009 (fecha o "Em aberto");
 - RN-SIM-011 (troca o critério);
 - RN-SIM-001 (versão 0.4.0) e RN-SIM-008 (séries desde o início, sem corte);
-- PDR-0020, PDR-0023 e PDR-0024 (proposto, substitui o PDR-0023);
+- PDR-0020, PDR-0023 e PDR-0024 (substitui o PDR-0023);
 - ADR-0011, ADR-0013, ADR-0009, ADR-0014 e ADR-0015.
 - O "Em aberto" do ADR-0011 ("número de replicações piloto ... e de tentativas") não é editado, porque o ADR já foi aceito: a resposta fica na RN-SIM-009.
 
@@ -60,8 +60,8 @@
 | Código do aviso | Código novo `LONG_TRANSIENT` com `{ cutMin }`, no lugar de `HIGH_BOTTLENECK_LOAD`; a constante `SHIFT_LOAD_WARNING_RATIO` vira `SHIFT_TRANSIENT_WARNING_FRACTION = 0.25`. **Substituída** pela linha de 10/12/2026 sobre o PDR-0024 | 09/12/2026 |
 | O critério novo contraria o item 4 do PDR-0020 (achado do revisor) | Um PDR novo, "Proposto", que substitui só esse item: [PDR-0023](../pdr/0023-aviso-de-transiente-longo-no-turno.md) | 10/12/2026 |
 | Arredondamento dos +10%, fim da busca do corte e lead time na série do gráfico | ⌊b₀/10⌋ lotes, como a fonte (revisto em 10/12/2026; antes ⌈b₀/10⌉, palpite); d de 0 a b − 6 (AutoSimOA, "b₀ − c test statistic values"; KSL e kim-convergence também); a série devolvida usa o lead time ponderado pelas saídas, o mesmo dos lotes do MSER-5, e difere um pouco da série do `run`, que usa a média simples | 10/12/2026 |
-| A literatura sustenta o plano? ([pesquisa](../research/assistente-de-aquecimento-e-aviso-do-turno.md), três frentes e um debate de três revisores) | O MSER-5 se sustenta, com a validade 2d ≤ b − 5 e a extensão de ⌊b₀/10⌋ lotes da fonte, o corte inválido sem `cutMin`, e dois testes novos (o prefixo da piloto estendida e a linha de tempos fixos de 76 s/50 s). O aviso do PDR-0023 não se sustenta e é trocado pelo do PDR-0024. A versão 0.4.0 e o golden ficam na tarefa 4 | 10/12/2026 (recomendações do relatório; o usuário pediu "continue" e aprova esta revisão) |
-| Aviso da RN-SIM-011 (revisto) | A regra do [PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md): por replicação, g = WIP médio da segunda metade − WIP médio do turno, nas fatias de 1 min inteiras; avisa quando a média de g passa de 10% da média da segunda metade e o IC de 95% de g fica acima de 0. Código `LONG_TRANSIENT` com `{ wipAverage, secondHalfWipAverage }`. A tarefa 4 e as partes do aviso na tarefa 1 só rodam depois de o PDR-0024 ser aceito | 10/12/2026 (proposto) |
+| A literatura sustenta o plano? ([pesquisa](../research/assistente-de-aquecimento-e-aviso-do-turno.md), três frentes e um debate de três revisores) | O MSER-5 se sustenta, com a validade 2d ≤ b − 5 e a extensão de ⌊b₀/10⌋ lotes da fonte, o corte inválido sem `cutMin`, e dois testes novos (o prefixo da piloto estendida e a linha de tempos fixos de 76 s/50 s). O aviso do PDR-0023 não se sustenta e é trocado pelo do PDR-0024. A versão 0.4.0 e o golden ficam na tarefa 4 | 10/12/2026 (recomendações do relatório; revisão aprovada pelo usuário) |
+| Aviso da RN-SIM-011 (revisto) | A regra do [PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md): por replicação, g = WIP médio da segunda metade − WIP médio do turno, nas fatias de 1 min inteiras; avisa quando a média de g passa de 10% da média da segunda metade e o IC de 95% de g fica acima de 0. Código `LONG_TRANSIENT` com `{ wipAverage, secondHalfWipAverage }`. Aceito em 10/12/2026 | 10/12/2026 |
 
 ## Decisões técnicas deste plano
 
@@ -179,7 +179,7 @@ Nenhum.
 
 ## Registros novos propostos
 
-[PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md), proposto em 10/12/2026: substitui o PDR-0023 inteiro, depois que a pesquisa mostrou, no motor, que o corte do MSER-5 acima de um quarto do turno avisa quase igual com e sem viés. A tarefa 4 e as partes do aviso na tarefa 1 esperam a aceitação.
+[PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md), aceito em 10/12/2026: substitui o PDR-0023 inteiro, depois que a pesquisa mostrou, no motor, que o corte do MSER-5 acima de um quarto do turno avisa quase igual com e sem viés. A aceitação escreveu a RN-SIM-011 nova; a tarefa 1 escreve os códigos e o parágrafo "Aviso".
 
 Antes: [PDR-0023](../pdr/0023-aviso-de-transiente-longo-no-turno.md), aceito em 10/12/2026: substitui o item 4 do [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md), aceito, que decide o "aviso de utilização do gargalo". O critério novo da RN-SIM-011 não mede mais o gargalo, e um plano não quebra um PDR aceito (CLAUDE.md). O usuário escolheu o registro novo e o aceitou em 10/12/2026. A RN-SIM-011 derivada é escrita na tarefa 1. O ADR-0011 só delega o MSER-5 a uma função pura e não precisa de registro novo.
 
@@ -213,16 +213,16 @@ Nenhuma.
   - os limites conhecidos, uma linha cada: linha de tempos fixos cujo período não divide 5 min (corte espúrio de até 130 min, ou sem sugestão); lead time sem corte em linhas lentas, com a sugestão que pode não cobrir o lead time das primeiras peças; sugestão que varia com a semente quando o enchimento é longo; ao comparar cenários, usar o maior aquecimento sugerido (RN-SIM-010);
   - a origem: pesquisa da literatura do motor, pesquisa do assistente de aquecimento e do aviso do turno, e decisões do usuário de 09 e 10/12/2026.
   - Tirar a linha "Em aberto".
-- [ ] **Passo 2: RN-SIM-011** (só depois de o PDR-0024 ser aceito; a aceitação já escreve a regra, e este passo só confere).
+- [ ] **Passo 2: RN-SIM-011** (a aceitação do PDR-0024 já escreveu a regra em 10/12/2026; este passo só confere o texto abaixo).
   - Novo título: "Aviso de transiente longo no turno".
   - Novo enunciado: no modo turno, por replicação, g = WIP médio da segunda metade (últimas ⌊n/2⌋ fatias de 1 min inteiras) − WIP médio do turno. O resultado avisa quando a média de g passa de 10% da média da segunda metade e o IC de 95% de g fica acima de 0. Exatamente 10% não avisa; menos de 2 fatias inteiras não avisa.
   - "Padrão" 0,1, como estimativa da pesquisa da saída das replicações, seção 5.
   - Origem: PDR-0024.
   - Exemplo: "WIP médio do turno: 36,4; da segunda metade: 42,5. Neste turno, o WIP e o lead time medem sobretudo o enchimento da linha; para um turno que já começa com peças, use o modo continuar; para a capacidade de longo prazo, o regime estável."
   - Tirar o "Em aberto".
-- [ ] **Passo 3: códigos** (depois do PDR-0024). Em `rules/README.md`, a linha `HIGH_BOTTLENECK_LOAD` vira `LONG_TRANSIENT`, com a descrição nova e os detalhes `{ wipAverage, secondHalfWipAverage }`.
+- [ ] **Passo 3: códigos.** Em `rules/README.md`, a linha `HIGH_BOTTLENECK_LOAD` vira `LONG_TRANSIENT`, com a descrição nova e os detalhes `{ wipAverage, secondHalfWipAverage }`.
 - [ ] **Passo 4: `simulation.md`.**
-  - O parágrafo "Aviso" passa a descrever o critério do PDR-0024, sem o 0,85 (depois do PDR-0024).
+  - O parágrafo "Aviso" passa a descrever o critério do PDR-0024, sem o 0,85.
   - A linha "MSER-5 no M/M/1" da tabela de validação passa ao critério novo: corte válido nos três indicadores, e o WIP médio na faixa [3,4; 4,6] com o aquecimento sugerido.
 - [ ] **Passo 5: UC-SIM-003.**
   - **Passo 2:** pilotos 100 a 104, pela duração do cenário em minutos inteiros e no mínimo 100 min.
@@ -400,7 +400,7 @@ Nenhuma.
 
 ## Tarefa 4: aviso do turno pela segunda metade e versão 0.4.0
 
-**Pré-requisito:** o PDR-0024 aceito.
+**Pré-requisito:** o PDR-0024, aceito em 10/12/2026.
 
 **Arquivos:**
 - Criar: `libs/sim-engine/src/modes/transient-warning.ts`

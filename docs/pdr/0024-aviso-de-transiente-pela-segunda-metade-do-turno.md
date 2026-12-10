@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Proposto |
+| Status | Aceito |
 | Data | 10/12/2026 |
 | Relator | Claude, a partir da [pesquisa do assistente de aquecimento e do aviso do turno](../research/assistente-de-aquecimento-e-aviso-do-turno.md) |
-| Aprovadores | — |
+| Aprovadores | Italo |
 | Substitui | [PDR-0023](0023-aviso-de-transiente-longo-no-turno.md), inteiro |
 
 ## Contexto
