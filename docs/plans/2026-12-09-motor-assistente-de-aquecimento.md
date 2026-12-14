@@ -62,6 +62,7 @@
 | Arredondamento dos +10%, fim da busca do corte e lead time na série do gráfico | ⌊b₀/10⌋ lotes, como a fonte (revisto em 10/12/2026; antes ⌈b₀/10⌉, palpite); d de 0 a b − 6 (AutoSimOA, "b₀ − c test statistic values"; KSL e kim-convergence também); a série devolvida usa o lead time ponderado pelas saídas, o mesmo dos lotes do MSER-5, e difere um pouco da série do `run`, que usa a média simples | 10/12/2026 |
 | A literatura sustenta o plano? ([pesquisa](../research/assistente-de-aquecimento-e-aviso-do-turno.md), três frentes e um debate de três revisores) | O MSER-5 se sustenta, com a validade 2d ≤ b − 5 e a extensão de ⌊b₀/10⌋ lotes da fonte, o corte inválido sem `cutMin`, e dois testes novos (o prefixo da piloto estendida e a linha de tempos fixos de 76 s/50 s). O aviso do PDR-0023 não se sustenta e é trocado pelo do PDR-0024. A versão 0.4.0 e o golden ficam na tarefa 4 | 10/12/2026 (recomendações do relatório; revisão aprovada pelo usuário) |
 | Aviso da RN-SIM-011 (revisto) | A regra do [PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md): por replicação, g = WIP médio da segunda metade − WIP médio do turno, nas fatias de 1 min inteiras; avisa quando a média de g passa de 10% da média da segunda metade e o IC de 95% de g fica acima de 0. Código `LONG_TRANSIENT` com `{ wipAverage, secondHalfWipAverage }`. Aceito em 10/12/2026 | 10/12/2026 |
+| Esperado da planta de exemplo e aviso com uma replicação (tarefa 4) | O teste da demo passa a esperar `[{ code: 'LONG_TRANSIENT' }]` no cenário `base`, sem fixar os WIPs. Uma replicação só não tem intervalo e não avisa; a frase entra na RN-SIM-011 na tarefa 5 | 10/12/2026 |
 
 ## Decisões técnicas deste plano
 
@@ -462,7 +463,7 @@ Nenhuma.
   - `SHIFT_WIP_DEFICIT_WARNING_RATIO = 0.1`, exportada no lugar de `SHIFT_LOAD_WARNING_RATIO`;
   - `ENGINE_VERSION = '0.4.0'`.
 
-- [ ] **Passo 1: testes que falham.**
+- [x] **Passo 1: testes que falham.**
   - `transientWarningsOf`, com 5 replicações de `makeMeanSeries` (as fatias têm os campos de `SeriesSlice`):
     - `RN-SIM-011: a shift warns when its WIP falls more than 10% below the second half's: $emptySlices empty slices`. 100 fatias, WIP 0 nas primeiras e 10 no resto, igual nas 5: 10 vazias → `[]` (a = 9, h = 10, exatamente 10%; 0,1 × 10 é exato); 20 vazias → `[{ code: 'LONG_TRANSIENT', wipAverage: 8, secondHalfWipAverage: 10 }]`.
     - `RN-SIM-011: a deficit within the noise of the replications does not warn`: 2 fatias, a segunda com WIP 10 e a primeira com 2, 14, 2, 14, 2 → ḡ = 1,6 > 1, mas a meia-largura é cerca de 4,1 → `[]`.
@@ -476,18 +477,43 @@ Nenhuma.
     - `RN-SIM-011: a steady state does not warn`: linha sobrecarregada em regime estável de 100 min com aquecimento de 10 → `[]`.
   - No `continue.spec.ts`, o teste `RN-SIM-011: a continuation does not warn of a loaded bottleneck` vira `RN-SIM-011: a continuation does not warn of a long transient`. A planta passa a ser a linha sobrecarregada, com turno e continuação de 100 min cada: no turno ela avisa, e a continuação, com o WIP ainda subindo, avisaria se o `run` não olhasse o modo.
   - Golden: `RN-SIM-001: a shift, a steady-state and a continue run and a warm-up suggestion give the fingerprint recorded for this engine version`. Os resultados ganham `suggestWarmup(goldenPlant, 'steady', options)`, e a impressão nova vai para a entrada `0.4.0`. As entradas antigas não mudam.
-- [ ] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA, porque `transientWarningsOf` não existe e o `run` ainda avisa pela fração ativa.
-- [ ] **Passo 3: implementar.**
+- [x] **Passo 2: rodar e ver falhar.** `pnpm nx test sim-engine` · Esperado: FALHA, porque `transientWarningsOf` não existe e o `run` ainda avisa pela fração ativa.
+- [x] **Passo 3: implementar.**
   - `transientWarningsOf`, pela decisão técnica "Aviso do turno".
   - O `run` troca `warningsOf` por `transientWarningsOf(completed.map(({ series }) => series))`, só no turno.
   - A versão sobe para `0.4.0` no `package.json` e no `ENGINE_VERSION`, com a entrada nova no `GOLDEN_RUNS`.
-- [ ] **Passo 4: planta de exemplo.**
+- [x] **Passo 4: planta de exemplo.**
   - Num script temporário no scratchpad (não versionado), rodar o `run` dos três cenários da `demo-line`, um turno de 120 min dela e a `fullPlant` (retrabalho e esteira), com sementes 1 a 20 e N = 5 e 30, cada um contra o controle no modo continuar (o mesmo cenário continuado de um turno de 24 h). Esse é o "Em aberto" do PDR-0024.
   - Mostrar ao usuário quais avisam e com que WIPs, antes de fixar o esperado no `demo-line.spec.ts`. O critério mudou, então o esperado pode mudar, mas a mudança passa por ele.
   - Registrar o resultado em "Diferenças na execução".
-- [ ] **Passo 5: rodar e ver passar.**
+- [x] **Passo 5: rodar e ver passar.**
   - `pnpm nx run-many -t lint typecheck test` · Esperado: PASSA.
   - Mutação de `transient-warning.ts` e `run.ts` · Esperado: nenhum sobrevivente sem leitura registrada.
+
+**Diferenças na execução (10/12/2026):**
+- **Vermelho:**
+  - `transient-warning.spec.ts` falhou porque o módulo não existia;
+  - `RN-SIM-011: an overloaded shift warns of a long transient` falhou porque o `run` ainda avisava pela fração ativa;
+  - o golden falhou porque a impressão mudou;
+  - `a balanced shift does not warn`, `a steady state does not warn` e `a continuation does not warn of a long transient` passaram no vermelho, porque a regra antiga também não avisa nesses casos.
+- **Valores calculados à mão:** a linha sobrecarregada avisou com 40,595 e 60,6, como esperado.
+- **Teste da linha sobrecarregada:** usa `toBeCloseTo` em cada campo, em vez de `expect.closeTo` dentro do objeto, porque o lint recusa o `any` que este devolve.
+- **Uma replicação só (N = 1):** a regra não dizia nada, porque não há intervalo. O motor não avisa, com o teste `RN-SIM-011: a single replication has no interval and does not warn`, escrito depois do código. O usuário aprovou em 10/12/2026, e a frase entra na RN-SIM-011 na tarefa 5.
+- **Golden `0.4.0`:** `2ee2c19cb598714b`.
+- **Planta de exemplo (passo 4)**, motor 0.4.0, sementes 1 a 20. O spec temporário rodou dentro de `src/`, porque o vitest só lê lá, e foi apagado. O N = 5 são as replicações 0 a 4 do N = 30.
+
+  | Caso | Avisa (N = 5 / N = 30) | Controle no continuar (N = 5 / N = 30) | Semente 42, N = 30: WIP do turno / da 2ª metade |
+  | --- | --- | --- | --- |
+  | demo `base`, 8 h | 19/20 / 20/20 | 0/20 / 0/20 | 36,41 / 42,45 |
+  | demo `m3_faster`, 8 h | 20/20 / 20/20 | 0/20 / 0/20 | 34,82 / 45,00 |
+  | demo `with_failures`, 8 h | 18/20 / 20/20 | 0/20 / 0/20 | 37,18 / 42,46 |
+  | demo `base`, 2 h | 19/20 / 20/20 | 0/20 / 0/20 | 20,59 / 28,83 |
+  | `fullPlant`, 8 h | 0/20 / 0/20 | 0/20 / 0/20 | não avisa |
+
+  O usuário aprovou o esperado novo da demo, `[{ code: 'LONG_TRANSIENT' }]` sem fixar os WIPs (10/12/2026).
+- **Mutação** (`transient-warning.ts` e `run.ts`): na primeira rodada, 94,74%, com 2 sobreviventes. O teste `RN-SIM-011: a shift of 2 whole minutes may warn`, escrito depois do código, mata o `< 2` → `<= 2`. Na segunda rodada, `transient-warning.ts` ficou com 96,55%, e o `run.ts` já tinha 100%. O único sobrevivente é `mean - halfWidth <= 0` → `< 0`, equivalente: com meia-largura 0, a igualdade exige ḡ = 0, que a condição dos 10% já barra; com meia-largura positiva, exigiria uma igualdade exata entre floats calculados.
+- **Revisão de código (10/12/2026), três ajustes aplicados, só em comentários:** o JSDoc da `transientWarningsOf` deixou de citar o PDR-0024; o do `RunWarning` diz o critério ("more than 10% below ... beyond the noise"), em vez de "clearly"; os campos `wipAverage` e `secondHalfWipAverage` dizem que contam só as fatias de 1 min inteiras. Num turno que não fecha em minutos inteiros, o WIP do aviso pode diferir um pouco do `indicators.wipAverage`.
+- **Segunda revisão (14/12/2026):** a extensão 7a do UC-SIM-002 ainda descrevia o aviso pela fração ativa acima de 0,85; a tarefa 1 não a tinha atualizado. Foi reescrita para o critério da RN-SIM-011 e entra neste commit, que é o que muda o comportamento.
 
 **Commit sugerido:** `feat(sim-engine): warn of a long transient when a shift's WIP lags its second half` · arquivos: os listados.
 
@@ -498,6 +524,7 @@ Nenhuma.
 **Arquivos:**
 - Modificar:
   - `docs/architecture/sim-engine.md`;
+  - `docs/product/rules/simulation.md` (RN-SIM-011: uma replicação só não avisa, decisão de 10/12/2026);
   - `docs/plans/2026-11-04-roteiro-motor.md`;
   - `docs/plans/README.md`;
   - este plano.
@@ -509,6 +536,7 @@ Nenhuma.
   - Seções novas "Assistente de aquecimento (sub-plano 7)", "Testes do sub-plano 7" e "Mutação (sub-plano 7)".
   - Trocar o `HIGH_BOTTLENECK_LOAD` nas seções antigas pelo aviso novo, com a nota da mudança.
   - A impressão `0.4.0`.
+  - Na RN-SIM-011, depois de "Com menos de 2 fatias inteiras, não avisa": "Com uma replicação só, que não tem intervalo de confiança, também não avisa."
 - [ ] **Passo 2: mutação completa.**
   - `pnpm nx run sim-engine:mutate`, sem limite curto de tempo: a do 6c levou 164 min.
   - Ler cada sobrevivente novo e registrar o placar, o tempo e as leituras.

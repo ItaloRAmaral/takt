@@ -97,17 +97,24 @@ export interface RunSeriesSlice {
 
 /**
  * A warning that goes with a result without stopping it, as a code the
- * interface translates. `HIGH_BOTTLENECK_LOAD`: in a shift, the bottleneck's
- * mean active fraction is above the limit, so the shift mostly measures the
- * line filling up (RN-SIM-011).
+ * interface translates. `LONG_TRANSIENT`: in a shift, the WIP of the whole
+ * shift falls more than 10% below that of its second half, beyond the noise
+ * of the replications, so its WIP and lead time mostly measure the line
+ * filling up (RN-SIM-011).
  */
 export interface RunWarning {
   /** The warning code. */
-  readonly code: 'HIGH_BOTTLENECK_LOAD';
-  /** The bottleneck. */
-  readonly elementId: string;
-  /** The bottleneck's mean active fraction. */
-  readonly activeRatio: number;
+  readonly code: 'LONG_TRANSIENT';
+  /**
+   * The mean WIP of the shift over its whole 1-minute slices, over the
+   * replications.
+   */
+  readonly wipAverage: number;
+  /**
+   * The mean WIP of the second half of the shift over its whole 1-minute
+   * slices, over the replications.
+   */
+  readonly secondHalfWipAverage: number;
 }
 
 /** What one replication of a run gives. */

@@ -264,15 +264,15 @@ const minuteLine = withScenarios(
   ],
 );
 
-const loadedLine = withScenarios(
+const overloadedLine = withScenarios(
   makeLinePlant([
-    makeFixedSource({ intervalSec: 60, queueCapacity: 10 }),
-    makeFixedStation({ cycleSec: 55 }),
+    makeFixedSource({ intervalSec: 30, queueCapacity: 1000 }),
+    makeFixedStation({ cycleSec: 50 }),
     makeSink(),
   ]),
   [
-    makeScenario({ durationSec: 3600, replicationCount: 5 }),
-    continuation({ durationSec: 3600 }),
+    makeScenario({ durationSec: 6000, replicationCount: 5 }),
+    continuation({ durationSec: 6000 }),
   ],
 );
 
@@ -586,10 +586,10 @@ describe('continue mode', () => {
     expect(throughJson).toEqual(direct);
   });
 
-  it('RN-SIM-011: a continuation does not warn of a loaded bottleneck', () => {
-    const shift = run(loadedLine, 'base', options);
+  it('RN-SIM-011: a continuation does not warn of a long transient', () => {
+    const shift = run(overloadedLine, 'base', options);
 
-    const continued = run(loadedLine, 'next', {
+    const continued = run(overloadedLine, 'next', {
       ...options,
       savedState: shift.savedState,
     });

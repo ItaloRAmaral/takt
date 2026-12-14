@@ -5,7 +5,6 @@ import { simulateReplication } from '../replication/simulate-replication.js';
 import { arbitraryPlant } from '../tests/helpers/arbitrary-line.js';
 import { catchError } from '../tests/helpers/catch-error.js';
 import {
-  makeFailingStation,
   makeFixedSource,
   makeFixedStation,
   makeLinePlant,
@@ -227,57 +226,49 @@ describe('run', () => {
     });
   });
 
-  it.each([
-    {
-      activeSec: 360,
-      intervalSec: 30,
-      cycleSec: 50,
-      warnings: [
-        { code: 'HIGH_BOTTLENECK_LOAD', elementId: 'm2', activeRatio: 0.9 },
-      ],
-    },
-    { activeSec: 340, intervalSec: 50, cycleSec: 70, warnings: [] },
-  ])(
-    'RN-SIM-011: warns above an active fraction of 0.85: $activeSec s',
-    ({ intervalSec, cycleSec, warnings }) => {
-      const plant = makeLinePlant(
-        [
-          makeFixedSource({ intervalSec, queueCapacity: 10 }),
-          makeFixedStation({ id: 'm1', cycleSec: 10 }),
-          makeFailingStation({
-            id: 'm2',
-            cycleSec,
-            timeToFailureSec: 150,
-            repairSec: 30,
-          }),
-          makeSink(),
-        ],
-        makeScenario({ durationSec: 400, replicationCount: 5 }),
-      );
-
-      const result = run(plant, 'base', options);
-
-      expect(result.warnings).toEqual(warnings);
-    },
-  );
-
-  it('RN-SIM-011: a steady state does not warn of a loaded bottleneck', () => {
+  it('RN-SIM-011: an overloaded shift warns of a long transient', () => {
     const plant = makeLinePlant(
       [
-        makeFixedSource({ intervalSec: 30, queueCapacity: 10 }),
-        makeFixedStation({ id: 'm1', cycleSec: 10 }),
-        makeFailingStation({
-          id: 'm2',
-          cycleSec: 50,
-          timeToFailureSec: 150,
-          repairSec: 30,
-        }),
+        makeFixedSource({ intervalSec: 30, queueCapacity: 1000 }),
+        makeFixedStation({ cycleSec: 50 }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 6000, replicationCount: 5 }),
+    );
+
+    const result = run(plant, 'base', options);
+
+    expect(result.warnings).toMatchObject([{ code: 'LONG_TRANSIENT' }]);
+    expect(result.warnings[0]?.wipAverage).toBeCloseTo(40.595, 9);
+    expect(result.warnings[0]?.secondHalfWipAverage).toBeCloseTo(60.6, 9);
+  });
+
+  it('RN-SIM-011: a balanced shift does not warn', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 60, queueCapacity: 10 }),
+        makeFixedStation({ cycleSec: 50 }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 6000, replicationCount: 5 }),
+    );
+
+    const result = run(plant, 'base', options);
+
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('RN-SIM-011: a steady state does not warn', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 30, queueCapacity: 1000 }),
+        makeFixedStation({ cycleSec: 50 }),
         makeSink(),
       ],
       makeScenario({
         mode: 'steadyState',
-        durationSec: 400,
-        warmupMin: 1,
+        durationSec: 6000,
+        warmupMin: 10,
         replicationCount: 5,
       }),
     );

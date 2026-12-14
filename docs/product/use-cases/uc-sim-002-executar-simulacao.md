@@ -35,7 +35,7 @@ Atualizado em 08/12/2026 · Marco 1 · Decisões: [PDR-0008](../../pdr/0008-simu
 - **3a.** Modo continuar sem estado salvo compatível com a planta: a execução não começa, com `INVALID_PLANT` e o problema que explica a recusa (RN-SIM-007): `MISSING_SAVED_STATE`, `SAVED_STATE_ENGINE_CHANGED`, `SAVED_STATE_PLANT_CHANGED`, `SAVED_STATE_SEED_CHANGED`, `SAVED_STATE_TOO_FEW_REPLICATIONS`, `SAVED_STATE_OVER_CAPACITY`, `SAVED_STATE_CONVEYOR_CHANGED` ou `SAVED_STATE_REPAIR_REMOVED`.
 - **4a.** Uma replicação passa do teto de número de eventos: o motor para na hora e lança `SIMULATION_LIMIT_EXCEEDED` com o número da replicação, para reproduzi-la, sem resultado parcial (ADR-0011, ADR-0013). O teto vence uma linha travada numa replicação anterior.
 - **4b.** Peças bloqueadas passam a esperar umas pelas outras em ciclo ([RN-SIM-017](../rules/simulation.md)): a replicação para e guarda o instante e os elementos do ciclo. As demais replicações rodam, e a execução termina com `PLANT_DEADLOCK`, com quantas das N travaram e o ciclo e o instante da primeira que travou, sem indicadores.
-- **7a.** Modo turno e fração ativa média do gargalo acima de 0,85: o resultado leva o aviso de que o turno mede sobretudo o enchimento da linha e sugere o regime estável (RN-SIM-011).
+- **7a.** Modo turno em que o WIP médio do turno fica mais de 10% abaixo do da segunda metade, com o intervalo de confiança da diferença acima de 0: o resultado leva o aviso `LONG_TRANSIENT`, mostra os dois WIPs e sugere o modo continuar ou o regime estável (RN-SIM-011).
 - **\*a.** Um defeito (bug) em qualquer passo: o motor lança um erro sem `code`, e quem chama o trata como erro inesperado (ADR-0013).
 
 ## Em aberto

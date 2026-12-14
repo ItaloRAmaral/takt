@@ -9,7 +9,7 @@ export type {
   SimulationErrorCode,
   SimulationErrorDetails,
 } from './errors/simulation-error.js';
-export { run, SHIFT_LOAD_WARNING_RATIO } from './modes/run.js';
+export { run } from './modes/run.js';
 export type {
   OeeEstimates,
   RunIndicators,
@@ -21,6 +21,7 @@ export type {
   StationEstimates,
 } from './modes/run-result.js';
 export { suggestWarmup } from './modes/suggest-warmup.js';
+export { SHIFT_WIP_DEFICIT_WARNING_RATIO } from './modes/transient-warning.js';
 export type { WarmupSuggestion } from './modes/warmup-suggestion.js';
 export type {
   FinalConveyor,

@@ -4,23 +4,16 @@ import { compilePlant } from '../model/compile-plant.js';
 import { describeStructure } from '../model/describe-structure.js';
 import type { RunOptions } from '../replication/run-options.js';
 import { ENGINE_VERSION } from '../version.js';
-import type { RunIndicators, RunResult, RunWarning } from './run-result.js';
+import type { RunResult } from './run-result.js';
 import { simulateReplications } from './simulate-replications.js';
 import { summarizeRun } from './summarize-run.js';
-
-/**
- * The mean active fraction of the bottleneck above which a shift warns that
- * it mostly measures the line filling up (RN-SIM-011). An estimate, from the
- * heavy-traffic approximation for exponential variability and a cycle of
- * about 60 s over 8 h.
- */
-export const SHIFT_LOAD_WARNING_RATIO = 0.85;
+import { transientWarningsOf } from './transient-warning.js';
 
 /**
  * Runs every replication of a scenario, from 0 to N − 1, and summarizes
  * them: each indicator as a mean with its 95% interval (RN-SIM-003), the
  * bottleneck across replications (RN-SIM-020) and, in a shift, the warning
- * of a loaded bottleneck (RN-SIM-011). In the steady state, the indicators
+ * of a long transient (RN-SIM-011). In the steady state, the indicators
  * count only the window after the warm-up (RN-SIM-008). In the continue
  * mode, replication i resumes the saved replication i from where it ended
  * (RN-SIM-007). Only replication 0 records the log. Every result carries the
@@ -79,7 +72,10 @@ export function run(
       }),
     ),
     log: itemAt(completed, 0).log,
-    warnings: scenario.mode === 'shift' ? warningsOf(indicators) : [],
+    warnings:
+      scenario.mode === 'shift'
+        ? transientWarningsOf(completed.map(({ series }) => series))
+        : [],
     savedState: {
       engineVersion: ENGINE_VERSION,
       seed: scenario.seed,
@@ -88,27 +84,4 @@ export function run(
       replications: completed.map(({ saved }) => saved),
     },
   };
-}
-
-function warningsOf(indicators: RunIndicators): RunWarning[] {
-  const bottleneck = indicators.stations.find(
-    ({ elementId }) => elementId === indicators.bottleneck.elementId,
-  );
-  const activeRatio = bottleneck?.activeRatio.mean ?? null;
-
-  if (
-    bottleneck === undefined ||
-    activeRatio === null ||
-    activeRatio <= SHIFT_LOAD_WARNING_RATIO
-  ) {
-    return [];
-  }
-
-  return [
-    {
-      code: 'HIGH_BOTTLENECK_LOAD',
-      elementId: bottleneck.elementId,
-      activeRatio,
-    },
-  ];
 }
