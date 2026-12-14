@@ -122,7 +122,7 @@ Origem: [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md). Base: [p
   - a média de g passa de 10% da média de h. Exatamente 10% não avisa, nem h médio igual a 0;
   - o intervalo de confiança de 95% da média de g (RN-SIM-003) fica inteiro acima de 0.
 
-  Com menos de 2 fatias inteiras, não avisa. O aviso mostra o WIP médio do turno e o da segunda metade, médios entre as replicações, e sugere o modo continuar, para um turno que já começa com peças, e o regime estável, para a capacidade de longo prazo.
+  Com menos de 2 fatias inteiras, não avisa. Com uma replicação só, que não tem intervalo de confiança, também não avisa. O aviso mostra o WIP médio do turno e o da segunda metade, médios entre as replicações, e sugere o modo continuar, para um turno que já começa com peças, e o regime estável, para a capacidade de longo prazo.
 - **Origem:** [PDR-0024](../../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md), a partir da [pesquisa do assistente de aquecimento e do aviso do turno](../../research/assistente-de-aquecimento-e-aviso-do-turno.md), seção 5.
 - **Exemplo:** "WIP médio do turno: 36,4; da segunda metade: 42,5. Neste turno, o WIP e o lead time medem sobretudo o enchimento da linha; para um turno que já começa com peças, use o modo continuar; para a capacidade de longo prazo, o regime estável."
 - **Quando violada:** não se aplica (aviso).

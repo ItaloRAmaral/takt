@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Aprovado (10/12/2026; revisão depois da pesquisa na literatura aprovada no mesmo dia) |
+| Status | Concluído (14/12/2026) |
 | Data | 09/12/2026 |
 | Pedido | "continue" (09/12/2026), depois do 6c concluído, para a linha 7 do roteiro: "`suggestWarmup`: replicações piloto, MSER-5 por indicador, maior corte, nova tentativa quando o corte cai na segunda metade (UC-SIM-003)", com as pendências que o roteiro dá ao 7. Respostas do usuário: "pode seguir com as recomendações A, A e A" e "1 A 2 A". Revisão: "verifica se faz sentido na literatura também ok ? Da pra fazer um forum de agentes para chegar no resultado" e "continue" (10/12/2026) |
 | Contexto | [Roteiro](2026-11-04-roteiro-motor.md) (linha 7 e pendências); [UC-SIM-003](../product/use-cases/uc-sim-003-sugerir-aquecimento.md); [RN-SIM-001, 008, 009 e 011](../product/rules/simulation.md); [códigos](../product/rules/README.md); [PDR-0020](../pdr/0020-modos-de-simulacao-e-aquecimento.md); [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) (item 7); [ADR-0013](../adr/0013-erros-esperados.md); [ADR-0009](../adr/0009-estrategia-de-testes.md); [ADR-0014](../adr/0014-log-e-exp-do-motor.md); [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) (item 8); [pesquisa da literatura do motor](../research/literatura-do-motor.md), seção do MSER-5; [pesquisa da saída das replicações](../research/saida-das-replicacoes.md), seção 5; [pesquisa do corte do aquecimento](../research/corte-do-aquecimento-e-testes-em-regime.md); [`sim-engine.md`](../architecture/sim-engine.md); [`code-style.md`](../architecture/code-style.md) seções 3, 7 e 10; [pesquisa do assistente de aquecimento e do aviso do turno](../research/assistente-de-aquecimento-e-aviso-do-turno.md); [PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md) |
@@ -529,7 +529,7 @@ Nenhuma.
   - `docs/plans/README.md`;
   - este plano.
 
-- [ ] **Passo 1: `sim-engine.md`.**
+- [x] **Passo 1: `sim-engine.md`.**
   - Atualizar a data.
   - Na tabela de estrutura, os arquivos novos de `stats/` e `modes/`, e `makeMeanSeries` nos auxiliares.
   - Na API pública: `suggestWarmup`, `SHIFT_WIP_DEFICIT_WARNING_RATIO` e os tipos novos, sem `SHIFT_LOAD_WARNING_RATIO`.
@@ -537,13 +537,19 @@ Nenhuma.
   - Trocar o `HIGH_BOTTLENECK_LOAD` nas seções antigas pelo aviso novo, com a nota da mudança.
   - A impressão `0.4.0`.
   - Na RN-SIM-011, depois de "Com menos de 2 fatias inteiras, não avisa": "Com uma replicação só, que não tem intervalo de confiança, também não avisa."
-- [ ] **Passo 2: mutação completa.**
+- [x] **Passo 2: mutação completa.**
   - `pnpm nx run sim-engine:mutate`, sem limite curto de tempo: a do 6c levou 164 min.
   - Ler cada sobrevivente novo e registrar o placar, o tempo e as leituras.
-- [ ] **Passo 3: verificação final.** `pnpm nx run-many -t lint typecheck test` e `pnpm exec prettier --check .` · Esperado: PASSA, sem avisos. Ler a saída inteira do lint.
-- [ ] **Passo 4: fechar.**
+- [x] **Passo 3: verificação final.** `pnpm nx run-many -t lint typecheck test` e `pnpm exec prettier --check .` · Esperado: PASSA, sem avisos. Ler a saída inteira do lint.
+- [x] **Passo 4: fechar.**
   - Status "Concluído (data)" neste plano, na linha 7 do roteiro e no índice.
   - No índice, "sub-planos 1 a 5, 6a, 6b, 6c e 7 concluídos".
+
+**Diferenças na execução (14/12/2026):**
+
+- **RN-SIM-011** ganhou a frase da replicação única, decidida na tarefa 4 (10/12/2026).
+- **Mutação completa interrompida:** o comando rodou com um limite de 4 h, contra o "sem limite curto de tempo" do passo 2, e parou aos 240 min, com 2.764 de 2.777 mutantes testados (99%), 86 sobreviventes e 83 por tempo esgotado. Sem o fim da rodada, a Stryker não imprimiu o placar nem a lista dos sobreviventes. O usuário aceitou a rodada parcial ("se ja testou 99% ja ta bão, pode prosseguir", 14/12/2026). As leituras estão em [`sim-engine.md`](../architecture/sim-engine.md#mutação-sub-plano-7); os sobreviventes dos arquivos do sub-plano 7 são os equivalentes das rodadas por arquivo das tarefas 2 a 4.
+- **Verificação final:** lint sem avisos, typecheck e testes passam (697 no motor e 259 no esquema), e o Prettier passa.
 
 **Commit sugerido:** `docs: close sub-plan 7` · arquivos: os listados.
 
