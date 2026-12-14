@@ -4,6 +4,7 @@ import type {
   LogEvent,
   ReplicationIndicators,
 } from '../replication/replication-result.js';
+import type { SavedState } from '../replication/saved-state.js';
 import type { BottleneckSummary } from '../stats/bottleneck-summary.js';
 import type { Estimate } from '../stats/estimate.js';
 import type { SeriesSlice } from '../stats/series.js';
@@ -96,17 +97,24 @@ export interface RunSeriesSlice {
 
 /**
  * A warning that goes with a result without stopping it, as a code the
- * interface translates. `HIGH_BOTTLENECK_LOAD`: in a shift, the bottleneck's
- * mean active fraction is above the limit, so the shift mostly measures the
- * line filling up (RN-SIM-011).
+ * interface translates. `LONG_TRANSIENT`: in a shift, the WIP of the whole
+ * shift falls more than 10% below that of its second half, beyond the noise
+ * of the replications, so its WIP and lead time mostly measure the line
+ * filling up (RN-SIM-011).
  */
 export interface RunWarning {
   /** The warning code. */
-  readonly code: 'HIGH_BOTTLENECK_LOAD';
-  /** The bottleneck. */
-  readonly elementId: string;
-  /** The bottleneck's mean active fraction. */
-  readonly activeRatio: number;
+  readonly code: 'LONG_TRANSIENT';
+  /**
+   * The mean WIP of the shift over its whole 1-minute slices, over the
+   * replications.
+   */
+  readonly wipAverage: number;
+  /**
+   * The mean WIP of the second half of the shift over its whole 1-minute
+   * slices, over the replications.
+   */
+  readonly secondHalfWipAverage: number;
 }
 
 /** What one replication of a run gives. */
@@ -139,6 +147,11 @@ export interface RunResult {
   readonly seed: number;
   /** How many replications ran. */
   readonly replicationCount: number;
+  /**
+   * When each replication started on the absolute clock, in seconds: 0 when
+   * it started empty (RN-SIM-007).
+   */
+  readonly startSec: number;
   /** How long each replication ran, in seconds. */
   readonly durationSec: number;
   /**
@@ -156,4 +169,6 @@ export interface RunResult {
   readonly log: readonly LogEvent[] | null;
   /** The warnings of the result. */
   readonly warnings: readonly RunWarning[];
+  /** The state of each replication at its end, which the continue mode resumes (RN-SIM-007). */
+  readonly savedState: SavedState;
 }

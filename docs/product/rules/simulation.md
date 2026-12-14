@@ -2,11 +2,11 @@
 
 > **Resumo.** O motor é determinístico com semente fixa, e a cena 3D só reproduz o que ele calculou. Os indicadores vêm de replicações, com média e intervalo de confiança. O roteamento entre elementos segue regras definidas pelo usuário.
 
-Atualizado em 02/12/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md).
+Atualizado em 10/12/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md), [PDR-0024](../../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md).
 
 ### RN-SIM-001: Determinismo
 
-- **Enunciado:** a mesma planta, com o mesmo cenário, a mesma semente e a mesma versão do motor, produz exatamente os mesmos resultados. O resultado registra a versão do motor, o gerador de números aleatórios (`MRG32k3a`), a semente e o modo. Um resultado diferente para a mesma entrada exige subir a versão do motor.
+- **Enunciado:** a mesma planta, com o mesmo cenário, a mesma semente e a mesma versão do motor, produz exatamente os mesmos resultados. O resultado registra a versão do motor, o gerador de números aleatórios (`MRG32k3a`), a semente e o modo. Um resultado diferente para a mesma entrada exige subir a versão do motor. No modo continuar, a entrada inclui o estado salvo, que registra a versão do motor e a semente da execução de origem (RN-SIM-007).
 - **Origem:** PDR-0008; versão e gerador no resultado: STRESS-DES, itens 5.1 e 5.2 ([pesquisa da saída das replicações](../../research/saida-das-replicacoes.md), seção 6); decisão do fundador em 30/11/2026.
 - **Exemplo:** o professor e o aluno rodam a mesma planta com a semente 42 e veem os mesmos números. Um resultado da versão 0.1.0 do motor diz "motor 0.1.0, MRG32k3a, semente 42, modo turno".
 - **Quando violada:** é um invariante; um teste compara duas execuções, e um teste de resultado fixo por versão falha quando o resultado muda sem que a versão suba.
@@ -56,12 +56,28 @@ Origem: [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md). Base: [p
 
 - **Enunciado:** o usuário escolhe o modo de cada execução: **turno** (começa vazio, sem aquecimento; padrão), **continuar do turno anterior** (começa com o estado final salvo de uma execução anterior da mesma planta) ou **regime estável** (começa vazio e descarta o aquecimento). A interface explica cada modo antes da escolha.
 - **Origem:** PDR-0020.
-- **Exemplo:** o professor roda o turno e depois o regime estável para mostrar a diferença entre os dois números.
-- **Quando violada:** `INVALID_PLANT` se "continuar do turno anterior" for escolhido sem estado salvo compatível, ou se o regime estável for escolhido sem aquecimento informado (aceito do assistente ou editado, RN-SIM-009). As duas verificações acontecem ao executar, não na validação da planta, que aceita um regime estável ainda sem aquecimento (decisão do fundador em 04/11/2026).
+- **Exemplo:** o professor roda o turno e depois o regime estável para mostrar a diferença entre os dois números. Depois, roda o turno das 8 h às 16 h e o continua das 16 h às 24 h com o cenário "M3 mais rápida".
+- **Quando violada:** `INVALID_PLANT` se "continuar do turno anterior" for escolhido sem estado salvo compatível (recusas em "Continuar do turno anterior", abaixo), ou se o regime estável for escolhido sem aquecimento informado (aceito do assistente ou editado, RN-SIM-009). As duas verificações acontecem ao executar, não na validação da planta, que aceita um regime estável ainda sem aquecimento (decisão do fundador em 04/11/2026).
   - "Sem aquecimento informado" é o aquecimento vazio (`warmupMin` nulo): `INVALID_PLANT` com `MISSING_WARMUP`. Um aquecimento de 0 é informado e roda, com o corte em 0, como a corrida piloto que mostra o transiente.
   - O motor converte o aquecimento para segundos inteiros. Se o valor arredondado chegar à duração, a janela ficaria vazia: `INVALID_PLANT` com `INVALID_WARMUP`.
   - Decisões de 02/12/2026, a partir da [pesquisa do corte do aquecimento](../../research/corte-do-aquecimento-e-testes-em-regime.md), seção 6.
-- **Em aberto:** quando um estado salvo deixa de ser compatível (por exemplo, se a planta mudou).
+- **Continuar do turno anterior:** a continuação é a mesma replicação seguindo em frente.
+  - **De onde parte:** a replicação i continua do estado final da replicação i da execução salva. O cenário pode pedir N até o número de replicações salvas; as N primeiras continuam. O estado salvo pode vir de outro cenário da mesma planta, e a duração pode ser outra.
+  - **Gerador:** cada sequência de números aleatórios continua de onde parou, pela chave (`m1:cycle`), sem nova subsequência. Uma sequência que não existia na origem (uma falha acrescentada, um roteamento que passa a ser por percentual) começa no início da subsequência da replicação, como num turno. Uma sequência que a continuação não usa (uma falha tirada, um roteamento que deixa de ser por percentual) segue no estado salvo como estava, e uma continuação seguinte que volte a usá-la continua de onde ela parou.
+  - **Relógio:** absoluto e sem tempo entre os turnos. Uma continuação de duração D de um estado salvo no instante T0 cobre [T0, T0 + D). As séries começam em T0. O lead time de uma peça herdada conta desde a chegada original. O teto de eventos conta só a continuação.
+  - **Troca de parâmetros:** os eventos já sorteados valem como foram sorteados (a próxima chegada, o fim do processamento em curso, a próxima falha, o reparo em curso); o parâmetro novo vale do próximo sorteio em diante. Se o cenário tira a falha de uma estação que está funcionando, a falha pendente some. Uma falha acrescentada pelo cenário falha pela primeira vez contando desde T0 (RN-SIM-015).
+  - **Destino já decidido:** vale como foi decidido (RN-SIM-019), com uma exceção. Num elemento cuja primeira peça está pronta para sair com destino "fila mais curta", e cuja regra deixou de ser essa, a peça escolhe de novo, pela regra nova.
+  - **Recusas,** todas com `INVALID_PLANT`:
+    - `MISSING_SAVED_STATE`: continuar sem estado salvo;
+    - `SAVED_STATE_ENGINE_CHANGED`: estado salvo por outra versão do motor;
+    - `SAVED_STATE_PLANT_CHANGED`: outra estrutura de planta (um elemento a mais ou a menos, outro `id` ou tipo, uma conexão a mais ou a menos, ou as conexões em outra ordem);
+    - `SAVED_STATE_SEED_CHANGED`: semente do cenário diferente da semente da execução salva;
+    - `SAVED_STATE_TOO_FEW_REPLICATIONS`: mais replicações que as salvas;
+    - `SAVED_STATE_OVER_CAPACITY`: fila da fonte ou buffer com capacidade abaixo das peças que guardava (igual ou acima é aceito);
+    - `SAVED_STATE_CONVEYOR_CHANGED`: esteira com peças cujo comprimento, velocidade ou capacidade mudou (esteira vazia aceita qualquer troca);
+    - `SAVED_STATE_REPAIR_REMOVED`: estação em reparo no estado salvo cujo cenário tira a falha.
+  - Com outra versão do motor, só `SAVED_STATE_ENGINE_CHANGED` aparece; com outra estrutura, só `SAVED_STATE_PLANT_CHANGED`, porque o resto do estado não pode ser lido com segurança. Os demais aparecem todos de uma vez.
+  - Decisões de 04/12 e 08/12/2026, a partir da [pesquisa do continuar](../../research/continuar-do-turno-anterior.md), seção 9.
 
 ### RN-SIM-008: Fim do aquecimento
 
@@ -70,8 +86,8 @@ Origem: [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md). Base: [p
   - **Contadores** (chegadas, perdas, saídas, refugos, retrabalhos, peças terminadas e defeitos) contam só eventos da janela. A peça refugada depois do corte conta na janela, mesmo que tenha chegado antes.
   - **Médias no tempo** (WIP, frações de estado, disponibilidade) contam só o tempo da janela, e o estado continua: uma estação em reparo, processando ou bloqueada no corte conta só o tempo depois dele.
   - **Lead time:** a peça que chega antes do corte e sai depois conta com o tempo inteiro desde a chegada, registrado na saída.
-  - **Séries por intervalo:** vão desde 0, sem zerar, e o resultado traz o instante do corte. Um corte no meio de uma fatia só fica marcado; a fatia não se parte.
-  - **Teto de eventos:** conta a replicação inteira, aquecimento incluído.
+  - **Séries por intervalo:** vão desde o início da execução (0 no turno e no regime estável; o instante em que a execução salva parou, no continuar, RN-SIM-007), sem zerar, e o resultado traz o instante do corte. Um corte no meio de uma fatia só fica marcado; a fatia não se parte.
+  - **Teto de eventos:** conta a replicação inteira, aquecimento incluído. No continuar, conta só a continuação (RN-SIM-007).
 - **Origem:** PDR-0020; janela, lead time e séries: decisões do fundador em 02/12/2026, a partir da [pesquisa do corte do aquecimento](../../research/corte-do-aquecimento-e-testes-em-regime.md), seções 2, 4 e 5.
 - **Exemplo:** o gráfico de WIP mostra uma linha vertical em t = 300 com o rótulo "fim do aquecimento".
 - **Quando violada:** é um invariante do motor.
@@ -79,28 +95,39 @@ Origem: [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md). Base: [p
 ### RN-SIM-009: Assistente de aquecimento
 
 - **Enunciado:** no modo regime estável, o assistente roda replicações piloto, calcula o aquecimento por MSER-5 para cada indicador (vazão, WIP, lead time) sobre a média entre replicações e sugere o **maior** deles. Mostra o gráfico com o corte e o valor de cada indicador. O usuário aceita ou edita.
-- **Origem:** PDR-0020.
+  - **Pilotos:** as replicações 100 a 104, que nenhuma execução usa, separadas das replicações que medem. Partem do vazio, sem aquecimento (o do cenário é ignorado), e duram a duração do cenário arredondada para cima em minutos inteiros, no mínimo 100 min.
+  - **Série:** a média das 5 pilotos, fatia de 1 min por fatia. A vazão é a contagem de saídas por fatia; o WIP, a média no tempo; o lead time, a média ponderada pelas saídas.
+  - **MSER-5:** lotes de 5 fatias; as fatias que não fecham um lote ficam no fim e são descartadas. Com b lotes, o corte d, de 0 a b − 6, minimiza Σ(Yⱼ − Ȳ_d)² / (b − d)² sobre os lotes de d em diante; no empate, vence o menor d. O corte é válido só se 2d ≤ b − 5. Em minutos, é 5d, múltiplo de 5.
+  - **Lead time:** os lotes são ponderados pelas saídas. Os lotes vazios do começo entram no corte; se o primeiro lote com saída já é inválido como corte, o lead time é inválido. Sem nenhuma saída, ou com um lote vazio depois do primeiro com saída, o lead time fica sem corte, e a sugestão usa só vazão e WIP.
+  - **Tentativa válida:** a vazão e o WIP têm corte válido, e o lead time tem corte válido ou fica sem corte.
+- **Origem:** PDR-0020; valores do AutoSimOA (Hoad, Robinson e Davies; analisador final), na [pesquisa da literatura do motor](../../research/literatura-do-motor.md) e na [pesquisa do assistente de aquecimento e do aviso do turno](../../research/assistente-de-aquecimento-e-aviso-do-turno.md); empate no menor d: White, Cobb e Spratt (2000); pilotos separadas: Law (2015), §9.5.2; decisões do fundador em 09 e 10/12/2026.
 - **Exemplo:** "Sugestão: 320 min (maior entre vazão 210, WIP 320, lead time 280)."
-- **Quando violada:** se o corte cair na segunda metade da série, o resultado é inválido; o assistente estende a corrida e tenta de novo e, depois de algumas tentativas, pede a decisão do usuário.
-- **Em aberto:** número de replicações piloto e de tentativas.
+- **Quando violada:** se um corte é inválido, o assistente acrescenta 10% dos lotes da primeira tentativa (⌊b₀/10⌋, arredondado para baixo) e simula as pilotos de novo desde 0. Depois de 10 tentativas inválidas seguidas, devolve o resultado sem sugestão, e o usuário decide.
+- **Limites conhecidos:**
+  - **Linha de tempos fixos** cujo período não divide 5 min: os lotes oscilam, e o MSER-5 pode sugerir de 20 a 130 min, ou nada, para um transiente real de poucos minutos (estimativa da pesquisa, conferida no motor). Cortar demais não cria viés; o gráfico mostra o que aconteceu.
+  - **Linhas lentas** (abaixo de cerca de 12 peças por hora, estimativa): o lead time costuma ficar sem corte, e a sugestão pode não cobrir o lead time das primeiras peças.
+  - **Enchimento longo:** a sugestão pode mudar com a semente.
+  - **Ao comparar cenários,** use o maior aquecimento sugerido entre eles (RN-SIM-010).
 
 ### RN-SIM-010: Comparação justa de cenários
 
-- **Enunciado:** dois cenários só são comparados se usarem o mesmo modo, a mesma semente, o mesmo aquecimento e a mesma duração. Cada elemento tem uma sequência própria de números aleatórios por propósito (chegada, ciclo, falha, reparo, defeito, roteamento) (números aleatórios comuns), para que a diferença venha do que mudou e não do sorteio.
+- **Enunciado:** dois cenários só são comparados se usarem o mesmo modo, a mesma semente, o mesmo aquecimento e a mesma duração; no continuar, também o mesmo estado salvo. Cada elemento tem uma sequência própria de números aleatórios por propósito (chegada, ciclo, falha, reparo, defeito, roteamento) (números aleatórios comuns), para que a diferença venha do que mudou e não do sorteio.
 - **Origem:** PDR-0020; números aleatórios comuns aprovados na discussão do motor.
 - **Exemplo:** ao reduzir o tempo de M3, as falhas de M1 acontecem nos mesmos instantes nos dois cenários.
 - **Quando violada:** a comparação é bloqueada, com o motivo.
 
-### RN-SIM-011: Aviso de utilização do gargalo
+### RN-SIM-011: Aviso de transiente longo no turno
 
-- **Enunciado:** no modo turno, se a fração ativa média do gargalo (processando ou em reparo, média entre as replicações, RN-SIM-020) passar de 0,85, o resultado avisa que o turno mede sobretudo o enchimento da linha e sugere o modo regime estável. Exatamente 0,85 não avisa.
-- **Origem:** PDR-0020; limite e fração ativa: decisão do fundador em 01/12/2026, a partir da [pesquisa da saída das replicações](../../research/saida-das-replicacoes.md), seção 5.
-- **Exemplo:** "Fração ativa do gargalo: 0,91. Neste turno, a linha mal saiu do enchimento; para a capacidade de longo prazo, use o regime estável."
+- **Enunciado:** no modo turno, em cada replicação, contam só as fatias de 1 min inteiras; com n delas, a segunda metade são as últimas ⌊n/2⌋. Seja aᵢ o WIP médio do turno, hᵢ o da segunda metade e gᵢ = hᵢ − aᵢ. O resultado avisa que o WIP e o lead time do turno medem sobretudo o enchimento da linha quando valem as duas condições:
+  - a média de g passa de 10% da média de h. Exatamente 10% não avisa, nem h médio igual a 0;
+  - o intervalo de confiança de 95% da média de g (RN-SIM-003) fica inteiro acima de 0.
+
+  Com menos de 2 fatias inteiras, não avisa. Com uma replicação só, que não tem intervalo de confiança, também não avisa. O aviso mostra o WIP médio do turno e o da segunda metade, médios entre as replicações, e sugere o modo continuar, para um turno que já começa com peças, e o regime estável, para a capacidade de longo prazo.
+- **Origem:** [PDR-0024](../../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md), a partir da [pesquisa do assistente de aquecimento e do aviso do turno](../../research/assistente-de-aquecimento-e-aviso-do-turno.md), seção 5.
+- **Exemplo:** "WIP médio do turno: 36,4; da segunda metade: 42,5. Neste turno, o WIP e o lead time medem sobretudo o enchimento da linha; para um turno que já começa com peças, use o modo continuar; para a capacidade de longo prazo, o regime estável."
 - **Quando violada:** não se aplica (aviso).
-- **Padrão:** 0,85.
-  - **Estimativa:** o transiente de uma fila cresce como (1 − ρ)⁻² (Whitt, WSC 1989). Pela aproximação de tráfego pesado, 0,85 corresponde a cerca de 10% de viés na média só com variabilidade exponencial e ciclo de cerca de 60 s num turno de 8 h; com ciclo de 120 s, o mesmo viés aparece em cerca de 0,80, e com 30 s, em cerca de 0,90.
-  - **Palpite:** a fração ativa, e não só a processando, porque com falhas a carga que governa a fila é a do tempo efetivo de processo (*Factory Physics*, não conferido).
-- **Em aberto:** o sub-plano 7 do motor, que traz o MSER-5, troca o limite fixo pelo corte do MSER-5 na série média de WIP do turno (proposta da pesquisa: avisar quando o corte passa de um quarto do turno).
+- **Padrão:** 0,1.
+  - **Estimativa:** o mesmo viés relativo de 10% da [pesquisa da saída das replicações](../../research/saida-das-replicacoes.md), seção 5, que dava o 0,85 anterior. A regra exata não tem fonte publicada; medida no motor 0.3.0, deu no máximo 4% de alarme falso e de 92% a 100% de aviso nos transientes fortes da planta de exemplo.
 
 ### RN-SIM-012: Resultado diz a que pergunta responde
 
@@ -130,7 +157,7 @@ Origem: [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md). Base: [pesquisa
 
 ### RN-SIM-015: Falhas no relógio de calendário
 
-- **Enunciado:** o tempo até a falha conta desde o fim do reparo anterior, com a máquina trabalhando ou parada. O MTBF é o tempo de funcionamento, e a disponibilidade esperada é MTBF/(MTBF + MTTR). Tempo até a falha e tempo de reparo são distribuições, como o ciclo. A primeira falha conta desde o instante 0, com a máquina recém-reparada. Se a falha acontece durante o processamento, a peça termina o tempo que faltava depois do reparo. Durante o reparo, nenhuma peça entra nem sai da máquina: uma peça terminada fica na máquina até o fim do reparo.
+- **Enunciado:** o tempo até a falha conta desde o fim do reparo anterior, com a máquina trabalhando ou parada. O MTBF é o tempo de funcionamento, e a disponibilidade esperada é MTBF/(MTBF + MTTR). Tempo até a falha e tempo de reparo são distribuições, como o ciclo. Numa execução que começa vazia, a primeira falha conta desde o instante 0, com a máquina recém-reparada. No continuar, a falha ou o reparo pendentes valem como foram sorteados, e uma falha acrescentada pelo cenário conta desde o início da continuação (RN-SIM-007). Se a falha acontece durante o processamento, a peça termina o tempo que faltava depois do reparo. Durante o reparo, nenhuma peça entra nem sai da máquina: uma peça terminada fica na máquina até o fim do reparo.
 - **Origem:** PDR-0022.
 - **Exemplo:** MTBF de 240 min e MTTR de 15 min dão disponibilidade de 94,1% em regime estável.
 - **Quando violada:** é um invariante do motor.
@@ -153,14 +180,14 @@ Origem: [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md). Base: [pesquisa
 
 ### RN-SIM-018: Ordem no mesmo instante e de onde se puxa
 
-- **Enunciado:** num mesmo instante, um fim de processamento vem antes de uma chegada, e a vaga que ele libera serve à chegada daquele instante. A primeira chegada de uma fonte acontece depois do primeiro intervalo sorteado, não no instante 0. Uma replicação cobre do instante 0 até a duração, sem ela: um evento exatamente no fim não acontece. Todo elemento com mais de uma entrada (estação, buffer ou expedição) puxa a peça que espera há mais tempo; no empate, a da conexão que vem primeiro na planta. O retrabalho na frente no empate (RN-SIM-014) vale antes da ordem das conexões; peça retrabalhada é a que tem o contador de retrabalho acima de 0 (RN-SIM-006).
+- **Enunciado:** num mesmo instante, um fim de processamento vem antes de uma chegada, e a vaga que ele libera serve à chegada daquele instante. A primeira chegada de uma fonte acontece depois do primeiro intervalo sorteado, não no instante 0. Uma replicação cobre do instante 0 até a duração, sem ela: um evento exatamente no fim não acontece. No continuar, ela cobre do instante T0 em que a execução salva parou até T0 mais a duração, e um evento que ficou exatamente em T0 acontece no começo da continuação (RN-SIM-007). Todo elemento com mais de uma entrada (estação, buffer ou expedição) puxa a peça que espera há mais tempo; no empate, a da conexão que vem primeiro na planta. O retrabalho na frente no empate (RN-SIM-014) vale antes da ordem das conexões; peça retrabalhada é a que tem o contador de retrabalho acima de 0 (RN-SIM-006).
 - **Origem:** ADR-0011 (item 3) e PDR-0022 (item 3); decisões do fundador em 26/11/2026 (ordem das conexões; peça retrabalhada pelo contador).
 - **Exemplo:** a estação termina às 60 s com a fila da fonte cheia, e a chegada das 60 s entra na fila. Duas fontes têm peças esperando desde 60 s: a estação puxa a da fonte cuja conexão vem primeiro.
 - **Quando violada:** é um invariante do motor.
 
 ### RN-SIM-019: Roteamento na execução
 
-- **Enunciado:** a peça escolhe o destino quando fica pronta para sair do elemento: no fim do processamento, na estação; ao chegar à frente da fila, na fonte e no buffer; ao chegar ao fim, na esteira. Escolhe uma vez em cada passagem pelo elemento.
+- **Enunciado:** a peça escolhe o destino quando fica pronta para sair do elemento: no fim do processamento, na estação; ao chegar à frente da fila, na fonte e no buffer; ao chegar ao fim, na esteira. Escolhe uma vez em cada passagem pelo elemento; a única exceção é a peça pronta que escolhe de novo no continuar quando a regra do elemento muda (RN-SIM-007).
   - **Por qualidade:** a peça boa vai à saída boa; a defeituosa vai ao retrabalho enquanto o contador estiver abaixo do limite e houver saída de retrabalho, senão ao refugo (RN-SIM-006).
   - **Por percentual:** a peça sorteia o destino uma vez e espera por ele, mesmo que outro destino tenha vaga, para que os percentuais valham.
   - **Fila mais curta:** a peça escolhe na hora de andar, entre os destinos com vaga naquele instante, o que guarda menos peças: no buffer, as peças; na estação, 0 ou 1, contando a peça bloqueada; na esteira, as peças na correia; na expedição e no refugo, 0. No empate, vale a ordem das conexões de saída na planta.

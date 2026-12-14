@@ -1,3 +1,4 @@
+import { meanOf } from './mean-of.js';
 import { tQuantile975 } from './t-quantile.js';
 
 /**
@@ -15,9 +16,8 @@ export interface Estimate {
 
 /**
  * Estimates the mean of an indicator and its 95% confidence interval by
- * Student's t over the values that are not `null` (RN-SIM-003). When every
- * value equals the first, the mean is that value and the half-width is 0,
- * since Σx/k of equal copies does not always give the value back.
+ * Student's t over the values that are not `null` (RN-SIM-003). Equal values
+ * give that value as the mean and a half-width of 0.
  *
  * @param values - The indicator in each replication, `null` where it has no value.
  * @returns The mean, the half-width and the count of values.
@@ -34,8 +34,8 @@ export function estimateMean(values: readonly (number | null)[]): Estimate {
     return { mean: null, halfWidth: null, count };
   }
 
-  if (present.every((value) => value === first)) {
-    return { mean: first, halfWidth: count === 1 ? null : 0, count };
+  if (count === 1) {
+    return { mean: first, halfWidth: null, count };
   }
 
   return { ...meanWithHalfWidth(present), count };
@@ -47,13 +47,7 @@ function meanWithHalfWidth(values: readonly number[]): {
   halfWidth: number;
 } {
   const count = values.length;
-  let sum = 0;
-
-  for (const value of values) {
-    sum += value;
-  }
-
-  const mean = sum / count;
+  const mean = meanOf(values);
   let squaredDeviationSum = 0;
 
   for (const value of values) {

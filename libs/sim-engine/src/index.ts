@@ -9,7 +9,7 @@ export type {
   SimulationErrorCode,
   SimulationErrorDetails,
 } from './errors/simulation-error.js';
-export { run, SHIFT_LOAD_WARNING_RATIO } from './modes/run.js';
+export { run } from './modes/run.js';
 export type {
   OeeEstimates,
   RunIndicators,
@@ -20,6 +20,9 @@ export type {
   SourceEstimates,
   StationEstimates,
 } from './modes/run-result.js';
+export { suggestWarmup } from './modes/suggest-warmup.js';
+export { SHIFT_WIP_DEFICIT_WARNING_RATIO } from './modes/transient-warning.js';
+export type { WarmupSuggestion } from './modes/warmup-suggestion.js';
 export type {
   FinalConveyor,
   FinalSource,
@@ -33,12 +36,24 @@ export type {
   StationStatus,
 } from './replication/replication-result.js';
 export type {
+  SavedElement,
+  SavedEvent,
+  SavedPart,
+  SavedReplication,
+  SavedState,
+  SavedStream,
+  SavedStructure,
+  SavedTimeWeightedValue,
+} from './replication/saved-state.js';
+export type {
   RunOptions,
   SimulationLimit,
   SimulationLimits,
 } from './replication/run-options.js';
 export type { BottleneckSummary } from './stats/bottleneck-summary.js';
 export type { Estimate } from './stats/estimate.js';
+export type { MeanSeriesSlice } from './stats/mean-series.js';
 export type { StationOee } from './stats/oee.js';
 export type { SeriesSlice } from './stats/series.js';
+export type { IndicatorCut, WarmupCuts } from './stats/warmup-cuts.js';
 export { ENGINE_VERSION } from './version.js';

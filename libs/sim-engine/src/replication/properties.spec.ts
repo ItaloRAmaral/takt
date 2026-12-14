@@ -1,6 +1,7 @@
 import type { Plant } from '@takt/plant-schema';
 import fc from 'fast-check';
 import { compilePlant } from '../model/compile-plant.js';
+import { run } from '../modes/run.js';
 import {
   ARBITRARY_LINE_SINK_ID,
   ARBITRARY_PLANT_EXIT_IDS,
@@ -85,6 +86,28 @@ function withWarmup(plant: Plant, warmupMin: number): Plant {
     ...plant,
     scenarios: [
       makeScenario({ mode: 'steadyState', durationSec: 3600, warmupMin }),
+    ],
+  });
+}
+
+function withContinuation(plant: Plant): Plant {
+  return requireValidPlant({
+    ...plant,
+    scenarios: [
+      makeScenario({ id: 'first', durationSec: 1800, replicationCount: 5 }),
+      makeScenario({
+        id: 'next',
+        mode: 'continue',
+        durationSec: 1800,
+        replicationCount: 5,
+      }),
+      makeScenario({
+        id: 'steady',
+        mode: 'steadyState',
+        durationSec: 3600,
+        warmupMin: 30,
+        replicationCount: 5,
+      }),
     ],
   });
 }
@@ -232,6 +255,42 @@ describe('replication properties', { timeout: 30_000 }, () => {
           log: shift.log,
           series: shift.series,
           finalState: shift.finalState,
+        });
+      }),
+      { seed: 42, numRuns: 100 },
+    );
+  });
+
+  it('RN-SIM-007: a shift continued for the same length equals the steady state that ran through it, for any plant', () => {
+    const plants = arbitraryPlant().map(withContinuation);
+
+    fc.assert(
+      fc.property(plants, (plant) => {
+        const { savedState } = run(plant, 'first', {
+          ...logged,
+          recordLog: false,
+        });
+        const steady = requireCompleted(
+          simulateReplication(compilePlant(plant, 'steady', logged), 0, logged),
+        );
+        const options: RunOptions = { ...logged, savedState };
+
+        const continued = requireCompleted(
+          simulateReplication(compilePlant(plant, 'next', options), 0, options),
+        );
+
+        expect({
+          indicators: continued.indicators,
+          finalState: continued.finalState,
+          saved: continued.saved,
+          series: continued.series,
+          log: continued.log,
+        }).toEqual({
+          indicators: steady.indicators,
+          finalState: steady.finalState,
+          saved: steady.saved,
+          series: steady.series.slice(30),
+          log: steady.log?.filter(({ tSec }) => tSec >= 1800),
         });
       }),
       { seed: 42, numRuns: 100 },

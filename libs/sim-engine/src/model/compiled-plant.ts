@@ -1,4 +1,5 @@
 import type { Variability } from '../distributions/variability.js';
+import type { SavedState } from '../replication/saved-state.js';
 import type { StreamStart } from '../rng/mrg32k3a.js';
 
 /**
@@ -49,7 +50,7 @@ export type CompiledRouting =
 
 /** The failures of a station: times and where their streams start. */
 export interface CompiledFailure {
-  /** The time from the end of a repair (or from 0) to the next failure, in seconds. */
+  /** The time from the end of a repair (or from the start of the run) to the next failure, in seconds. */
   readonly timeToFailure: Variability;
   /** The repair time, in seconds. */
   readonly repairTime: Variability;
@@ -163,15 +164,28 @@ export type CompiledElement =
  * in seconds, the element graph built and the random streams assigned.
  */
 export interface CompiledPlant {
+  /**
+   * When a replication starts on the absolute clock, in whole seconds: 0 when
+   * it starts empty, the end of the saved run in the continue mode.
+   */
+  readonly startSec: number;
+  /** When a replication ends on the absolute clock, in whole seconds: `startSec + durationSec`. */
+  readonly endSec: number;
   /** How long a replication runs, in whole seconds. */
   readonly durationSec: number;
   /**
-   * When the warm-up ends and the indicators start, in whole seconds: 0 in
-   * the shift mode, below `durationSec` in the steady state (RN-SIM-008).
+   * How long after `startSec` the warm-up ends and the indicators start, in
+   * whole seconds: 0 in the shift mode, below `durationSec` in the steady
+   * state (RN-SIM-008).
    */
   readonly warmupSec: number;
   /** The elements, in the order of the plant document. */
   readonly elements: readonly CompiledElement[];
   /** How many reworks each part may have (RN-SIM-006). */
   readonly reworkLimit: number;
+  /**
+   * The state each replication resumes in the continue mode, checked against
+   * the plant (RN-SIM-007); `null` in the other modes.
+   */
+  readonly savedState: SavedState | null;
 }

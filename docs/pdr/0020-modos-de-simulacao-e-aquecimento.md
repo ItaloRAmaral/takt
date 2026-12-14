@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Aceito |
+| Status | Aceito; item 4 substituído por [PDR-0023](0023-aviso-de-transiente-longo-no-turno.md) |
 | Data | 20/10/2026 |
 | Relator | Italo |
 | Aprovadores | Italo |

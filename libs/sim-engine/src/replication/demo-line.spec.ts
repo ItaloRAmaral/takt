@@ -76,11 +76,9 @@ describe('demo line', { timeout: 30_000 }, () => {
     });
   });
 
-  it('RN-SIM-011: the demo base scenario warns of a high load on m3', () => {
+  it('RN-SIM-011: the demo base scenario warns of a long transient', () => {
     const result = run(demoLine, 'base', options);
 
-    expect(result.warnings).toMatchObject([
-      { code: 'HIGH_BOTTLENECK_LOAD', elementId: 'm3' },
-    ]);
+    expect(result.warnings).toMatchObject([{ code: 'LONG_TRANSIENT' }]);
   });
 });

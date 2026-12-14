@@ -27,6 +27,8 @@ describe('compilePlant', () => {
     const compiled = compilePlant(plant, 'base', options);
 
     expect(compiled).toEqual({
+      startSec: 0,
+      endSec: 28_800,
       durationSec: 28_800,
       warmupSec: 0,
       elements: [
@@ -57,6 +59,7 @@ describe('compilePlant', () => {
         { kind: 'sink', id: 'snk1', index: 2, inputIndices: [1] },
       ],
       reworkLimit: 2,
+      savedState: null,
     });
   });
 
@@ -696,17 +699,6 @@ describe('compilePlant', () => {
     expect(error).not.toHaveProperty('code');
   });
 
-  it('throws a defect for a plant in the continue mode until its sub-plan', () => {
-    const plant = makePlant({
-      scenarios: [makeScenario({ mode: 'continue' })],
-    });
-
-    const error = catchError(() => compilePlant(plant, 'base', options));
-
-    expect(error).toBeInstanceOf(Error);
-    expect(error).not.toHaveProperty('code');
-  });
-
   it('RN-SIM-007: a steady state without a warm-up cannot run', () => {
     const plant = makePlant({
       scenarios: [makeScenario({ mode: 'steadyState', warmupMin: null })],
@@ -762,6 +754,22 @@ describe('compilePlant', () => {
       const compiled = compilePlant(plant, 'base', options);
 
       expect(compiled.warmupSec).toBe(warmupSec);
+    },
+  );
+
+  it.each([
+    { mode: 'shift', warmupMin: null },
+    { mode: 'steadyState', warmupMin: 10 },
+  ] as const)(
+    'RN-SIM-007: a $mode compiles a start of 0 and an end at the duration',
+    ({ mode, warmupMin }) => {
+      const plant = makePlant({
+        scenarios: [makeScenario({ mode, durationSec: 3600, warmupMin })],
+      });
+
+      const compiled = compilePlant(plant, 'base', options);
+
+      expect(compiled).toMatchObject({ startSec: 0, endSec: 3600 });
     },
   );
 

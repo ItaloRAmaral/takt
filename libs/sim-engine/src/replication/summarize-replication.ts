@@ -50,7 +50,7 @@ export function describeFinalState(run: Run): FinalState {
         remainingSec: remainingSecOf(run, station, status),
         repairRemainingSec: down
           ? slotTimeSec(queue, itemAt(run.repairSlotByElement, station.index)) -
-            plant.durationSec
+            plant.endSec
           : null,
         nextFailureSec:
           station.failure === null || down
@@ -90,8 +90,8 @@ export function summarizeIndicators(
   snapshot: StatisticsSnapshot,
 ): ReplicationIndicators {
   const { plant, counts } = run;
-  const durationSec = plant.durationSec;
-  const windowSec = durationSec - snapshot.tSec;
+  const endSec = plant.endSec;
+  const windowSec = endSec - snapshot.tSec;
   const exitCount = counts.exitCount - snapshot.exitCount;
   const sources = run.sources.map((source) => ({
     elementId: source.id,
@@ -111,10 +111,10 @@ export function summarizeIndicators(
     const before = itemAt(snapshot.statusSecByElement, station.index);
 
     return {
-      busy: timeWeightedArea(clock.busy, durationSec) - before.busy,
-      blocked: timeWeightedArea(clock.blocked, durationSec) - before.blocked,
-      starved: timeWeightedArea(clock.starved, durationSec) - before.starved,
-      down: timeWeightedArea(clock.down, durationSec) - before.down,
+      busy: timeWeightedArea(clock.busy, endSec) - before.busy,
+      blocked: timeWeightedArea(clock.blocked, endSec) - before.blocked,
+      starved: timeWeightedArea(clock.starved, endSec) - before.starved,
+      down: timeWeightedArea(clock.down, endSec) - before.down,
     };
   });
   const activeSecByStation = statusSecByStation.map(
@@ -161,7 +161,7 @@ export function summarizeIndicators(
   return {
     throughputPerHour: (exitCount * 3600) / windowSec,
     wipAverage:
-      (timeWeightedArea(run.wip, durationSec) - snapshot.wipArea) / windowSec,
+      (timeWeightedArea(run.wip, endSec) - snapshot.wipArea) / windowSec,
     leadTimeAverageSec:
       exitCount === 0
         ? null
@@ -201,7 +201,7 @@ function remainingSecOf(
   if (status === 'busy') {
     return (
       slotTimeSec(run.queue, itemAt(run.slotByElement, station.index)) -
-      run.plant.durationSec
+      run.plant.endSec
     );
   }
 

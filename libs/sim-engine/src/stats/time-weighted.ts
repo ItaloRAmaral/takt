@@ -1,8 +1,8 @@
 /**
  * A value that changes at instants of a replication, kept with the area
  * under it so far, so its time-weighted average costs nothing to update.
- * Mutable and internal to a replication; change it only through
- * {@link changeTimeWeightedValue}.
+ * Mutable and internal to a replication; once the replication runs, change
+ * it only through {@link changeTimeWeightedValue}.
  */
 export interface TimeWeightedValue {
   /** The current value. */

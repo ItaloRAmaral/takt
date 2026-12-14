@@ -9,10 +9,10 @@ import {
   makeLinePlant,
   makeScenario,
   makeSink,
-  makeSource,
   makeStation,
   testLimits,
 } from '../tests/helpers/make-plant.js';
+import { makeMm1Plant } from '../tests/helpers/mm1-plant.js';
 import { requireValidPlant } from '../tests/helpers/require-valid-plant.js';
 import { run } from './run.js';
 
@@ -24,36 +24,6 @@ function requireMean(estimate: Estimate): number {
   }
 
   return estimate.mean;
-}
-
-function makeMm1Plant(): Plant {
-  return requireValidPlant(
-    makeLinePlant(
-      [
-        makeSource({
-          params: {
-            interarrival: { dist: 'exponential', meanSec: 75 },
-            queueCapacity: 10_000,
-          },
-        }),
-        makeStation({
-          params: {
-            cycle: { dist: 'exponential', meanSec: 60 },
-            idealCycleSec: 60,
-            defectRate: 0,
-            failure: null,
-          },
-        }),
-        makeSink(),
-      ],
-      makeScenario({
-        mode: 'steadyState',
-        durationSec: 510_000,
-        warmupMin: 500,
-        replicationCount: 10,
-      }),
-    ),
-  );
 }
 
 function makeAvailabilityPlant(): Plant {

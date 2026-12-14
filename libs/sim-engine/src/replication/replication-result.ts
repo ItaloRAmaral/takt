@@ -1,5 +1,6 @@
 import type { StationOee } from '../stats/oee.js';
 import type { SeriesSlice } from '../stats/series.js';
+import type { SavedReplication } from './saved-state.js';
 
 /**
  * One step of a replication, in the order it happened, for the 3D scene to
@@ -226,6 +227,8 @@ export interface CompletedReplication {
   readonly finalState: FinalState;
   /** Every step, when the run asked for the log; `null` otherwise. */
   readonly log: readonly LogEvent[] | null;
+  /** The replication at its end, from which a continuation resumes (RN-SIM-007). */
+  readonly saved: SavedReplication;
 }
 
 /** Where and when the line deadlocked (RN-SIM-017). */
