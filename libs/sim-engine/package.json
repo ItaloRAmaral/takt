@@ -28,6 +28,16 @@
       },
       "measure-math": {
         "command": "vitest run --config libs/sim-engine/vitest.measure.config.mts"
+      },
+      "measure-limits": {
+        "executor": "nx:run-commands",
+        "options": {
+          "commands": [
+            "vitest run --config libs/sim-engine/vitest.limits.config.mts --project node",
+            "vitest run --config libs/sim-engine/vitest.limits.config.mts --project browser"
+          ],
+          "parallel": false
+        }
       }
     }
   },

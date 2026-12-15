@@ -158,4 +158,16 @@ export default defineConfig(
     files: ['measurements/**/*.ts'],
     rules: { 'no-restricted-globals': 'off' },
   },
+  {
+    // The measurements and the long specs time the engine from outside it.
+    files: ['measurements/**/*.ts', 'src/**/*.long.spec.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        ...nondeterministicProperties.filter(
+          ({ object }) => object !== 'performance',
+        ),
+      ],
+    },
+  },
 );

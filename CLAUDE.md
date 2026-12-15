@@ -82,6 +82,7 @@ Node 24.22.2 and pnpm 12.16.0 (`.nvmrc`, `packageManager`); how the workspace wo
 | Mutation (engine, slow) | `pnpm nx run sim-engine:mutate` |
 | Long literature tests (engine, nightly CI) | `pnpm nx run sim-engine:test-long` |
 | Measure `log`/`exp` across JavaScript engines (D4) | `pnpm nx run sim-engine:measure-math`, then `python3 -I libs/sim-engine/measurements/math/compare.py libs/sim-engine/test-output/math-measurement` |
+| Measure the cost of runs for the safety limits (slow) | `pnpm nx run sim-engine:measure-limits`, then `python3 -I libs/sim-engine/measurements/limits/compute_limits.py libs/sim-engine/test-output/limits-measurement` |
 | Formatting | `pnpm exec prettier --check .` |
 
 Projects: `sim-engine`, `plant-schema`. Commit message body lines are at most 100 characters (commitlint).

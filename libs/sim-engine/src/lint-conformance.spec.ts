@@ -42,6 +42,40 @@ describe('engine lint rules', { timeout: 30_000 }, () => {
     );
   });
 
+  it.each([
+    { name: '../measurements/limits/value.ts' },
+    { name: 'modes/value.long.spec.ts' },
+  ])('accepts performance.now in $name', async ({ name }) => {
+    const code = `export const value = performance.now();\n`;
+
+    const messages = await lintEngineFile(name, code);
+
+    expect(messages).toEqual([]);
+  });
+
+  it('rejects performance.now in a spec that is not long', async () => {
+    const code = `export const value = performance.now();\n`;
+
+    const messages = await lintEngineFile('modes/value.spec.ts', code);
+
+    expect(messages).toContainEqual(
+      expect.objectContaining({ ruleId: 'no-restricted-properties', line: 1 }),
+    );
+  });
+
+  it.each([
+    { name: '../measurements/limits/value.ts', api: 'Date.now()' },
+    { name: 'modes/value.long.spec.ts', api: 'Math.random()' },
+  ])('still rejects $api in $name', async ({ name, api }) => {
+    const code = `export const value = ${api};\n`;
+
+    const messages = await lintEngineFile(name, code);
+
+    expect(messages).toContainEqual(
+      expect.objectContaining({ ruleId: 'no-restricted-properties', line: 1 }),
+    );
+  });
+
   it('rejects the exponent assignment operator in the engine', async () => {
     const code = `let base = 2;\nbase **= 3;\nexport const value = base;\n`;
 

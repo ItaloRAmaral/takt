@@ -17,6 +17,7 @@
     "vitest.config.mts",
     "vitest.long.config.mts",
     "vitest.measure.config.mts",
+    "vitest.limits.config.mts",
     "vitest.mutation.config.mts",
     "src/**/*.test.ts",
     "src/**/*.spec.ts",

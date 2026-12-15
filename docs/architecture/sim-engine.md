@@ -2,7 +2,7 @@
 
 > **Resumo.** Como o motor é construído hoje. O motor é um núcleo funcional em TypeScript puro, sem React, Three.js nem DOM, que roda num Web Worker do `takt-web-app`. O porquê está no [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) e no [ADR-0013](../adr/0013-erros-esperados.md); o plano que o constrói é o [roteiro do motor](../plans/2026-11-04-roteiro-motor.md). Este documento cresce a cada sub-plano.
 
-Atualizado em 15/12/2026 (sub-plano 8 concluído: a execução passo a passo `startStepRun`, com `step` e `advanceUntil`, sobre o laço da replicação dividido em início, avanço e fim; a versão continua 0.4.0). Antes: 14/12/2026 (sub-plano 7 concluído: o assistente de aquecimento `suggestWarmup`, com o MSER-5 sobre as pilotos 100 a 104, e o aviso do turno pela segunda metade, `LONG_TRANSIENT`, na versão 0.4.0). Antes: 09/12/2026 (sub-plano 6c concluído: o modo continuar, com o relógio absoluto, o estado salvo em todo resultado, a verificação, a restauração e a versão 0.3.0). Antes: 04/12/2026 (sub-plano 6b concluído: os testes do regime, os longos no CI noturno e a mutação). Antes: 03/12/2026 (sub-plano 6b, tarefa 6: as faixas da literatura no turno passam para z = 3,5 e 4). Antes: 03/12/2026 (sub-plano 6b, tarefa 5: as propriedades do corte e a LL.2 na janela). Antes: 03/12/2026 (sub-plano 6b, tarefa 4: o `run` no regime estável, com `warmupSec` no resultado, o aviso da carga do gargalo só no turno e a versão 0.2.0). Antes: 02/12/2026 (sub-plano 6b, tarefa 3: os indicadores de uma replicação medem só a janela depois do aquecimento, pela fotografia das estatísticas no corte). Antes: 02/12/2026 (sub-plano 6b, tarefa 2: a compilação aceita o regime estável, com o aquecimento em segundos inteiros, `MISSING_WARMUP` e `INVALID_WARMUP`). Antes: 01/12/2026 (sub-plano 6a concluído: a função pública `run` no modo turno, com N replicações, média e IC pela t, gargalo entre replicações, aviso da carga do gargalo, `PLANT_DEADLOCK`, versão do motor e resultado fixo). Antes: 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
+Atualizado em 15/12/2026 (sub-plano 9, tarefa 1: a medição dos tetos no Node e nos três navegadores, e os padrões que a tarefa 2 aplica). Antes: 15/12/2026 (sub-plano 8 concluído: a execução passo a passo `startStepRun`, com `step` e `advanceUntil`, sobre o laço da replicação dividido em início, avanço e fim; a versão continua 0.4.0). Antes: 14/12/2026 (sub-plano 7 concluído: o assistente de aquecimento `suggestWarmup`, com o MSER-5 sobre as pilotos 100 a 104, e o aviso do turno pela segunda metade, `LONG_TRANSIENT`, na versão 0.4.0). Antes: 09/12/2026 (sub-plano 6c concluído: o modo continuar, com o relógio absoluto, o estado salvo em todo resultado, a verificação, a restauração e a versão 0.3.0). Antes: 04/12/2026 (sub-plano 6b concluído: os testes do regime, os longos no CI noturno e a mutação). Antes: 03/12/2026 (sub-plano 6b, tarefa 6: as faixas da literatura no turno passam para z = 3,5 e 4). Antes: 03/12/2026 (sub-plano 6b, tarefa 5: as propriedades do corte e a LL.2 na janela). Antes: 03/12/2026 (sub-plano 6b, tarefa 4: o `run` no regime estável, com `warmupSec` no resultado, o aviso da carga do gargalo só no turno e a versão 0.2.0). Antes: 02/12/2026 (sub-plano 6b, tarefa 3: os indicadores de uma replicação medem só a janela depois do aquecimento, pela fotografia das estatísticas no corte). Antes: 02/12/2026 (sub-plano 6b, tarefa 2: a compilação aceita o regime estável, com o aquecimento em segundos inteiros, `MISSING_WARMUP` e `INVALID_WARMUP`). Antes: 01/12/2026 (sub-plano 6a concluído: a função pública `run` no modo turno, com N replicações, média e IC pela t, gargalo entre replicações, aviso da carga do gargalo, `PLANT_DEADLOCK`, versão do motor e resultado fixo). Antes: 30/11/2026 (sub-plano 5 concluído: falhas e reparos, defeitos, retrabalho e refugo, esteira, as três regras de roteamento, linha travada, OEE e gargalo; RN-SIM-015 a 020). Antes: 26/11/2026 (sub-plano 4: compilação da planta, lista de eventos, uma replicação no modo turno, indicadores e séries; [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) e RN-SIM-018).
 
 ## Estrutura
 
@@ -863,6 +863,50 @@ Só rodadas por arquivo (`pnpm exec stryker run libs/sim-engine/stryker.config.m
 
 - **Tarefa 1** (divisão do laço): `conveyors.ts` 96,15%, `summarize-replication.ts` 98,00% e `simulate-replication.ts` 92,59%. A primeira rodada achou a conta do corte repetida no `finishReplication`, que virou a função privada `cutSecOf`. Os 14 sobreviventes são os equivalentes da seção "Mutação (sub-plano 5)".
 - **Tarefa 2** (passo a passo): `step-run.ts` 94,74%, com os 2 sobreviventes nas mensagens do `Error` e do `RangeError`, equivalentes (os testes não leem mensagens); `advanceThrough` 100%; os 5 mutantes do `takeRecordedEvents` não compilam. Trocar `nextSec >= compiled.endSec` por `>` sobrevivia e caiu com o teste `UC-SIM-004: a step to an event at the end completes the replication without it`.
+
+## Tetos medidos (sub-plano 9)
+
+Os valores padrão dos tetos de segurança vêm de uma medição ([plano do sub-plano 9](../plans/2026-12-15-motor-tetos-e-fechamento.md), tarefa 1), porque não há literatura para eles (ADR-0011, "Em aberto"). Como rodar está no [workspace.md](workspace.md), "Medição dos tetos".
+
+**Onde:** 15/12/2026, um notebook com Intel Core i7-1355U (12 threads) e 7,6 GB de memória, Linux no WSL2 (kernel 6.18). Ambientes: Node 24.22.2 (V8 13.6), e Chromium 158, Firefox 159 e WebKit 27.2 do Playwright, sem interface. Um ambiente por vez; rodados lado a lado, eles se atrasam (fato: na primeira rodada, feita assim, o Node caiu de cerca de 15 mil para 9 mil passos/s na planta larga).
+
+**Plantas de referência** (`src/tests/helpers/`):
+- `demo`: a planta de exemplo do produto (12 elementos, ciclos fixos);
+- `wide` (`makeWidePlant(50)`): 50 linhas paralelas de 10 elementos, com chegadas e ciclos exponenciais, no teto de 500 elementos do esquema;
+- `chain` (`makeChainPlant(249)`): uma linha em série de 500 elementos, com um buffer de capacidade 1 antes de cada estação, travada por uma última estação de 600 s, que guarda uma peça por chegada na fila da fonte.
+
+**Passos por segundo** (eventos mais movimentos de peças, como o teto conta), na replicação 0 de um turno de 8 h, pela mediana de 3 rodadas depois de uma sem cronômetro. Os passos são os mesmos nos quatro ambientes: 8.454 na `demo`, 314.733 na `wide` e 250.168 na `chain`.
+
+| Ambiente | `demo` | `wide` | `chain` |
+| --- | --- | --- | --- |
+| Chromium 158 | 687 mil | 46 mil | 250 mil |
+| Firefox 159 | 169 mil | 26 mil | 180 mil |
+| WebKit 27.2 | 384 mil | 25 mil | 190 mil |
+| Node 24.22.2 | 427 mil | 20 mil | 128 mil |
+
+Estimativa: a mesma taxa varia até cerca de 60% entre rodadas iguais nesta máquina (a `demo` no Firefox deu 384 mil numa rodada e 169 mil na seguinte); a tabela é da última rodada, e a menor taxa, a do Node na `wide`, ficou entre 17,8 mil e 20 mil nas duas rodadas em série; a causa não foi isolada (palpite: o WSL e a frequência variável do processador). Os padrões usam a menor taxa, a do Node na `wide`.
+
+**A planta larga é a mais cara por passo,** cerca de 20 vezes a `demo` no Node. Fato, no código: a cada instante, o `moveParts` percorre todos os elementos da planta até uma passada não mover nada; com 50 linhas independentes e tempos exponenciais, quase todo evento cai num instante só seu. A `chain` não é a pior: a busca da trava só roda nos instantes em que uma estação termina, um reparo acaba, uma peça entra num buffer ou numa esteira parada, ou uma esteira para, e na linha travada isso só acontece na cascata depois que a última estação termina, a cada 600 s. A `chain` entra pelo que guarda: uma peça por chegada na fila da fonte, a pior planta para a memória.
+
+**Bytes do resultado em JSON** (iguais em todo ambiente), pelo pior das três plantas, a partir do `run` com 5 replicações de 1 h e de 8 h:
+
+| Medida | Bytes |
+| --- | --- |
+| Evento do log | 87 (`wide`) |
+| Peça guardada (estado final mais estado salvo) | 238 (`wide`) |
+| Fatia (uma replicação × um minuto, a série da execução incluída) | 178 (`wide`) |
+| Parte fixa de uma replicação, sem peças | 473.711 (`chain`; 11.339 na `demo`) |
+
+**Os padrões** (`DEFAULT_SIMULATION_LIMITS`, tarefa 2), arredondados para baixo a dois algarismos significativos, com 1 MB = 10⁶ bytes:
+- `eventCount` = **420.000**: o menor entre 30 s × 20.028 passos/s = 600.830 (tempo), 5 × 100 MB ÷ 87 B = 5,7 milhões (log da replicação animada) e 100 MB ÷ 238 B = 420.417 (peças guardadas, no pior caso de uma por evento). Quem decide é a memória das peças. A conta vale para uma chamada que parte do zero: no continuar, as peças restauradas do estado salvo chegaram em chamadas anteriores e não contam nos eventos desta, então uma linha que nunca esvazia, continuada k vezes, pode guardar até k × 420 mil peças, limitadas só pelas capacidades da planta (até 10.000 por fila ou buffer). Fica na pendência das plantas grandes, no roteiro;
+- `sliceCount` = **290.000**: (100 MB − 100 replicações × 473.711 B) ÷ 178 B = 296.387; por exemplo, 100 replicações de 48 h;
+- `elementCount` = 500 e `durationSec` = 2.592.000, os do esquema ([ADR-0016](../adr/0016-limites-do-esquema-no-motor.md)).
+
+**O que os padrões deixam rodar:** a `demo` gasta 8.454 passos por replicação de 8 h, então cabem cerca de 49 replicações de 8 h numa chamada. A `wide` gasta 314.733, e não cabe nem uma replicação e meia. Estimativa: uma planta de uns 50 elementos movimentados, com o cenário padrão de 30 replicações de 8 h, já passa do teto. Fica como pendência no [roteiro](../plans/2026-11-04-roteiro-motor.md), por decisão do usuário (15/12/2026): os tetos ficam os medidos, e resolver as plantas grandes pede puxar só os elementos afetados a cada instante e limitar as peças guardadas pela capacidade da planta, em vez de uma por evento.
+
+**Teste longo (tarefa 3):** o orçamento do Node é 30 s × 1,249 (o WebKit, o navegador mais lento na `wide`, sobre o Node) × 1,5 de folga = 56 s.
+
+**Normal truncada:** o peso de trocar os ciclos fixos da `demo` por normais truncadas (mesma média, desvio de 25% da média, limites em ± 2 desvios), por passo, em 72 h e pela mediana de 15 rodadas de cada, alternadas, foi +14% no Chromium, −14% no Firefox, +4% no Node e +1% no WebKit. Fica abaixo dos 20% em todos os ambientes, então, pela regra do plano, guardar Φ(a) e Φ(b) na compilação não ganha dono. Numa rodada anterior, sem alternar, deu de −24% a +26%: uma rodada inteira de um lado antes do outro pegava as variações da máquina.
 
 ## Casos de referência de `log` e `exp` (sub-plano 2)
 
