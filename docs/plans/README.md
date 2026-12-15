@@ -29,7 +29,7 @@ Atualizado em 15/12/2026.
 | [`run` no modo continuar (sub-plano 6c)](2026-12-04-motor-continuar.md) | Concluído (09/12/2026) | 04/12/2026 |
 | [Assistente de aquecimento (sub-plano 7)](2026-12-09-motor-assistente-de-aquecimento.md) | Concluído (14/12/2026) | 09/12/2026 |
 | [Execução passo a passo (sub-plano 8)](2026-12-14-motor-passo-a-passo.md) | Concluído (15/12/2026) | 14/12/2026 |
-| [Tetos medidos e fechamento (sub-plano 9)](2026-12-15-motor-tetos-e-fechamento.md) | Proposto | 15/12/2026 |
+| [Tetos medidos e fechamento (sub-plano 9)](2026-12-15-motor-tetos-e-fechamento.md) | Aprovado | 15/12/2026 |
 
 ## Medição do revisor
 
