@@ -173,6 +173,34 @@ export function advanceBefore(run: Run, untilSec: number): Deadlock | null {
 }
 
 /**
+ * Runs the instants of a replication up to `tSec`, inclusive: those
+ * `advanceBefore` would run, plus every pass at `tSec`, so nothing at `tSec`
+ * is left pending (UC-SIM-004).
+ *
+ * @param run - The replication; it changes.
+ * @param tSec - The last instant to run, in seconds, before the end.
+ * @returns Where and when the line deadlocked, or `null` when it did not
+ *   (RN-SIM-017).
+ * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` with `limit:
+ *   'eventCount'` when the replication would process more events and part
+ *   moves than the limit.
+ *
+ * @example
+ * const deadlock = advanceThrough(run, nextEventTimeSec(run.queue));
+ */
+export function advanceThrough(run: Run, tSec: number): Deadlock | null {
+  while (nextEventTimeSec(run.queue) <= tSec) {
+    const deadlock = processPass(run, nextEventTimeSec(run.queue));
+
+    if (deadlock !== null) {
+      return deadlock;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Ends a replication that reached its end: closes the WIP area at the end and
  * sums up the indicators of the window, the series, the final state and the
  * state saved for a continuation.

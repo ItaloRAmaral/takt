@@ -185,7 +185,11 @@ Nenhuma.
   - `libs/sim-engine/src/modes/step-run.ts` (`startStepRun`, `StepRun`, `StepRunOptions`, `StepSegment`);
   - `libs/sim-engine/src/modes/step-run.spec.ts`;
   - `libs/sim-engine/src/tests/helpers/advance-step-run.ts` (`advanceToEach`, `stepToEnd`) e o spec ao lado.
-- Modificar: `libs/sim-engine/src/index.ts` (exporta `startStepRun` e os tipos `StepRun`, `StepRunOptions`, `StepSegment`).
+- Criar também (diferença na execução): `libs/sim-engine/src/replication/run-state.spec.ts`.
+- Modificar:
+  - `libs/sim-engine/src/index.ts` (exporta `startStepRun` e os tipos `StepRun`, `StepRunOptions`, `StepSegment`);
+  - `libs/sim-engine/src/replication/simulate-replication.ts` (`advanceThrough`) e `run-state.ts` (`takeRecordedEvents`), vindos da tarefa 1;
+  - `libs/sim-engine/src/replication/replication-result.ts` (passo 0).
 
 **Interfaces:**
 - Consome: as da tarefa 1, e `compilePlant`.
@@ -193,25 +197,25 @@ Nenhuma.
 
 Testes, cada um vermelho antes do código (nomes em `step-run.spec.ts`, salvo indicação):
 
-- [ ] **Passo 0: JSDoc do `FinalState`** volta a dizer que ele também é o estado onde um trecho do passo a passo para (tirado na revisão da tarefa 1).
-- [ ] **Passo 1: início e identificação.**
+- [x] **Passo 0: JSDoc do `FinalState`** volta a dizer que ele também é o estado onde um trecho do passo a passo para (tirado na revisão da tarefa 1).
+- [x] **Passo 1: início e identificação.**
   - `UC-SIM-004: a step run starts at the start of its mode, with the engine version, the seed and the mode` (turno: `startSec` 0; continuar: o `endSec` do estado salvo).
   - `UC-SIM-004: a step run refuses what the run refuses` (`INVALID_WARMUP` num regime estável com aquecimento além da duração, como amostra: a compilação é a mesma `compilePlant` do `run`, já testada com os outros códigos).
-- [ ] **Passo 2: trechos da linha fixa** (valores na seção "Dados de teste").
+- [x] **Passo 2: trechos da linha fixa** (valores na seção "Dados de teste").
   - `UC-SIM-004: advancing to an event instant leaves its events for the next call`;
   - `UC-SIM-004: advancing returns the events of the segment and the state at its end`;
   - `UC-SIM-004: a step processes the next instant with events`;
   - `UC-SIM-004: advancing to the clock returns an empty segment`;
   - `UC-SIM-004: a step with no event before the end completes the replication`;
   - `RN-SIM-018: a step processes every pass of an instant` e `RN-SIM-018: advancing across an instant processes every pass of it` (ciclo de 0 s).
-- [ ] **Passo 3: igualdade com o `run`** (com `advanceToEach` e `stepToEnd`).
+- [x] **Passo 3: igualdade com o `run`** (com `advanceToEach` e `stepToEnd`).
   - `UC-SIM-004: segments of a shift give the log of the first replication of the run`;
   - `UC-SIM-004: steps of a shift give the log of the first replication of the run`;
   - `UC-SIM-004: steps and advances mixed give the log of the run`;
   - `UC-SIM-004: the last segment of a shift has the indicators, the series and the final state of the first replication of the run`;
   - `RN-SIM-008: a steady-state step run ends with the indicators of the window, stopped before and after the cut`;
   - `RN-SIM-007: a continue step run gives the events and the indicators of the continue run`.
-- [ ] **Passo 4: extensões.**
+- [x] **Passo 4: extensões.**
   - `UC-SIM-004: advancing to an instant before the clock is a defect` (`RangeError`, sem `code`);
   - `UC-SIM-004: advancing to NaN is a defect`;
   - `UC-SIM-004: a step run goes on after a call with an instant before the clock`;
@@ -222,10 +226,30 @@ Testes, cada um vermelho antes do código (nomes em `step-run.spec.ts`, salvo in
   - `UC-SIM-004: a step run past the event limit throws SIMULATION_LIMIT_EXCEEDED` (`details` `{ limit: 'eventCount', replication: 0 }`);
   - `UC-SIM-004: the event limit counts the events of every call` (o teto passa na segunda chamada, não na primeira);
   - `UC-SIM-004: a call after an error is a defect`.
-- [ ] **Passo 5: estado em t.**
+- [x] **Passo 5: estado em t.**
   - `UC-SIM-004: the state at an instant counts the remaining times from it` (estação ocupada; estação em reparo com uma `makeFailingStation` de tempos fixos; esteira com peça andando), valores calculados à mão no vermelho e mostrados ao usuário se diferirem.
-- [ ] **Passo 6: rodar.** `pnpm nx test sim-engine --coverage`, lint e typecheck · Esperado: PASSA, cobertura acima de 90%.
-- [ ] **Passo 7: mutação** de `step-run.ts` e dos arquivos da tarefa 1. Cada sobrevivente lido e registrado em "Diferenças na execução".
+- [x] **Passo 6: rodar.** `pnpm nx test sim-engine --coverage`, lint e typecheck · Esperado: PASSA, cobertura acima de 90%.
+- [x] **Passo 7: mutação** de `step-run.ts` e dos arquivos da tarefa 1. Cada sobrevivente lido e registrado em "Diferenças na execução".
+
+**Diferenças na execução (15/12/2026):**
+
+- **5 replicações** nos cenários de 1 h da `fullPlant`, em vez de 2: o esquema exige pelo menos 5 (`PLANT_LIMITS.minReplicationCount`). O passo a passo só roda a replicação 0, e o `run` de comparação roda as 5.
+- **`MISSING_WARMUP` no lugar de `INVALID_WARMUP`** no teste "refuses what the run refuses": o próprio esquema já recusa um aquecimento maior que a duração, e a planta nem chegava ao motor. Um regime estável sem aquecimento passa pelo esquema e é recusado pela `compilePlant`, com `INVALID_PLANT` e o problema `MISSING_WARMUP`.
+- **Testes que passaram antes do código próprio**, porque o código do passo anterior já entregava o comportamento:
+  - passo 3: os 6 de igualdade com o `run` (o miolo do `step()` e do `advanceUntil` veio no passo 2);
+  - passo 4: passar da duração (2b, os dois casos), a trava pelos dois caminhos e os dois do teto de eventos;
+  - passo 5: os dois do estado num instante, porque o `describeStateAt` veio da tarefa 1.
+  A mutação mostra que eles matam mutantes: o `step-run.ts` ficou só com as mensagens de erro.
+- **O passo 5 virou dois testes:** `the state at an instant counts the processing and the repair left from it` (estação em reparo, em 120 s) e `... the processing and the belt left from it` (estação ocupada e esteira, em 143 s). Todos os valores calculados à mão bateram com o motor.
+- **`takeRecordedEvents`:** o ramo "run sem log" foi escrito com o código, antes de ter teste, e a cobertura o mostrou descoberto. Ganhou o spec ao lado, `run-state.spec.ts`, com dois testes: `takes the events logged since the last call and empties the log` e `gives no events for a run that records no log`.
+- **Teste novo da mutação:** `UC-SIM-004: a step to an event at the end completes the replication without it`. Trocar `nextSec >= compiled.endSec` por `>` sobrevivia, e o mutante processaria um evento exatamente no fim, que o `run` não processa. O teste passou de cara e matou o mutante.
+- **Guardas:** o `StepRun` guarda o relógio e se ainda está aberto. Cada chamada confere se está aberto; o `advanceUntil` confere o argumento antes de mexer no estado; durante o processamento, o objeto fica fechado, e só reabre se o trecho for `'running'`. Assim, um erro no meio do instante (o teto) deixa o objeto fechado.
+- **Revisão de código (15/12/2026), três ajustes de JSDoc aplicados, sem mudança de comportamento:** os erros (`@throws`) do `startStepRun`, do `step` e do `advanceUntil`, como no `run`; o contrato no resumo do `startStepRun` (replicação 0, trechos que somam o log do `run`, trava num trecho) e em cada método (eventos em t ficam para a próxima chamada); a frase do `advanceThrough` reescrita.
+- **Verificação:** 732 testes passam; cobertura de 99,75% das linhas e 99,28% dos ramos no motor, com o `step-run.ts` em 100%; lint sem avisos; typecheck e Prettier passam.
+- **Mutação:**
+  - `step-run.ts`: 94,74%. Os 2 sobreviventes são as mensagens do `Error` e do `RangeError`, equivalentes (ADR-0013).
+  - `advanceThrough`: 100%.
+  - `takeRecordedEvents`: os 5 mutantes não compilam e são recusados pelo verificador de tipos.
 
 **Commit sugerido:** `feat(sim-engine): step a replication and advance it until an instant` · arquivos: os listados.
 

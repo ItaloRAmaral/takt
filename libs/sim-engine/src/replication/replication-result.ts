@@ -123,7 +123,8 @@ export interface FinalSource {
 
 /**
  * The line at an instant, in the order of the plant document and, within an
- * element, in queue order: at the end of a replication, its final state.
+ * element, in queue order: at the end of a replication, its final state; in
+ * a step run, the state where a segment stops.
  */
 export interface FinalState {
   /** The parts in the line. */

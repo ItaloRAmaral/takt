@@ -246,6 +246,19 @@ export function record(run: Run, event: LogEvent): void {
 }
 
 /**
+ * Takes the events logged since the last call, leaving the log empty.
+ *
+ * @param run - The replication; its log empties.
+ * @returns The events, in log order; none when the run records no log.
+ *
+ * @example
+ * const events = takeRecordedEvents(run);
+ */
+export function takeRecordedEvents(run: Run): LogEvent[] {
+  return run.log === null ? [] : run.log.splice(0);
+}
+
+/**
  * Changes the number of parts in the line, closing the WIP area of the
  * series up to `tSec`.
  *

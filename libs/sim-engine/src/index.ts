@@ -20,6 +20,8 @@ export type {
   SourceEstimates,
   StationEstimates,
 } from './modes/run-result.js';
+export { startStepRun } from './modes/step-run.js';
+export type { StepRun, StepRunOptions, StepSegment } from './modes/step-run.js';
 export { suggestWarmup } from './modes/suggest-warmup.js';
 export { SHIFT_WIP_DEFICIT_WARNING_RATIO } from './modes/transient-warning.js';
 export type { WarmupSuggestion } from './modes/warmup-suggestion.js';
