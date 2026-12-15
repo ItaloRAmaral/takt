@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Proposto |
+| Status | Aprovado (15/12/2026) |
 | Data | 14/12/2026 |
 | Pedido | "mergeado pode prosseguir" (14/12/2026), depois do PR #16, para a linha 8 do roteiro: "Início da execução passo a passo, `step` (próximo evento) e `advanceUntil(t)`, com os eventos do trecho e o estado em t (UC-SIM-004)", com as pendências do roteiro para o 8: "Em qual trecho entra um evento exatamente em t; campos do estado em t". Respostas do usuário: "1 A, 2 A, 3 A" |
 | Contexto | [UC-SIM-004](../product/use-cases/uc-sim-004-avancar-ate-instante.md); [UC-SIM-002](../product/use-cases/uc-sim-002-executar-simulacao.md) (passos 2, 3 e 6, extensão 4b); [RN-SIM-001, 002, 007, 008, 017 e 018](../product/rules/simulation.md); [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) (itens 3, 8 e 9); [ADR-0013](../adr/0013-erros-esperados.md); [ADR-0009](../adr/0009-estrategia-de-testes.md); [`sim-engine.md`](../architecture/sim-engine.md); [`code-style.md`](../architecture/code-style.md) seções 3, 7 e 10 |
@@ -37,6 +37,7 @@
 | --- | --- | --- |
 | Em qual trecho entra um evento exatamente em t | `advanceUntil(t)` processa os instantes antes de t; os eventos em t ficam para a próxima chamada (opção A). É como o `run` já trata o fim: um evento no instante final não é processado. Assim, `advanceUntil(duração)` dá o log do `run`, e trechos seguidos nunca repetem nem pulam evento | 14/12/2026 |
 | O que é um `step()` | Um instante inteiro: todos os eventos do próximo instante com eventos e, depois, os movimentos de peças desse instante (RN-SIM-018) (opção A). Parar no meio mostraria um estado que o modelo nunca tem, porque as peças só andam depois de todos os eventos do instante | 14/12/2026 |
+| Estado salvo no fim do passo a passo | Não entra: o trecho `'completed'` não traz o estado salvo, e a continuação sai do `run` | 15/12/2026 |
 | Linha travada no passo a passo | A chamada devolve os eventos até a trava, o estado no instante da trava, o instante e os elementos do ciclo, e a replicação termina sem lançar erro (opção A). Entra no UC-SIM-004 como extensão nova | 14/12/2026 |
 
 ## Decisões técnicas deste plano
@@ -269,4 +270,4 @@ Testes, cada um vermelho antes do código (nomes em `step-run.spec.ts`, salvo in
 | 12 | O desvio de estilo não citava um critério da seção 3 | plan-reviewer (sugestão) | Sim | Não é desvio: o item 9 do ADR-0011, aceito, pede a API com estado |
 | 13 | O teste da trava não dizia se usa `step()` ou `advanceUntil` | plan-reviewer (sugestão) | Sim | Os dois |
 | 14 | Um argumento errado não deveria inutilizar a execução, porque não muda o estado | plan-reviewer (suposição) | Sim | O `RangeError` sai antes de mexer no estado, e a execução continua; teste novo |
-| 15 | O trecho `'completed'` sem estado salvo impede continuar uma execução passo a passo | plan-reviewer (suposição) | Pergunta ao usuário | Recomendação: deixar de fora até alguém pedir |
+| 15 | O trecho `'completed'` sem estado salvo impede continuar uma execução passo a passo | plan-reviewer (suposição) | Sim, como pergunta | O usuário decidiu deixar sem estado salvo (15/12/2026) |
