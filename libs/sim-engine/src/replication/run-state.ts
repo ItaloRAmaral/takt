@@ -15,6 +15,7 @@ import {
 } from '../stats/time-weighted.js';
 import type { LogEvent, StationStatus } from './replication-result.js';
 import type { SavedStream } from './saved-state.js';
+import type { StatisticsSnapshot } from './statistics-snapshot.js';
 import { decideDestination } from './routing.js';
 
 /** A source of the run. */
@@ -206,6 +207,11 @@ export interface Run {
    * changes that can leave an element stuck (RN-SIM-017).
    */
   deadlockCheckDue: boolean;
+  /**
+   * The statistics just before the first instant at or after the cut, or
+   * `null` before it (RN-SIM-008).
+   */
+  snapshot: StatisticsSnapshot | null;
   /** The parts in the line. */
   readonly wip: TimeWeightedValue;
   /** The totals of each slice of 60 s. */
@@ -237,6 +243,19 @@ export interface Run {
  */
 export function record(run: Run, event: LogEvent): void {
   run.log?.push(event);
+}
+
+/**
+ * Takes the events logged since the last call, leaving the log empty.
+ *
+ * @param run - The replication; its log empties.
+ * @returns The events, in log order; none when the run records no log.
+ *
+ * @example
+ * const events = takeRecordedEvents(run);
+ */
+export function takeRecordedEvents(run: Run): LogEvent[] {
+  return run.log === null ? [] : run.log.splice(0);
 }
 
 /**

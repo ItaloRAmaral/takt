@@ -2,7 +2,7 @@
 
 > **Resumo.** Pesquisas na literatura que embasam decisões do Takt. Cada pesquisa tem um relatório (conclusões, com fato, estimativa e palpite separados) e as notas brutas por subtema. As referências usadas ficam também em [`../product/references.md`](../product/references.md).
 
-Atualizado em 10/12/2026.
+Atualizado em 15/12/2026.
 
 | Pesquisa | Pergunta | Data | Usada em |
 | --- | --- | --- | --- |
@@ -19,7 +19,8 @@ Atualizado em 10/12/2026.
 | [Corte do aquecimento e testes em regime](corte-do-aquecimento-e-testes-em-regime.md) | No regime estável, o que acontece no fim do aquecimento com lead time, médias no tempo, contadores e séries, e como fica a Lei de Little na janela? Como validar o aquecimento? Como desenhar os testes da literatura em regime na CI (variância, duração, aquecimento, tolerância, intermitência, custo)? | 02/12/2026 | Plano do sub-plano 6b, a escrever |
 | [Continuar do turno anterior](continuar-do-turno-anterior.md) | De que estado parte cada replicação do modo continuar, o que acontece com o gerador, o que o estado salvo guarda, como contar as peças herdadas, quando o estado deixa de servir para a planta e como testar o modo | 04/12/2026 | Sub-plano 6c do [roteiro do motor](../plans/2026-11-04-roteiro-motor.md) |
 | [Assistente de aquecimento e aviso do turno](assistente-de-aquecimento-e-aviso-do-turno.md) | As escolhas do sub-plano 7 (assistente de aquecimento `suggestWarmup`, MSER-5) e do PDR-0023 (aviso de transiente longo no turno) se sustentam na literatura e no motor? Inclui um debate de revisores com medições no motor | 10/12/2026 | [Assistente de aquecimento (sub-plano 7)](../plans/2026-12-09-motor-assistente-de-aquecimento.md); PDR a propor que substitui o PDR-0023 |
+| [Fronteira do passo a passo](fronteira-do-passo-a-passo.md) | A propriedade do passo a passo precisa de paradas tiradas do log para testar que os eventos em t ficam para a próxima chamada? Inclui um fórum de três debatedores e duas sondas no motor | 15/12/2026 | [Passo a passo (sub-plano 8)](../plans/2026-12-14-motor-passo-a-passo.md), revisão da tarefa 3 |
 
-Notas: [notes/aquecimento/](notes/aquecimento/), [notes/explicacao/](notes/explicacao/), [notes/front-end/](notes/front-end/), [notes/agentes-e-skills/](notes/agentes-e-skills/), [notes/estilo-de-codigo/](notes/estilo-de-codigo/), [notes/literatura-do-motor/](notes/literatura-do-motor/), [notes/modelo-de-fluxo/](notes/modelo-de-fluxo/), [notes/subplano-6/](notes/subplano-6/), [notes/regime-estavel/](notes/regime-estavel/), [notes/continuar/](notes/continuar/), [notes/assistente-de-aquecimento/](notes/assistente-de-aquecimento/).
+Notas: [notes/aquecimento/](notes/aquecimento/), [notes/explicacao/](notes/explicacao/), [notes/front-end/](notes/front-end/), [notes/agentes-e-skills/](notes/agentes-e-skills/), [notes/estilo-de-codigo/](notes/estilo-de-codigo/), [notes/literatura-do-motor/](notes/literatura-do-motor/), [notes/modelo-de-fluxo/](notes/modelo-de-fluxo/), [notes/subplano-6/](notes/subplano-6/), [notes/regime-estavel/](notes/regime-estavel/), [notes/continuar/](notes/continuar/), [notes/assistente-de-aquecimento/](notes/assistente-de-aquecimento/), [notes/passo-a-passo/](notes/passo-a-passo/).
 
 **Regra:** toda referência usada no produto, nos PDRs ou nos ADRs entra em [`../product/references.md`](../product/references.md).

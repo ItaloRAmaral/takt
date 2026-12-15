@@ -2,7 +2,7 @@
 
 > **Resumo.** O motor é determinístico com semente fixa, e a cena 3D só reproduz o que ele calculou. Os indicadores vêm de replicações, com média e intervalo de confiança. O roteamento entre elementos segue regras definidas pelo usuário.
 
-Atualizado em 10/12/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md), [PDR-0024](../../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md).
+Atualizado em 15/12/2026 · Origem: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md), [PDR-0024](../../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md).
 
 ### RN-SIM-001: Determinismo
 
@@ -173,8 +173,8 @@ Origem: [PDR-0022](../../pdr/0022-modelo-de-fluxo-da-planta.md). Base: [pesquisa
 
 ### RN-SIM-017: Linha travada
 
-- **Enunciado:** se peças bloqueadas passam a esperar umas pelas outras em ciclo, sem saída possível, a execução para. Um elemento está preso quando não tem vaga e a peça da frente está pronta para sair, mas nenhum destino possível dela tem vaga: a estação bloqueada, o buffer cheio, a esteira parada sem vaga. Uma máquina em reparo não conta como presa, porque volta a andar: a trava é detectada quando o reparo acaba. Os elementos que só esperam pelo ciclo, sem fazer parte dele, não aparecem no resultado. Todas as replicações rodam, para contar quantas travaram. O resultado informa quantas das N travaram, mostra os elementos do ciclo e o instante da primeira replicação que travou (a de menor número) e não mostra indicadores; nunca se faz a média só das replicações que não travaram.
-- **Origem:** PDR-0022; contagem e primeira replicação: decisão do fundador em 30/11/2026.
+- **Enunciado:** se peças bloqueadas passam a esperar umas pelas outras em ciclo, sem saída possível, a execução para. Um elemento está preso quando não tem vaga e a peça da frente está pronta para sair, mas nenhum destino possível dela tem vaga: a estação bloqueada, o buffer cheio, a esteira parada sem vaga. Uma máquina em reparo não conta como presa, porque volta a andar: a trava é detectada quando o reparo acaba. Os elementos que só esperam pelo ciclo, sem fazer parte dele, não aparecem no resultado. Todas as replicações rodam, para contar quantas travaram. O resultado informa quantas das N travaram, mostra os elementos do ciclo e o instante da primeira replicação que travou (a de menor número) e não mostra indicadores; nunca se faz a média só das replicações que não travaram. No passo a passo ([UC-SIM-004](../use-cases/uc-sim-004-avancar-ate-instante.md)), que roda só a replicação animada, a trava volta no trecho, com o instante e os elementos do ciclo, sem `PLANT_DEADLOCK`.
+- **Origem:** PDR-0022; contagem e primeira replicação: decisão do fundador em 30/11/2026; passo a passo: decisão do fundador em 14/12/2026.
 - **Exemplo:** "A linha travou em 2h13 na replicação 4: M1 e RW esperam uma pela outra (7 de 30 replicações)."
 - **Quando violada:** `PLANT_DEADLOCK`.
 

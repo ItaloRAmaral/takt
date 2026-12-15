@@ -2,7 +2,7 @@
 
 > **Resumo.** Termos do Takt em português, o equivalente em inglês (interface) e o nome usado no código. O código é sempre em inglês; esta tabela é a ponte e a fonte para a internacionalização.
 
-Atualizado em 10/12/2026.
+Atualizado em 15/12/2026.
 
 ## Produto e acesso
 
@@ -66,6 +66,8 @@ Atualizado em 10/12/2026.
 | Replicação piloto | Pilot replication | `pilotReplications` |
 | Corte (do aquecimento) | Cut | `cut` (`cutMin`) |
 | Sugestão de aquecimento | Warm-up suggestion | `WarmupSuggestion` |
+| Execução passo a passo | Step run | `StepRun` (`startStepRun`, `step`, `advanceUntil`) |
+| Trecho (do passo a passo) | Segment | `StepSegment` |
 | Módulo | Module | `module` (`production`, `inventory`, `planning`, `maintenance`, `quality`) |
 
 ## Indicadores

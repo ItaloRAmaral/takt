@@ -2,7 +2,7 @@
 
 > **Resumo.** Bibliografia que embasa o Takt e o que cada obra sustenta. A literatura valida a engenharia do motor e a didática; ela não valida a demanda.
 
-Atualizado em 10/12/2026.
+Atualizado em 15/12/2026.
 
 **Regra:** toda referência usada no produto, nos PDRs ou nos ADRs entra neste arquivo, com o que ela embasa. Pesquisas completas ficam em [`../research/`](../research/README.md).
 
@@ -212,6 +212,20 @@ Fonte: pesquisa [Assistente de aquecimento e aviso do turno](../research/assiste
 | Court, M. C.; Pittman, J. L.; Pham, H. T. L. "Should transient analysis be taught?". WSC 2005 ([PDF](https://www.informs-sim.org/wsc05papers/287.pdf)); Pham, H. T. L.; Pittman, J. L.; Court, M. C. "Why transient analysis can be de-emphasized in undergraduate simulation courses". WSC 2006 ([PDF](https://www.informs-sim.org/wsc06papers/292.pdf)), não aberto | Dificuldade dos alunos com sistemas não terminantes; ensino do transiente |
 | Kingman's formula. *Wikipedia* ([página](https://en.wikipedia.org/wiki/Kingman%27s_formula)) | Equação de Kingman (VUT): a fila depende da variabilidade combinada com a utilização, e o 0,85 sozinho não a vê |
 | Fórum FlexSim (Autodesk), ["How do I set a warmup period for my run?"](https://forums.autodesk.com/t5/flexsim-forum/how-do-i-set-a-warmup-period-for-my-run/m-p/13489336), só trecho de busca; slides de Bilkent, ["Output Data Analysis"](http://www.cs.bilkent.edu.tr/~cagatay/cs503/_M&S_05_Output_Data_Analysis.pdf), só trecho de busca | O aquecimento do FlexSim é só um campo que zera as estatísticas; reaproveitar as corridas do aquecimento quando possível |
+
+## Fronteira do passo a passo (sub-plano 8)
+
+Fonte: pesquisa [Fronteira do passo a passo](../research/fronteira-do-passo-a-passo.md) (15/12/2026), com o fórum em `docs/research/notes/passo-a-passo/`. Também usados nela e listados nas seções acima: fast-check e Stryker (versões em "Workspace e cadeia de suprimentos"). Lidas pelos debatedores do fórum (agentes), salvo o `chainUntil`, visto só num resultado de busca.
+
+| Fonte | O que embasa |
+| --- | --- |
+| SimPy. [Environments](https://simpy.readthedocs.io/en/latest/topical_guides/environments.html) e [`core.py`](https://gitlab.com/team-simpy/simpy/-/raw/master/src/simpy/core.py) (lidos em 15/12/2026) | `run(until=n)` não processa os eventos em n; o laço passo a passo é `while env.peek() < until: env.step()`; a mesma regra do `advanceUntil` |
+| Sargent, R. G. [Validation and Verification of Simulation Models](https://www.informs-sim.org/wsc04papers/004.pdf). WSC 2004 | Verificar o mecanismo de avanço do tempo, com rastros e checagens de consistência interna |
+| Hughes, J. [How to Specify It!](https://research.chalmers.se/publication/517894) TFP 2019 (DOI 10.1007/978-3-030-47147-7_4); números pelo resumo da [InfoQ](https://www.infoq.com/news/2020/02/property-based-testing-guide) | Propriedades de invariante deixam passar bugs que as baseadas em modelo pegam; argumento a favor do oráculo de partição, rejeitado no fórum |
+| fast-check. [Combinadores](https://fast-check.dev/docs/core-blocks/arbitraries/combiners/any/) (`chain`, aviso de encolhimento limitado), [`chainUntil`](https://fast-check.dev/docs/api/functions/chainUntil/) e [`statistics`](https://fast-check.dev/docs/api/functions/statistics/) | Arbitrários dependentes encolhem pior; conferir a distribuição gerada |
+| Stryker. [Mutadores suportados](https://stryker-mutator.io/docs/mutation-testing-elements/supported-mutators/) | O `<` trocado por `<=` é gerado; trocar `advanceBefore` por `advanceThrough` não é |
+| Jia, Y.; Harman, M. An Analysis and Survey of the Development of Mutation Testing. *IEEE TSE* 37(5):649–678, 2011 ([DOI](https://doi.org/10.1109/TSE.2010.62)), só a referência | Mutação como critério de adequação dos testes |
+| Löscher, A.; Sagonas, K. [Targeted property-based testing](https://researchr.org/publication/LoscherS17). ISSTA 2017 (DOI 10.1145/3092703.3092711), só a referência | Geração dirigida por busca, julgada desproporcional para o caso |
 
 ## Modelo de fluxo da planta (esquema v1)
 

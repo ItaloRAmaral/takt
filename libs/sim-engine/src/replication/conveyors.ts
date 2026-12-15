@@ -151,28 +151,31 @@ export function settleConveyors(run: Run, tSec: number): void {
 }
 
 /**
- * Describes a conveyor at the end of a replication.
+ * Describes a conveyor at an instant.
  *
- * @param run - The replication, at its end.
+ * @param run - The replication, at the instant.
  * @param conveyor - The conveyor.
+ * @param tSec - The instant, in seconds.
  * @returns Whether the belt moves, the belt each part still needs and the
  *   belt until the next entry.
  *
  * @example
- * const finalConveyor = describeConveyor(run, conveyor);
+ * const finalConveyor = describeConveyor(run, conveyor, run.plant.endSec);
  */
-export function describeConveyor(run: Run, conveyor: Conveyor): FinalConveyor {
-  const endSec = run.plant.endSec;
-
+export function describeConveyor(
+  run: Run,
+  conveyor: Conveyor,
+  tSec: number,
+): FinalConveyor {
   return {
     elementId: conveyor.id,
     running: itemAt(run.beltRunningByElement, conveyor.index),
     partRemainingSec: itemAt(run.partsByElement, conveyor.index).map((partId) =>
-      beltToEndSec(run, conveyor, partId, endSec),
+      beltToEndSec(run, conveyor, partId, tSec),
     ),
     nextEntryInSec: itemAt(run.entryOpenByElement, conveyor.index)
       ? 0
-      : beltToEntrySec(run, conveyor, endSec),
+      : beltToEntrySec(run, conveyor, tSec),
   };
 }
 

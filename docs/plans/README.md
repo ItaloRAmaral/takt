@@ -18,7 +18,7 @@ Atualizado em 10/12/2026.
 | Plano | Status | Data |
 | --- | --- | --- |
 | [Workspace Nx do marco 1](2026-11-03-workspace-nx.md) | Concluído (PR #1, 04/11/2026) | 03/11/2026 |
-| [Roteiro: esquema da planta e motor (marco 1)](2026-11-04-roteiro-motor.md) | Aprovado; sub-planos 1 a 5, 6a, 6b, 6c e 7 concluídos | 04/11/2026 |
+| [Roteiro: esquema da planta e motor (marco 1)](2026-11-04-roteiro-motor.md) | Aprovado; sub-planos 1 a 5, 6a, 6b, 6c, 7 e 8 concluídos | 04/11/2026 |
 | [Fundamentos do motor (sub-plano 1)](2026-11-04-motor-fundamentos.md) | Concluído (05/11/2026) | 04/11/2026 |
 | [Medição da D4 e `log`/`exp` do motor (sub-plano 2)](2026-11-18-motor-d4-log-exp.md) | Concluído (18/11/2026) | 18/11/2026 |
 | [Esquema da planta v1 (sub-plano 3)](2026-11-25-esquema-da-planta-v1.md) | Concluído (25/11/2026) | 25/11/2026 |
@@ -28,6 +28,7 @@ Atualizado em 10/12/2026.
 | [`run` no regime estável (sub-plano 6b)](2026-12-02-motor-regime-estavel.md) | Concluído (04/12/2026) | 02/12/2026 |
 | [`run` no modo continuar (sub-plano 6c)](2026-12-04-motor-continuar.md) | Concluído (09/12/2026) | 04/12/2026 |
 | [Assistente de aquecimento (sub-plano 7)](2026-12-09-motor-assistente-de-aquecimento.md) | Concluído (14/12/2026) | 09/12/2026 |
+| [Execução passo a passo (sub-plano 8)](2026-12-14-motor-passo-a-passo.md) | Concluído (15/12/2026) | 14/12/2026 |
 
 ## Medição do revisor
 
@@ -46,3 +47,4 @@ O revisor fica só se achar o que a autorrevisão não acha. Depois de cinco pla
 | [`run` no regime estável](2026-12-02-motor-regime-estavel.md) | 02/12/2026 | 2 e 5 (regras RN; determinismo do motor) | 7 | 2 / 9 | 1 |
 | [`run` no modo continuar](2026-12-04-motor-continuar.md) | 04/12/2026 | 2 e 5 (regras RN; determinismo do motor) | 9 | 4 / 6 | 0 |
 | [Assistente de aquecimento](2026-12-09-motor-assistente-de-aquecimento.md) | 09/12/2026 | 2 e 5 (regras RN; determinismo do motor) | 4 | 5 / 6 | 0 |
+| [Execução passo a passo](2026-12-14-motor-passo-a-passo.md) | 14/12/2026 | 2 e 5 (regras RN; determinismo do motor) | 3 | 4 / 6 | 0 |

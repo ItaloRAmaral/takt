@@ -18,15 +18,16 @@ import {
 } from './conveyors.js';
 import { countStuck, describeWaits, findDeadlockCycle } from './deadlock.js';
 import { acceptsHead, hasRoom, moveParts } from './move-parts.js';
-import type { ReplicationResult } from './replication-result.js';
+import type {
+  CompletedReplication,
+  Deadlock,
+  ReplicationResult,
+} from './replication-result.js';
 import { restoreRun } from './restore-run.js';
 import { UNDECIDED } from './routing.js';
 import type { RunOptions } from './run-options.js';
 import { saveReplication } from './save-replication.js';
-import {
-  takeStatisticsSnapshot,
-  type StatisticsSnapshot,
-} from './statistics-snapshot.js';
+import { takeStatisticsSnapshot } from './statistics-snapshot.js';
 import {
   changeWip,
   countStep,
@@ -42,7 +43,7 @@ import {
 } from './run-state.js';
 import { failStation, finishProcessing, repairStation } from './stations.js';
 import {
-  describeFinalState,
+  describeStateAt,
   summarizeIndicators,
 } from './summarize-replication.js';
 
@@ -92,6 +93,37 @@ export function simulateReplication(
   replication: number,
   options: RunOptions,
 ): ReplicationResult {
+  const run = startReplication(plant, replication, options);
+  const deadlock = advanceBefore(run, Infinity);
+
+  if (deadlock !== null) {
+    return { outcome: 'deadlocked', replication, deadlock, log: run.log };
+  }
+
+  return finishReplication(run);
+}
+
+/**
+ * Prepares a replication to run: empty, with the first arrival of each source
+ * and the first failure of each station that fails scheduled from 0; or, with
+ * a saved state (the continue mode), the saved replication with its number
+ * (RN-SIM-007).
+ *
+ * @param plant - The plant, from `compilePlant`.
+ * @param replication - The replication number, which picks the substream of
+ *   every stream.
+ * @param options - The run options: the event limit and whether to log.
+ * @returns The replication, at its start.
+ * @throws {RangeError} When `replication` is outside 0 to 2^51 − 1.
+ *
+ * @example
+ * const run = startReplication(compilePlant(plant, 'base', options), 0, options);
+ */
+export function startReplication(
+  plant: CompiledPlant,
+  replication: number,
+  options: RunOptions,
+): Run {
   const run = createRun(plant, replication, options);
 
   if (plant.savedState === null) {
@@ -104,54 +136,130 @@ export function simulateReplication(
     restoreRun(run, itemAt(plant.savedState.replications, replication));
   }
 
-  let snapshot: StatisticsSnapshot | null = null;
+  return run;
+}
 
-  const cutSec = plant.startSec + plant.warmupSec;
+/**
+ * Runs every instant of a replication before `untilSec`, or before the end
+ * when that comes first: the events of the instant, then the pulls, the lost
+ * arrivals and the conveyors, as `simulateReplication` describes. An instant
+ * may take more than one pass, when a pass schedules an event at the same
+ * instant (a zero cycle or repair). Before the first instant at or after the
+ * cut, it takes the snapshot of the statistics (RN-SIM-008).
+ *
+ * @param run - The replication; it changes.
+ * @param untilSec - The instant to stop before, in seconds.
+ * @returns Where and when the line deadlocked, or `null` when it did not
+ *   (RN-SIM-017).
+ * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` with `limit:
+ *   'eventCount'` when the replication would process more events and part
+ *   moves than the limit.
+ *
+ * @example
+ * const deadlock = advanceBefore(run, Infinity);
+ */
+export function advanceBefore(run: Run, untilSec: number): Deadlock | null {
+  const stopSec = Math.min(untilSec, run.plant.endSec);
 
-  while (nextEventTimeSec(run.queue) < plant.endSec) {
-    const tSec = nextEventTimeSec(run.queue);
+  while (nextEventTimeSec(run.queue) < stopSec) {
+    const deadlock = processPass(run, nextEventTimeSec(run.queue));
 
-    if (snapshot === null && tSec >= cutSec) {
-      snapshot = takeStatisticsSnapshot(run, cutSec);
-    }
-
-    while (nextEventTimeSec(run.queue) === tSec) {
-      countStep(run);
-      handleEvent(run, takeNextSlot(run.queue), tSec);
-    }
-
-    moveParts(run, tSec);
-    loseOverflows(run, tSec);
-    settleConveyors(run, tSec);
-
-    const cycle = findDeadlock(run);
-
-    if (cycle.length > 0) {
-      return {
-        outcome: 'deadlocked',
-        replication,
-        deadlock: {
-          tSec,
-          elementIds: cycle.map((index) => itemAt(plant.elements, index).id),
-        },
-        log: run.log,
-      };
+    if (deadlock !== null) {
+      return deadlock;
     }
   }
+
+  return null;
+}
+
+/**
+ * Runs the instants of a replication up to `tSec`, inclusive: those
+ * `advanceBefore` would run, plus every pass at `tSec`, so nothing at `tSec`
+ * is left pending (UC-SIM-004).
+ *
+ * @param run - The replication; it changes.
+ * @param tSec - The last instant to run, in seconds, before the end.
+ * @returns Where and when the line deadlocked, or `null` when it did not
+ *   (RN-SIM-017).
+ * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` with `limit:
+ *   'eventCount'` when the replication would process more events and part
+ *   moves than the limit.
+ *
+ * @example
+ * const deadlock = advanceThrough(run, nextEventTimeSec(run.queue));
+ */
+export function advanceThrough(run: Run, tSec: number): Deadlock | null {
+  while (nextEventTimeSec(run.queue) <= tSec) {
+    const deadlock = processPass(run, nextEventTimeSec(run.queue));
+
+    if (deadlock !== null) {
+      return deadlock;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Ends a replication that reached its end: closes the WIP area at the end and
+ * sums up the indicators of the window, the series, the final state and the
+ * state saved for a continuation.
+ *
+ * @param run - The replication, at its end.
+ * @returns The completed replication.
+ *
+ * @example
+ * const completed = finishReplication(run);
+ */
+export function finishReplication(run: Run): CompletedReplication {
+  const { plant } = run;
 
   addWipArea(run.series, run.wip.sinceSec, plant.endSec, run.wip.value);
 
   return {
     outcome: 'completed',
-    replication,
+    replication: run.replication,
     indicators: summarizeIndicators(
       run,
-      snapshot ?? takeStatisticsSnapshot(run, cutSec),
+      run.snapshot ?? takeStatisticsSnapshot(run, cutSecOf(plant)),
     ),
     series: summarizeSeries(run.series),
-    finalState: describeFinalState(run),
+    finalState: describeStateAt(run, plant.endSec),
     log: run.log,
     saved: saveReplication(run),
+  };
+}
+
+function cutSecOf(plant: CompiledPlant): number {
+  return plant.startSec + plant.warmupSec;
+}
+
+function processPass(run: Run, tSec: number): Deadlock | null {
+  const { plant } = run;
+  const cutSec = cutSecOf(plant);
+
+  if (run.snapshot === null && tSec >= cutSec) {
+    run.snapshot = takeStatisticsSnapshot(run, cutSec);
+  }
+
+  while (nextEventTimeSec(run.queue) === tSec) {
+    countStep(run);
+    handleEvent(run, takeNextSlot(run.queue), tSec);
+  }
+
+  moveParts(run, tSec);
+  loseOverflows(run, tSec);
+  settleConveyors(run, tSec);
+
+  const cycle = findDeadlock(run);
+
+  if (cycle.length === 0) {
+    return null;
+  }
+
+  return {
+    tSec,
+    elementIds: cycle.map((index) => itemAt(plant.elements, index).id),
   };
 }
 
@@ -224,6 +332,7 @@ function createRun(
     stepLimit: options.limits.eventCount,
     replication,
     deadlockCheckDue: false,
+    snapshot: null,
     wip: createTimeWeightedValue(0),
     series: createSeries(plant.startSec, plant.endSec),
     arrivalCountByElement: plant.elements.map(() => 0),
