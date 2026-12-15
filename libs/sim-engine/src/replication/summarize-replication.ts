@@ -18,17 +18,19 @@ import {
 import type { StatisticsSnapshot } from './statistics-snapshot.js';
 
 /**
- * Describes the line at the end of a replication: the parts still inside,
- * each station's state, processing left, repair left and next failure, each
- * conveyor's belt, and each source's next arrival.
+ * Describes the line at an instant: the parts inside, each station's state,
+ * processing left, repair left and next failure, each conveyor's belt, and
+ * each source's next arrival. At the end of a replication, it is the final
+ * state.
  *
- * @param run - The replication, at its end.
- * @returns The final state, in the order of the plant document.
+ * @param run - The replication, at the instant.
+ * @param tSec - The instant, in seconds, from which the times left count.
+ * @returns The state, in the order of the plant document.
  *
  * @example
- * const finalState = describeFinalState(run);
+ * const finalState = describeStateAt(run, run.plant.endSec);
  */
-export function describeFinalState(run: Run): FinalState {
+export function describeStateAt(run: Run, tSec: number): FinalState {
   const { plant, queue } = run;
 
   return {
@@ -47,10 +49,10 @@ export function describeFinalState(run: Run): FinalState {
       return {
         elementId: station.id,
         status,
-        remainingSec: remainingSecOf(run, station, status),
+        remainingSec: remainingSecOf(run, station, status, tSec),
         repairRemainingSec: down
           ? slotTimeSec(queue, itemAt(run.repairSlotByElement, station.index)) -
-            plant.endSec
+            tSec
           : null,
         nextFailureSec:
           station.failure === null || down
@@ -61,7 +63,9 @@ export function describeFinalState(run: Run): FinalState {
               ),
       };
     }),
-    conveyors: run.conveyors.map((conveyor) => describeConveyor(run, conveyor)),
+    conveyors: run.conveyors.map((conveyor) =>
+      describeConveyor(run, conveyor, tSec),
+    ),
     sources: run.sources.map((source) => ({
       elementId: source.id,
       nextArrivalSec: slotTimeSec(
@@ -197,11 +201,11 @@ function remainingSecOf(
   run: Run,
   station: Station,
   status: StationStatus,
+  tSec: number,
 ): number | null {
   if (status === 'busy') {
     return (
-      slotTimeSec(run.queue, itemAt(run.slotByElement, station.index)) -
-      run.plant.endSec
+      slotTimeSec(run.queue, itemAt(run.slotByElement, station.index)) - tSec
     );
   }
 

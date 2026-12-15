@@ -66,7 +66,7 @@ export type LogEvent =
  */
 export type StationStatus = 'busy' | 'blocked' | 'starved' | 'down';
 
-/** A part still in the line at the end of the replication. */
+/** A part in the line at the instant described. */
 export interface PartInLine {
   /** The part number. */
   readonly partId: number;
@@ -78,7 +78,7 @@ export interface PartInLine {
   readonly reworkCount: number;
 }
 
-/** A station at the end of the replication. */
+/** A station at the instant described. */
 export interface FinalStation {
   /** The station id. */
   readonly elementId: string;
@@ -92,13 +92,13 @@ export interface FinalStation {
   /** How long the repair still takes, in seconds; `null` unless down. */
   readonly repairRemainingSec: number | null;
   /**
-   * When the next failure happens, in seconds, at or after the end; `null`
+   * When the next failure happens, in seconds, at or after the instant; `null`
    * for a station without failures or under repair.
    */
   readonly nextFailureSec: number | null;
 }
 
-/** A conveyor at the end of the replication (RN-SIM-016). */
+/** A conveyor at the instant described (RN-SIM-016). */
 export interface FinalConveyor {
   /** The conveyor id. */
   readonly elementId: string;
@@ -113,20 +113,20 @@ export interface FinalConveyor {
   readonly nextEntryInSec: number;
 }
 
-/** A source at the end of the replication. */
+/** A source at the instant described. */
 export interface FinalSource {
   /** The source id. */
   readonly elementId: string;
-  /** When its next part arrives, in seconds, at or after the end. */
+  /** When its next part arrives, in seconds, at or after the instant. */
   readonly nextArrivalSec: number;
 }
 
 /**
- * The line at the end of the replication, in the order of the plant
- * document and, within an element, in queue order.
+ * The line at an instant, in the order of the plant document and, within an
+ * element, in queue order: at the end of a replication, its final state.
  */
 export interface FinalState {
-  /** The parts still in the line. */
+  /** The parts in the line. */
   readonly parts: readonly PartInLine[];
   /** Every station. */
   readonly stations: readonly FinalStation[];

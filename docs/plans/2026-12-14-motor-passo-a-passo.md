@@ -159,12 +159,20 @@ Nenhuma.
   - `describeStateAt(run: Run, tSec: number): FinalState`;
   - `takeRecordedEvents(run: Run): LogEvent[]`.
 
-- [ ] **Passo 1: confirmar a base verde.** `pnpm nx test sim-engine` · Esperado: PASSA (697 testes).
-- [ ] **Passo 2: dividir o laço.** Refatoração sem comportamento novo, então não há teste vermelho: a prova é a suíte inteira e o resultado fixo 0.4.0 continuarem passando. O `simulateReplication` mantém a assinatura e o JSDoc.
-- [ ] **Passo 3: estado num instante.** `describeStateAt` e `describeConveyor` com `tSec`; o `finishReplication` passa `plant.endSec`. O JSDoc dos tipos listados em "Estado em t".
-- [ ] **Passo 3a: `advanceThrough` e `takeRecordedEvents`.** Sem chamador no `run`; os testes deles são os da tarefa 2, pela API pública, e a mutação da tarefa 2 os cobre.
-- [ ] **Passo 4: rodar.** `pnpm nx test sim-engine`, `pnpm nx lint sim-engine` e `pnpm nx typecheck sim-engine` · Esperado: PASSA, com a mesma contagem de testes e o resultado fixo da 0.4.0.
-- [ ] **Passo 5: mutação** de `simulate-replication.ts`, `summarize-replication.ts` e `conveyors.ts`. Os sobreviventes novos nas funções divididas que só a tarefa 2 mata ficam anotados e são conferidos na mutação da tarefa 2.
+- [x] **Passo 1: confirmar a base verde.** `pnpm nx test sim-engine` · Esperado: PASSA (697 testes).
+- [x] **Passo 2: dividir o laço.** Refatoração sem comportamento novo, então não há teste vermelho: a prova é a suíte inteira e o resultado fixo 0.4.0 continuarem passando. O `simulateReplication` mantém a assinatura e o JSDoc.
+- [x] **Passo 3: estado num instante.** `describeStateAt` e `describeConveyor` com `tSec`; o `finishReplication` passa `plant.endSec`. O JSDoc dos tipos listados em "Estado em t".
+- [x] **Passo 3a: `advanceThrough` e `takeRecordedEvents`.** Movido para a tarefa 2 (ver "Diferenças na execução").
+- [x] **Passo 4: rodar.** `pnpm nx test sim-engine`, `pnpm nx lint sim-engine` e `pnpm nx typecheck sim-engine` · Esperado: PASSA, com a mesma contagem de testes e o resultado fixo da 0.4.0.
+- [x] **Passo 5: mutação** de `simulate-replication.ts`, `summarize-replication.ts` e `conveyors.ts`. Os sobreviventes novos nas funções divididas que só a tarefa 2 mata ficam anotados e são conferidos na mutação da tarefa 2.
+
+**Diferenças na execução (15/12/2026):**
+
+- **`advanceThrough` e `takeRecordedEvents` foram para a tarefa 2.** São comportamento novo sem chamador no `run`; escritos aqui, nasceriam sem teste vermelho. Na tarefa 2, os testes do passo a passo os pedem primeiro (TDD). A tarefa 1 ficou só com a refatoração: `startReplication`, `advanceBefore`, `finishReplication`, `describeStateAt` e o campo `snapshot` do `Run`.
+- **`cutSecOf(plant)`**, função privada nova: a primeira mutação achou que a conta do corte, `startSec + warmupSec`, ficou repetida no `finishReplication`, no caminho em que nenhum evento chega ao corte, e trocar `+` por `-` ali sobrevivia. Antes da divisão, as duas leituras usavam a mesma variável. Com a função, a conta fica num lugar só.
+- **Verificação:** os 697 testes passam, com o resultado fixo da 0.4.0 sem entrada nova; lint sem avisos; typecheck passa.
+- **Revisão de código (15/12/2026), um ajuste aplicado:** o JSDoc do `FinalState` deixou de citar o passo a passo, que só existe na tarefa 2; a tarefa 2 devolve a menção junto com o `startStepRun`.
+- **Mutação:** `conveyors.ts` 96,15% e `summarize-replication.ts` 98,00% (primeira rodada); `simulate-replication.ts` 92,59% (segunda rodada, depois do `cutSecOf`). Os 14 sobreviventes são os equivalentes já registrados no sub-plano 5 (`sim-engine.md`, "Mutação (sub-plano 5)"): o `deadlockCheckDue` e a contagem prévia, as posições −1 do `indexSlots`, o `true && holdsPartInProcess` do estado, o `defective` verdadeiro na decisão da esteira, o sinal da trava na entrada em correia parada e o espaço reagendado com a entrada aberta.
 
 **Commit sugerido:** `refactor(sim-engine): split the replication loop into start, advance and finish` · arquivos: os listados.
 
@@ -185,6 +193,7 @@ Nenhuma.
 
 Testes, cada um vermelho antes do código (nomes em `step-run.spec.ts`, salvo indicação):
 
+- [ ] **Passo 0: JSDoc do `FinalState`** volta a dizer que ele também é o estado onde um trecho do passo a passo para (tirado na revisão da tarefa 1).
 - [ ] **Passo 1: início e identificação.**
   - `UC-SIM-004: a step run starts at the start of its mode, with the engine version, the seed and the mode` (turno: `startSec` 0; continuar: o `endSec` do estado salvo).
   - `UC-SIM-004: a step run refuses what the run refuses` (`INVALID_WARMUP` num regime estável com aquecimento além da duração, como amostra: a compilação é a mesma `compilePlant` do `run`, já testada com os outros códigos).
