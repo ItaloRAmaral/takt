@@ -2,6 +2,8 @@ import type { Plant } from '@takt/plant-schema';
 import fc from 'fast-check';
 import { compilePlant } from '../model/compile-plant.js';
 import { run } from '../modes/run.js';
+import { startStepRun } from '../modes/step-run.js';
+import { advanceToEach } from '../tests/helpers/advance-step-run.js';
 import {
   ARBITRARY_LINE_SINK_ID,
   ARBITRARY_PLANT_EXIT_IDS,
@@ -111,6 +113,16 @@ function withContinuation(plant: Plant): Plant {
     ],
   });
 }
+
+const stopInstantsSec = fc
+  .array(
+    fc.oneof(
+      fc.integer({ min: 0, max: 3599 }),
+      fc.double({ min: 0, max: 3600, maxExcluded: true, noNaN: true }),
+    ),
+    { maxLength: 5 },
+  )
+  .map((instantsSec) => [...instantsSec].sort((a, b) => a - b));
 
 describe('replication properties', { timeout: 30_000 }, () => {
   it('arrivals = lost + exits + parts left inside, for any line', () => {
@@ -383,6 +395,32 @@ describe('replication properties', { timeout: 30_000 }, () => {
         );
       }),
       { seed: 42, numRuns: 50 },
+    );
+  });
+
+  it('UC-SIM-004: advancing any plant in segments gives the events and the indicators of the run', () => {
+    const cases = fc.tuple(arbitraryPlant(), stopInstantsSec);
+
+    fc.assert(
+      fc.property(cases, ([plant, instantsSec]) => {
+        const replication = requireCompleted(
+          simulateReplication(compilePlant(plant, 'base', logged), 0, logged),
+        );
+
+        const segments = advanceToEach(
+          startStepRun(plant, 'base', { limits: testLimits }),
+          [...instantsSec, 3600],
+        );
+
+        expect(segments.flatMap(({ events }) => events)).toEqual(
+          replication.log,
+        );
+        expect(segments.at(-1)).toMatchObject({
+          outcome: 'completed',
+          indicators: replication.indicators,
+        });
+      }),
+      { seed: 42, numRuns: 100 },
     );
   });
 });

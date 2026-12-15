@@ -119,7 +119,7 @@ Detalhe: [milestones.md](product/milestones.md).
 | [pdr/](pdr/README.md) | Decisões de produto (PDR) e regras reservadas | Criado (24 PDRs) |
 | [adr/](adr/README.md) | Decisões de arquitetura (ADR) | Em andamento (15 ADRs) |
 | [architecture/](architecture/README.md) | Como o sistema funciona hoje (documentos vivos) e o guia de estilo de código | Em andamento (`code-style`, `takt-core-api`) |
-| [research/](research/README.md) | Pesquisas na literatura (relatórios e notas) | 4 pesquisas |
+| [research/](research/README.md) | Pesquisas na literatura (relatórios e notas) | Em andamento (lista no índice) |
 | [archive/](archive/) | Relatório inicial, fonte para os documentos acima | Arquivado |
 
 **Convenções:** cada documento abre com um resumo de 3 a 5 linhas e a data de atualização; um tema por arquivo, até cerca de 300 linhas; uma única fonte de verdade (este arquivo resume e aponta). Os IDs de regras e casos de uso aparecem nos nomes dos testes. PDRs e ADRs aceitos não são editados: uma mudança vira um registro novo.

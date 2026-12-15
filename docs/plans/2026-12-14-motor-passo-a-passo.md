@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Aprovado (15/12/2026) |
+| Status | Concluído (15/12/2026) |
 | Data | 14/12/2026 |
 | Pedido | "mergeado pode prosseguir" (14/12/2026), depois do PR #16, para a linha 8 do roteiro: "Início da execução passo a passo, `step` (próximo evento) e `advanceUntil(t)`, com os eventos do trecho e o estado em t (UC-SIM-004)", com as pendências do roteiro para o 8: "Em qual trecho entra um evento exatamente em t; campos do estado em t". Respostas do usuário: "1 A, 2 A, 3 A" |
 | Contexto | [UC-SIM-004](../product/use-cases/uc-sim-004-avancar-ate-instante.md); [UC-SIM-002](../product/use-cases/uc-sim-002-executar-simulacao.md) (passos 2, 3 e 6, extensão 4b); [RN-SIM-001, 002, 007, 008, 017 e 018](../product/rules/simulation.md); [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) (itens 3, 8 e 9); [ADR-0013](../adr/0013-erros-esperados.md); [ADR-0009](../adr/0009-estrategia-de-testes.md); [`sim-engine.md`](../architecture/sim-engine.md); [`code-style.md`](../architecture/code-style.md) seções 3, 7 e 10 |
@@ -268,18 +268,31 @@ Testes, cada um vermelho antes do código (nomes em `step-run.spec.ts`, salvo in
   - `docs/plans/README.md`;
   - este plano.
 
-- [ ] **Passo 1: propriedade.** `UC-SIM-004: advancing any plant in segments gives the events and the indicators of the run` (`arbitraryPlant`, `seed: 42`, `numRuns: 100`): instantes de parada sorteados e ordenados; a concatenação dos eventos é o log de `simulateReplication(compilePlant(...), 0, logged)`, como nas propriedades existentes (o `run` rodaria as 30 replicações do `makeScenario`), e o último trecho é `{ outcome: 'completed' }` com os indicadores dela, sem condição (o `arbitraryPlant` nunca trava). Medir o tempo da propriedade e registrar.
-- [ ] **Passo 2: UC-SIM-004.**
+- [x] **Passo 1: propriedade.** `UC-SIM-004: advancing any plant in segments gives the events and the indicators of the run` (`arbitraryPlant`, `seed: 42`, `numRuns: 100`): instantes de parada sorteados e ordenados; a concatenação dos eventos é o log de `simulateReplication(compilePlant(...), 0, logged)`, como nas propriedades existentes (o `run` rodaria as 30 replicações do `makeScenario`), e o último trecho é `{ outcome: 'completed' }` com os indicadores dela, sem condição (o `arbitraryPlant` nunca trava). Medir o tempo da propriedade e registrar.
+- [x] **Passo 2: UC-SIM-004.**
   - Passo 2: "até um instante t (ou o próximo instante com eventos)".
   - Passo 3: "todos os eventos **antes de** t; os eventos exatamente em t ficam para o pedido seguinte".
   - Passo 4: o estado em t inclui esteiras e fontes.
   - Extensão nova **4a**: "Peças passam a esperar umas pelas outras em ciclo (RN-SIM-017): o motor devolve os eventos até a trava, o estado naquele instante e os elementos do ciclo, e a replicação termina sem erro."
   - Extensão nova **2c**: "Uma chamada depois do fim, da trava ou de um erro é defeito de quem chama: erro sem código."
   - A data no topo.
-- [ ] **Passo 2a: RN-SIM-017.** Depois de "Todas as replicações rodam, para contar quantas travaram.": "No passo a passo, que roda só a replicação animada, a trava volta no trecho, com o instante e os elementos do ciclo, sem `PLANT_DEADLOCK` (decisão de 14/12/2026)." Data no topo.
-- [ ] **Passo 3: `sim-engine.md`.** Data; tabela de estrutura (`step-run.ts`, os auxiliares novos); API pública; seções novas "Passo a passo (sub-plano 8)" e "Testes do sub-plano 8"; a divisão do laço na seção do `run`; "Mutação (sub-plano 8)" com as rodadas por arquivo.
-- [ ] **Passo 4: verificação final.** `pnpm nx run-many -t lint typecheck test` e `pnpm exec prettier --check .` · Esperado: PASSA, sem avisos. Ler a saída inteira do lint.
-- [ ] **Passo 5: fechar.** Status "Concluído (data)" neste plano, na linha 8 do roteiro e no índice; no índice, "sub-planos 1 a 5, 6a, 6b, 6c, 7 e 8 concluídos".
+- [x] **Passo 2a: RN-SIM-017.** Depois de "Todas as replicações rodam, para contar quantas travaram.": "No passo a passo, que roda só a replicação animada, a trava volta no trecho, com o instante e os elementos do ciclo, sem `PLANT_DEADLOCK` (decisão de 14/12/2026)." Data no topo.
+- [x] **Passo 3: `sim-engine.md`.** Data; tabela de estrutura (`step-run.ts`, os auxiliares novos); API pública; seções novas "Passo a passo (sub-plano 8)" e "Testes do sub-plano 8"; a divisão do laço na seção do `run`; "Mutação (sub-plano 8)" com as rodadas por arquivo.
+- [x] **Passo 4: verificação final.** `pnpm nx run-many -t lint typecheck test` e `pnpm exec prettier --check .` · Esperado: PASSA, sem avisos. Ler a saída inteira do lint.
+- [x] **Passo 5: fechar.** Status "Concluído (data)" neste plano, na linha 8 do roteiro e no índice; no índice, "sub-planos 1 a 5, 6a, 6b, 6c, 7 e 8 concluídos".
+
+**Diferenças na execução (15/12/2026):**
+
+- **Propriedade:** a primeira rodada falhou porque uma parada sorteada caiu exatamente em 3600 s, o fim; a parada final em 3600 s virava uma chamada depois do fim, que é defeito de quem chama, como projetado. Era o dado do teste, não o motor: as paradas passaram a ser sorteadas em [0, 3600 s) (`maxExcluded: true`), e a propriedade passou. Ela leva 1,2 s rodando sozinha, sem cobertura.
+- **UC-SIM-004:** a extensão da trava ficou como **3b**, ao lado da 3a (o teto), porque as duas acontecem no passo 3, e não 4a; a extensão 2c entrou como planejado; as regras do caso de uso ganharam a RN-SIM-017 e a RN-SIM-018, e o link para este plano.
+- **RN-SIM-017:** a frase entrou sem "(decisão de 14/12/2026)", que foi para o campo Origem.
+- **Glossário:** "Execução passo a passo" (`StepRun`) e "Trecho" (`StepSegment`) faltavam e entraram.
+- **Revisão de código (15/12/2026), três ajustes aplicados:**
+  - as paradas da propriedade passaram a ser inteiras ou não (`fc.oneof`), para cair às vezes num instante com eventos e exercitar "os eventos em t ficam para a próxima chamada"; uma sonda temporária, já apagada, contou 2 dos 100 casos com uma parada num instante com eventos;
+  - a frase do passo a passo foi para o fim do enunciado da RN-SIM-017, porque, no meio, a frase seguinte, sobre as N replicações, parecia falar do passo a passo;
+  - o passo 3 do UC-SIM-004 passou a dizer que os eventos exatamente no fim nunca são processados, em vez de compará-los aos eventos em t.
+- **Fórum sobre a propriedade (15/12/2026):** tirar as paradas do log com `chain` não mudaria nada, porque a propriedade compara a concatenação, igual para qualquer divisão dos trechos; a fronteira já está guardada pelo teste dos 60 s. A propriedade fica como está, com os gatilhos para reabrir na pesquisa [Fronteira do passo a passo](../research/fronteira-do-passo-a-passo.md). Arquivos a mais na tarefa: a pesquisa, as notas do fórum (`docs/research/notes/passo-a-passo/forum.md`), o índice de pesquisas (`docs/research/README.md`) e `docs/product/references.md`.
+- **Verificação:** 733 testes no motor e 259 no esquema passam; lint sem avisos nos dois projetos (saída inteira lida); typecheck e Prettier passam.
 
 **Commit sugerido:** `docs: close sub-plan 8` · arquivos: os listados.
 
