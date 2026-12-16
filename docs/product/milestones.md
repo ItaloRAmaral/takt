@@ -15,7 +15,7 @@ Atualizado em 16/12/2026 · Decisões: [PDR-0015](../pdr/0015-marcos-mostraveis.
 | # | Entrega | Mostrável | Status |
 | --- | --- | --- | --- |
 | 1 | Esquema da planta + motor + testes contra a literatura | Post técnico: "o motor reproduz Factory Physics e M/M/1" | Concluído (16/12/2026); [revisão](#revisão-do-marco-1) |
-| 2 | Cena 3D reproduzindo uma planta pronta (play, pause, velocidade) | Vídeo: a fábrica viva e o gargalo destacado | Em andamento: casos de uso escritos; tempo-alvo de 4 a 5 semanas |
+| 2 | Cena 3D reproduzindo uma planta pronta (play, pause, velocidade) | Vídeo: a fábrica viva e o gargalo destacado | Em andamento: casos de uso escritos, [roteiro](../plans/2026-12-16-roteiro-marco-2.md); tempo-alvo de 4 a 5 semanas |
 | 3 | Editor 3D em grade, salvar local, importar e exportar JSON | Vídeo: montar uma linha do zero | Não iniciado |
 | 4 | API: login, organizações, papéis, planos, RLS, contas demo | Post de arquitetura e segurança, com os ADRs | Não iniciado |
 | 5 | Grupos, publicar planta, cenário guiado, "em breve" | Produto usável de ponta a ponta | Não iniciado |

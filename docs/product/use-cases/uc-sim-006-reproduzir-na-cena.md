@@ -28,7 +28,7 @@ Atualizado em 16/12/2026 · Marco 2 · Decisões: [PDR-0007](../../pdr/0007-mont
 
 ## Extensões
 
-- **1a.** A execução foi no modo continuar: o relógio começa no instante em que a execução anterior parou, e a cena já começa com as peças, filas e reparos do estado salvo (RN-SIM-007).
+- **1a.** A execução foi no modo continuar: o relógio começa no instante em que a execução anterior parou, e a cena já começa com as peças, filas e reparos do estado final da primeira replicação da execução anterior (RN-SIM-007).
 - **2a.** A execução foi no regime estável: a reprodução mostra também o aquecimento, e o relógio marca o instante do corte, a partir do qual os indicadores do painel contam (RN-SIM-008).
 - **5a.** A velocidade pedida é mais rápida do que o computador consegue desenhar: a cena desenha menos quadros, e cada quadro desenhado continua mostrando o estado do instante do relógio.
 - **7a.** O usuário reinicia a reprodução: o relógio volta ao início, e a cena reproduz de novo os mesmos eventos, sem rodar o motor outra vez (UC-SIM-004, 2a).

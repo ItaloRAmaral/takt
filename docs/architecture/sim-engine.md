@@ -944,7 +944,7 @@ Só nos seis arquivos mudados pela tarefa 2, em 15/12/2026: **92,04%** (102 mort
 O ADR-0011, aceito, não muda; cada item do "Em aberto" dele foi resolvido assim:
 - **Valores dos tetos de segurança:** medidos no sub-plano 9 ("Tetos medidos").
 - **Replicações piloto e tentativas do assistente:** 5 pilotos e até 10 tentativas, no sub-plano 7 ("Assistente de aquecimento").
-- **Quantos Workers usar em paralelo:** fica com a casca do Worker no `takt-web-app`, no marco 2; o motor garante a condição para isso, porque uma replicação rodada sozinha é igual à mesma replicação no conjunto (sub-plano 6a).
+- **Quantos Workers usar em paralelo:** um só no marco 2 ([roteiro do marco 2](../plans/2026-12-16-roteiro-marco-2.md), decisão do usuário de 16/12/2026), porque o motor não tem chamada que rode só parte das replicações e a fábrica de exemplo roda as 30 em cerca de 1 s (estimativa). O conjunto de Workers volta quando as plantas do usuário deixarem a execução lenta; o motor já garante a condição para ele, porque uma replicação rodada sozinha é igual à mesma replicação no conjunto (sub-plano 6a).
 - **Documentos de arquitetura:** este documento, desde o sub-plano 1, e o [plant-schema.md](plant-schema.md), desde o 3.
 
 ## Casos de referência de `log` e `exp` (sub-plano 2)
