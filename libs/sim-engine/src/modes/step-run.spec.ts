@@ -1,5 +1,5 @@
 import { compilePlant } from '../model/compile-plant.js';
-import type { RunOptions } from '../replication/run-options.js';
+import type { ResolvedRunOptions } from '../replication/run-options.js';
 import { simulateReplication } from '../replication/simulate-replication.js';
 import { advanceToEach, stepToEnd } from '../tests/helpers/advance-step-run.js';
 import { catchError } from '../tests/helpers/catch-error.js';
@@ -21,7 +21,7 @@ import { startStepRun, type StepRunOptions } from './step-run.js';
 
 const options: StepRunOptions = { limits: testLimits };
 
-const runOptions: RunOptions = { limits: testLimits, recordLog: true };
+const runOptions: ResolvedRunOptions = { limits: testLimits, recordLog: true };
 
 const fixedLine = makeLinePlant(
   [
@@ -449,7 +449,7 @@ describe('startStepRun', () => {
 
   it('UC-SIM-004: a step run past the event limit throws SIMULATION_LIMIT_EXCEEDED', () => {
     const stepRun = startStepRun(fixedLine, 'base', {
-      limits: { ...testLimits, eventCount: 1 },
+      limits: { ...testLimits, eventCount: 30 },
     });
 
     const error = catchError(() => stepRun.advanceUntil(90));
@@ -462,7 +462,7 @@ describe('startStepRun', () => {
 
   it('UC-SIM-004: the event limit counts the events of every call', () => {
     const stepRun = startStepRun(fixedLine, 'base', {
-      limits: { ...testLimits, eventCount: 3 },
+      limits: { ...testLimits, eventCount: 90 },
     });
     stepRun.advanceUntil(90);
 
@@ -471,9 +471,53 @@ describe('startStepRun', () => {
     expect(error).toMatchObject({ code: 'SIMULATION_LIMIT_EXCEEDED' });
   });
 
+  it('UC-SIM-004: a step run gets the event limit of replication 0 of the run', () => {
+    const stepRun = startStepRun(fixedLine, 'base', {
+      limits: { ...testLimits, eventCount: 600 },
+    });
+
+    const error = catchError(() => stepRun.advanceUntil(600));
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'eventCount', replication: 0 },
+    });
+  });
+
+  it('UC-SIM-004: a step run counts the slices of every replication of its scenario', () => {
+    const error = catchError(() =>
+      startStepRun(fixedLine, 'base', {
+        limits: { ...testLimits, sliceCount: 299 },
+      }),
+    );
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'sliceCount', replication: null },
+    });
+  });
+
+  it('UC-SIM-004: a step run without limits uses the default limits', () => {
+    const plant = makeLinePlant(
+      [
+        makeFixedSource({ intervalSec: 60, queueCapacity: 10 }),
+        makeFixedStation({ cycleSec: 50 }),
+        makeSink(),
+      ],
+      makeScenario({ durationSec: 2_592_000, replicationCount: 100 }),
+    );
+
+    const error = catchError(() => startStepRun(plant, 'base', {}));
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'sliceCount', replication: null },
+    });
+  });
+
   it('UC-SIM-004: a call after an error is a defect', () => {
     const stepRun = startStepRun(fixedLine, 'base', {
-      limits: { ...testLimits, eventCount: 1 },
+      limits: { ...testLimits, eventCount: 30 },
     });
     catchError(() => stepRun.advanceUntil(90));
 

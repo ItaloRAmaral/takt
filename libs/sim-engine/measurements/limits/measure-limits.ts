@@ -3,7 +3,10 @@ import { itemAt } from '../../src/collections/item-at.js';
 import type { CompiledPlant } from '../../src/model/compiled-plant.js';
 import { compilePlant } from '../../src/model/compile-plant.js';
 import { run } from '../../src/modes/run.js';
-import type { RunOptions } from '../../src/replication/run-options.js';
+import {
+  DEFAULT_SIMULATION_LIMITS,
+  type ResolvedRunOptions,
+} from '../../src/replication/run-options.js';
 import {
   advanceBefore,
   finishReplication,
@@ -80,11 +83,11 @@ const SHIFT_SEC = 28_800;
 const RUN_DURATIONS_SEC = [LOG_DURATION_SEC, SHIFT_SEC];
 const LONG_SHIFT_SEC = 259_200;
 
-const options: RunOptions = {
+const options: ResolvedRunOptions = {
   limits: {
-    elementCount: 500,
-    durationSec: 2_592_000,
+    ...DEFAULT_SIMULATION_LIMITS,
     eventCount: Number.MAX_SAFE_INTEGER,
+    sliceCount: Number.MAX_SAFE_INTEGER,
   },
   recordLog: false,
 };

@@ -52,6 +52,33 @@ describe('plant schema lint rules', { timeout: 30_000 }, () => {
     },
   );
 
+  it.each([{ name: 'apply-scenario.ts' }, { name: 'limits.ts' }])(
+    'rejects a value import in $name, a file of a package subpath',
+    async ({ name }) => {
+      const code = `import { z } from 'zod';\n\nexport const schema = z.string();\n`;
+
+      const messages = await lintSchemaFile(name, code);
+
+      expect(messages).toContainEqual(
+        expect.objectContaining({
+          ruleId: '@typescript-eslint/no-restricted-imports',
+          line: 1,
+        }),
+      );
+    },
+  );
+
+  it.each([{ name: 'apply-scenario.ts' }, { name: 'limits.ts' }])(
+    'accepts a type import in $name, a file of a package subpath',
+    async ({ name }) => {
+      const code = `import type { Plant } from './structure/plant.js';\n\nexport type Document = Plant;\n`;
+
+      const messages = await lintSchemaFile(name, code);
+
+      expect(messages).toEqual([]);
+    },
+  );
+
   it('rejects enum declarations', async () => {
     const code = `export enum Kind {\n  Real,\n}\n`;
 

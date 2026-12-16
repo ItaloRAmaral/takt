@@ -1,7 +1,7 @@
 import { itemAt } from '../collections/item-at.js';
 import { compilePlant } from '../model/compile-plant.js';
 import type { Plant } from '@takt/plant-schema';
-import type { RunOptions } from '../replication/run-options.js';
+import type { ResolvedRunOptions } from '../replication/run-options.js';
 import { simulateReplication } from '../replication/simulate-replication.js';
 import type { CompletedReplication } from '../replication/replication-result.js';
 import type { Estimate } from '../stats/estimate.js';
@@ -21,7 +21,7 @@ import { requireCompleted } from '../tests/helpers/require-completed.js';
 import { failingPlantElements, plantA } from '../tests/helpers/test-plants.js';
 import { summarizeRun } from './summarize-run.js';
 
-const options: RunOptions = { limits: testLimits, recordLog: false };
+const options: ResolvedRunOptions = { limits: testLimits, recordLog: false };
 
 function replicate(plant: Plant): CompletedReplication[] {
   const compiled = compilePlant(plant, 'base', options);

@@ -8,6 +8,11 @@ const forbiddenImportPaths = [
   },
 ];
 
+const testHelperPattern = {
+  regex: '(^|/)tests/',
+  message: 'Test helpers are for specs only: they stay out of the build.',
+};
+
 export default defineConfig(
   baseConfig,
   {
@@ -27,11 +32,27 @@ export default defineConfig(
         'error',
         {
           paths: forbiddenImportPaths,
+          patterns: [testHelperPattern],
+        },
+      ],
+    },
+  },
+  {
+    // The engine imports these files through their own package paths, so they
+    // must load no Zod and no schema (ADR-0015, ADR-0016).
+    files: ['src/apply-scenario.ts', 'src/limits.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: forbiddenImportPaths,
           patterns: [
+            testHelperPattern,
             {
-              regex: '(^|/)tests/',
+              regex: '.*',
+              allowTypeImports: true,
               message:
-                'Test helpers are for specs only: they stay out of the build.',
+                'A file of a package subpath imports only types: the engine loads it (ADR-0016).',
             },
           ],
         },

@@ -1,6 +1,7 @@
+import type { Plant } from '@takt/plant-schema';
 import fc from 'fast-check';
 import { compilePlant } from '../model/compile-plant.js';
-import type { RunOptions } from '../replication/run-options.js';
+import type { ResolvedRunOptions } from '../replication/run-options.js';
 import { simulateReplication } from '../replication/simulate-replication.js';
 import { arbitraryPlant } from '../tests/helpers/arbitrary-line.js';
 import { catchError } from '../tests/helpers/catch-error.js';
@@ -17,18 +18,30 @@ import {
 } from '../tests/helpers/make-plant.js';
 import { requireCompleted } from '../tests/helpers/require-completed.js';
 import { requireValidPlant } from '../tests/helpers/require-valid-plant.js';
-import { reworkLoopPlant } from '../tests/helpers/test-plants.js';
+import { plantA, reworkLoopPlant } from '../tests/helpers/test-plants.js';
 import { ENGINE_VERSION } from '../version.js';
 import { run } from './run.js';
 
-const options: RunOptions = { limits: testLimits, recordLog: false };
+const options: ResolvedRunOptions = { limits: testLimits, recordLog: false };
 
-const logged: RunOptions = { limits: testLimits, recordLog: true };
+const logged: ResolvedRunOptions = { limits: testLimits, recordLog: true };
 
 const randomLine = makeLinePlant(
   [makeSource(), makeStation(), makeSink()],
   makeScenario({ durationSec: 600, replicationCount: 5, seed: 4 }),
 );
+
+function withScenario(
+  plant: Plant,
+  changes: { readonly durationSec: number; readonly replicationCount: number },
+): Plant {
+  return { ...plant, scenarios: [makeScenario(changes)] };
+}
+
+const fiveFixedRuns = withScenario(plantA, {
+  durationSec: 300,
+  replicationCount: 5,
+});
 
 const deadlockingPlant = reworkLoopPlant({
   replicationCount: 5,
@@ -183,8 +196,8 @@ describe('run', () => {
   });
 
   it('UC-SIM-002: a limit after a deadlock throws the limit error', () => {
-    const limited: RunOptions = {
-      limits: { ...testLimits, eventCount: 100 },
+    const limited: ResolvedRunOptions = {
+      limits: { ...testLimits, eventCount: 500 },
       recordLog: false,
     };
 
@@ -197,8 +210,8 @@ describe('run', () => {
   });
 
   it('UC-SIM-002: a run whose replication 3 passes the event limit throws SIMULATION_LIMIT_EXCEEDED for replication 3', () => {
-    const limited: RunOptions = {
-      limits: { ...testLimits, eventCount: 45 },
+    const limited: ResolvedRunOptions = {
+      limits: { ...testLimits, eventCount: 225 },
       recordLog: false,
     };
 
@@ -207,6 +220,110 @@ describe('run', () => {
     expect(error).toMatchObject({
       code: 'SIMULATION_LIMIT_EXCEEDED',
       details: { limit: 'eventCount', replication: 3 },
+    });
+  });
+
+  it('UC-SIM-002: a run without limits uses the default limits', () => {
+    const plant = withScenario(plantA, {
+      durationSec: 2_592_000,
+      replicationCount: 100,
+    });
+
+    const error = catchError(() => run(plant, 'base', { recordLog: false }));
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'sliceCount', replication: null },
+    });
+  });
+
+  it('UC-SIM-002: the event limit is shared evenly among the replications of a run', () => {
+    const limited: ResolvedRunOptions = {
+      limits: { ...testLimits, eventCount: 224 },
+      recordLog: false,
+    };
+
+    const error = catchError(() => run(fiveFixedRuns, 'base', limited));
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'eventCount', replication: 0 },
+    });
+  });
+
+  it('UC-SIM-002: a run whose replications reach exactly their share of the event limit completes', () => {
+    const limited: ResolvedRunOptions = {
+      limits: { ...testLimits, eventCount: 225 },
+      recordLog: false,
+    };
+
+    const result = run(fiveFixedRuns, 'base', limited);
+
+    expect(result.replications).toHaveLength(5);
+  });
+
+  it('UC-SIM-002: a limit below the replication count stops replication 0 at its first event', () => {
+    const limited: ResolvedRunOptions = {
+      limits: { ...testLimits, eventCount: 4 },
+      recordLog: false,
+    };
+
+    const error = catchError(() => run(fiveFixedRuns, 'base', limited));
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'eventCount', replication: 0 },
+    });
+  });
+
+  it('UC-SIM-002: a run whose replications times slices pass the limit throws SIMULATION_LIMIT_EXCEEDED before any replication', () => {
+    const plant = withScenario(plantA, {
+      durationSec: 3600,
+      replicationCount: 5,
+    });
+    const limited: ResolvedRunOptions = {
+      limits: { ...testLimits, eventCount: 0, sliceCount: 299 },
+      recordLog: false,
+    };
+
+    const error = catchError(() => run(plant, 'base', limited));
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'sliceCount', replication: null },
+    });
+  });
+
+  it('UC-SIM-002: accepts a run whose slices reach exactly the limit', () => {
+    const plant = withScenario(plantA, {
+      durationSec: 3600,
+      replicationCount: 5,
+    });
+    const limited: ResolvedRunOptions = {
+      limits: { ...testLimits, sliceCount: 300 },
+      recordLog: false,
+    };
+
+    const result = run(plant, 'base', limited);
+
+    expect(result.replications).toHaveLength(5);
+  });
+
+  it('UC-SIM-002: a shorter last slice counts whole against the slice limit', () => {
+    const plant = withScenario(plantA, {
+      durationSec: 61,
+      replicationCount: 5,
+    });
+    const limited: ResolvedRunOptions = {
+      limits: { ...testLimits, sliceCount: 9 },
+      recordLog: false,
+    };
+
+    const error = catchError(() => run(plant, 'base', limited));
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'sliceCount', replication: null },
     });
   });
 

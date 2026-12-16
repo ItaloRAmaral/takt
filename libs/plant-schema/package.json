@@ -16,6 +16,11 @@
       "import": "./src/apply-scenario.ts",
       "default": "./src/apply-scenario.ts"
     },
+    "./limits": {
+      "types": "./src/limits.ts",
+      "import": "./src/limits.ts",
+      "default": "./src/limits.ts"
+    },
     "./package.json": "./package.json"
   },
   "nx": {

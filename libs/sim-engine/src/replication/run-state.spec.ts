@@ -1,5 +1,5 @@
 import { compilePlant } from '../model/compile-plant.js';
-import type { RunOptions } from './run-options.js';
+import type { ResolvedRunOptions } from './run-options.js';
 import { takeRecordedEvents } from './run-state.js';
 import { advanceBefore, startReplication } from './simulate-replication.js';
 import {
@@ -22,7 +22,7 @@ const line = makeLinePlant(
 
 describe('takeRecordedEvents', () => {
   it('takes the events logged since the last call and empties the log', () => {
-    const options: RunOptions = { limits: testLimits, recordLog: true };
+    const options: ResolvedRunOptions = { limits: testLimits, recordLog: true };
     const run = startReplication(
       compilePlant(line, 'base', options),
       0,
@@ -47,7 +47,10 @@ describe('takeRecordedEvents', () => {
   });
 
   it('gives no events for a run that records no log', () => {
-    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const options: ResolvedRunOptions = {
+      limits: testLimits,
+      recordLog: false,
+    };
     const run = startReplication(
       compilePlant(line, 'base', options),
       0,

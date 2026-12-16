@@ -6,10 +6,10 @@ import { testLimits } from '../tests/helpers/make-plant.js';
 import { meanOverReplications } from '../tests/helpers/mean-over-replications.js';
 import { requireCompleted } from '../tests/helpers/require-completed.js';
 import { requireValidPlant } from '../tests/helpers/require-valid-plant.js';
-import type { RunOptions } from './run-options.js';
+import type { ResolvedRunOptions } from './run-options.js';
 import { simulateReplication } from './simulate-replication.js';
 
-const options: RunOptions = { limits: testLimits, recordLog: false };
+const options: ResolvedRunOptions = { limits: testLimits, recordLog: false };
 
 const demoLine = requireValidPlant(
   JSON.parse(

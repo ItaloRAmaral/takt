@@ -61,8 +61,9 @@ export interface RunIssue {
 /** What each error code carries for the caller, besides the code. */
 export interface SimulationErrorDetails {
   /**
-   * Which safety limit the run passed and in which replication, to run it
-   * again; `null` for the limits checked before any replication runs.
+   * Which safety limit the call passed and in which replication, to run it
+   * again; `null` for the limits checked before any replication runs: the
+   * elements, the duration and the slices.
    */
   readonly SIMULATION_LIMIT_EXCEEDED: {
     readonly limit: SimulationLimit;

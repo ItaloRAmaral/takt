@@ -8,7 +8,12 @@ import type {
   LogEvent,
   ReplicationIndicators,
 } from '../replication/replication-result.js';
-import type { RunOptions } from '../replication/run-options.js';
+import {
+  DEFAULT_SIMULATION_LIMITS,
+  eventShareOf,
+  type ResolvedRunOptions,
+  type RunOptions,
+} from '../replication/run-options.js';
 import { takeRecordedEvents } from '../replication/run-state.js';
 import {
   advanceBefore,
@@ -19,6 +24,7 @@ import {
 import { describeStateAt } from '../replication/summarize-replication.js';
 import type { SeriesSlice } from '../stats/series.js';
 import { ENGINE_VERSION } from '../version.js';
+import { checkSliceCount } from './check-slice-count.js';
 
 /** The options of a step run: the safety limits and, to continue, the saved state. */
 export type StepRunOptions = Omit<RunOptions, 'recordLog'>;
@@ -105,10 +111,16 @@ export interface StepRun {
  *
  * @param plant - The plant, already validated.
  * @param scenarioId - The scenario to run.
- * @param options - The safety limits and, to continue, the saved state.
+ * The limits are those of `run`: the slices count every replication of the
+ * scenario, and the animated replication gets the same share of the event
+ * limit as replication 0 there, so what runs step by step also runs whole.
+ *
+ * @param options - The safety limits, {@link DEFAULT_SIMULATION_LIMITS}
+ *   when absent, and, to continue, the saved state.
  * @returns The step run, at its start.
  * @throws {SimulationError} `INVALID_PLANT` and `SIMULATION_LIMIT_EXCEEDED`
- *   (elements and duration), as `compilePlant`.
+ *   (elements and duration), as `compilePlant`; `SIMULATION_LIMIT_EXCEEDED`
+ *   (slices) before the replication starts.
  * @throws {Error} Without a code, a defect of the caller, as `compilePlant`.
  *
  * @example
@@ -119,14 +131,23 @@ export function startStepRun(
   scenarioId: string,
   options: StepRunOptions,
 ): StepRun {
-  const logged: RunOptions = { ...options, recordLog: true };
+  const limits = options.limits ?? DEFAULT_SIMULATION_LIMITS;
+  const logged: ResolvedRunOptions = { ...options, limits, recordLog: true };
   const compiled = compilePlant(plant, scenarioId, logged);
   const scenario = itemAt(
     plant.scenarios,
     plant.scenarios.findIndex(({ id }) => id === scenarioId),
   );
 
-  const run = startReplication(compiled, 0, logged);
+  checkSliceCount(compiled, scenario.replicationCount, limits);
+
+  const run = startReplication(compiled, 0, {
+    ...logged,
+    limits: {
+      ...limits,
+      eventCount: eventShareOf(limits, scenario.replicationCount),
+    },
+  });
   let clockSec = compiled.startSec;
   let open = true;
 

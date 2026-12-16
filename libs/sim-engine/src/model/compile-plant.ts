@@ -8,7 +8,7 @@ import { applyScenario } from '@takt/plant-schema/apply-scenario';
 import { itemAt } from '../collections/item-at.js';
 import { truncationMass } from '../distributions/truncated-normal.js';
 import { SimulationError, type RunIssue } from '../errors/simulation-error.js';
-import type { RunOptions } from '../replication/run-options.js';
+import type { ResolvedRunOptions } from '../replication/run-options.js';
 import type { SavedState } from '../replication/saved-state.js';
 import { findStreamStart, type StreamStart } from '../rng/mrg32k3a.js';
 import { assignStreamIndices, streamIndexOf } from '../rng/stream-index.js';
@@ -60,7 +60,7 @@ import { toVariability } from './to-variability.js';
 export function compilePlant(
   plant: Plant,
   scenarioId: string,
-  options: RunOptions,
+  options: ResolvedRunOptions,
 ): CompiledPlant {
   const { limits } = options;
 

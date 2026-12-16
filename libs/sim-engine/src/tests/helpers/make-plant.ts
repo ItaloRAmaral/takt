@@ -17,13 +17,14 @@ import type {
 import type { SimulationLimits } from '../../replication/run-options.js';
 
 /**
- * Limits high enough for every test plant: test values, not the engine
- * defaults, which sub-plan 9 measures.
+ * Limits high enough for every test plant, shared events and slices
+ * included: test values, not the engine defaults.
  */
 export const testLimits: SimulationLimits = {
   elementCount: 500,
   durationSec: 2_592_000,
-  eventCount: 10_000_000,
+  eventCount: 1_000_000_000,
+  sliceCount: 100_000_000,
 };
 
 function placement(): Pick<StationElement, 'zoneId' | 'rotDeg' | 'size'> {

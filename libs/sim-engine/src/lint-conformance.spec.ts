@@ -168,7 +168,16 @@ describe('engine lint rules', { timeout: 30_000 }, () => {
     expect(messages).toEqual([]);
   });
 
+  it('allows importing PLANT_LIMITS from its plant schema path in engine code', async () => {
+    const code = `import { PLANT_LIMITS } from '@takt/plant-schema/limits';\n\nexport const limits = PLANT_LIMITS;\n`;
+
+    const messages = await lintEngineFile('replication/value.ts', code);
+
+    expect(messages).toEqual([]);
+  });
+
   it.each([
+    { name: 'PLANT_LIMITS', from: '@takt/plant-schema' },
     { name: 'applyScenario', from: '@takt/plant-schema' },
     { name: 'validatePlant', from: '@takt/plant-schema' },
     { name: 'validatePlant', from: '@takt/plant-schema/src/validate-plant.js' },

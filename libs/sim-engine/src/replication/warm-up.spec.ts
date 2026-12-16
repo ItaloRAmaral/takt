@@ -16,10 +16,10 @@ import {
 import { requireCompleted } from '../tests/helpers/require-completed.js';
 import { requireValidPlant } from '../tests/helpers/require-valid-plant.js';
 import type { ReplicationIndicators } from './replication-result.js';
-import type { RunOptions } from './run-options.js';
+import type { ResolvedRunOptions } from './run-options.js';
 import { simulateReplication } from './simulate-replication.js';
 
-const options: RunOptions = { limits: testLimits, recordLog: false };
+const options: ResolvedRunOptions = { limits: testLimits, recordLog: false };
 
 function makeSteadyScenario(warmupMin: number): Scenario {
   return makeScenario({ mode: 'steadyState', durationSec: 600, warmupMin });
@@ -237,7 +237,7 @@ describe('the window after the warm-up', () => {
   });
 
   it('RN-SIM-008: the event limit counts the events of the warm-up', () => {
-    const limitedOptions: RunOptions = {
+    const limitedOptions: ResolvedRunOptions = {
       limits: { ...testLimits, eventCount: 25 },
       recordLog: false,
     };
