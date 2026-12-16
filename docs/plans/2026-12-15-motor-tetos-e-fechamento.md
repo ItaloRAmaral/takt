@@ -212,11 +212,23 @@ Testes, cada um vermelho antes do código (nomes e níveis em "Plano de testes")
 ## Tarefa 3: teste de desempenho
 
 **Arquivos:**
-- Criar: `libs/sim-engine/src/modes/limits.long.spec.ts`.
+- Criar: `libs/sim-engine/src/modes/limits.long.spec.ts`; `libs/sim-engine/src/tests/helpers/hold-plant.ts` e `hold-plant.spec.ts` (ver as diferenças).
 
-- [ ] **Passo 1:** `UC-SIM-002: a run of the wide plant that spends the default event limit finishes within the Node budget`. A `makeWidePlant(50)` (a planta mais cara por passo, medida na tarefa 1) com 5 replicações e a duração em minutos inteiros em que a replicação de mais passos fica entre 90% e 100% do teto dela (`eventCount` / 5), achada rodando as 5 e escrita como literal no teste. O orçamento do Node é 30 s × (taxa do navegador mais lento ÷ taxa do Node), a razão medida na tarefa 1, com folga de 50% (palpite) para a diferença entre o executor do CI e a máquina medida: 30 s × 1,244 × 1,5 = 56 s. É uma guarda contra o motor ficar mais lento sem os tetos baixarem.
-- [ ] **Passo 1a:** `UC-SIM-002: a run that holds a part per arrival up to the default event limit returns a result within the memory budget`. A `makeChainPlant(249)` com 5 replicações e a duração achada do mesmo jeito: o JSON do resultado fica abaixo de 300 MB (séries, log e peças guardadas, 100 MB cada).
-- [ ] **Passo 2: rodar** `pnpm nx run sim-engine:test-long` · Esperado: PASSA, com o tempo anotado.
+- [x] **Passo 1:** `UC-SIM-002: a run of the wide plant that spends the default event limit finishes within the Node budget`. A `makeWidePlant(50)` (a planta mais cara por passo, medida na tarefa 1) com 5 replicações e a duração em minutos inteiros em que a replicação de mais passos fica entre 90% e 100% do teto dela (`eventCount` / 5), achada rodando as 5 e escrita como literal no teste. O orçamento do Node é 30 s × (taxa do navegador mais lento ÷ taxa do Node), a razão medida na tarefa 1, com folga de 50% (palpite) para a diferença entre o executor do CI e a máquina medida: 30 s × 1,244 × 1,5 = 56 s. É uma guarda contra o motor ficar mais lento sem os tetos baixarem.
+- [x] **Passo 1a:** `UC-SIM-002: a run that holds a part per arrival up to the default event limit returns a result within the memory budget`. A `makeChainPlant(249)` com 5 replicações e a duração achada do mesmo jeito: o JSON do resultado fica abaixo de 300 MB (séries, log e peças guardadas, 100 MB cada).
+- [x] **Passo 2: rodar** `pnpm nx run sim-engine:test-long` · Esperado: PASSA, com o tempo anotado.
+
+**Diferenças na execução (16/12/2026):**
+
+- **O teste de memória usa uma planta nova, `makeHoldPlant(50)`, e não a `makeChainPlant(249)`**, por decisão do usuário (16/12/2026). Uma sonda temporária (apagada) mostrou que a `chain` gasta cerca de 187 mil passos nos primeiros 10 min, só para se encher: com 5 replicações, cada uma com 84 mil, nenhuma terminaria, e a execução lançaria `SIMULATION_LIMIT_EXCEEDED`. Além disso, a fila da fonte, de 10.000, limita a `chain` a cerca de 10.500 peças, longe das 420 mil que fixaram o teto. A `makeHoldPlant(lineCount)`, em `tests/helpers/hold-plant.ts` com o spec ao lado, tem `lineCount` linhas de uma fonte de chegadas fixas a cada 1 s com fila de 10.000, uma estação de ciclo fixo de um ano (`PLANT_LIMITS.timeSec`) e um sumidouro: cada chegada é um passo e uma peça guardada.
+- **Durações**, achadas com sondas temporárias (apagadas): a `wide` em 130 min (7.800 s), com a replicação mais cara em 81.644 passos, 97,2% dos 84.000; a `makeHoldPlant(50)` em 28 min (1.680 s), com exatamente 84.000 passos em cada replicação, 100%.
+- **Log:** o teste de tempo roda sem log, porque as taxas da tarefa 1, de onde vem o orçamento, foram medidas sem ele; o de memória roda com log, porque o orçamento de 300 MB conta séries, log e peças. Decisão do usuário (16/12/2026); o plano não dizia.
+- **Bytes** contados como na medição: o JSON do resultado inteiro em UTF-8 (`TextEncoder`).
+- **Os dois testes passaram de primeira**, como esperado de guardas sobre um comportamento que já existe. Eles falham se o motor ficar mais lento (a `wide` passar de 56 s) ou se o resultado crescer (passar de 300 MB).
+- **Resultado** (Node, máquina da tarefa 1, 16/12/2026): a `wide` levou 20,9 s, contra o orçamento de 56 s; a `makeHoldPlant(50)` levou 1,9 s e devolveu 80,6 MB, com 419.750 peças guardadas na chamada e 84.050 eventos no log, contra 300 MB. O `test-long` inteiro levou 5 min 25 s, quase todo no teste da disponibilidade (314 s).
+- **Verificação:** os 80 arquivos de teste do motor passam, com cobertura inalterada (99,76% das linhas e 99,3% dos ramos); lint, typecheck e Prettier passam.
+- **Revisão de código (16/12/2026), 1 ajuste aplicado:** as durações e os orçamentos do spec viraram constantes com nome (`WIDE_DURATION_AT_LIMIT_SEC`, `HOLD_DURATION_AT_LIMIT_SEC`, `NODE_BUDGET_MS`, `RESULT_BUDGET_BYTES`). Na rodada depois do ajuste, a `wide` levou 34,3 s, contra 20,9 s na primeira, ainda abaixo dos 56 s: a mesma variação entre rodadas que a tarefa 1 registrou nesta máquina (estimativa: até cerca de 60%).
+- **Para a tarefa 5:** o `sim-engine.md` ainda diz que a `chain` é a pior planta para a memória e que a tarefa 3 a usa; o texto deve passar a citar a `makeHoldPlant` e os números acima.
 
 **Commit sugerido:** `test(sim-engine): check that a run at the default event limit stays within 30 s` · arquivos: o listado.
 
