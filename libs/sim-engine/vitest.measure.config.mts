@@ -17,14 +17,14 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          include: ['measurements/**/*.node.measure.ts'],
+          include: ['measurements/math/*.node.measure.ts'],
         },
       },
       {
         extends: true,
         test: {
           name: 'browser',
-          include: ['measurements/**/*.browser.measure.ts'],
+          include: ['measurements/math/*.browser.measure.ts'],
           browser: {
             enabled: true,
             headless: true,

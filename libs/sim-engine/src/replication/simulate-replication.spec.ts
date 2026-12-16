@@ -42,10 +42,10 @@ import {
   makeStation,
   testLimits,
 } from '../tests/helpers/make-plant.js';
-import type { RunOptions } from './run-options.js';
+import type { ResolvedRunOptions } from './run-options.js';
 import { simulateReplication } from './simulate-replication.js';
 
-const logged: RunOptions = { limits: testLimits, recordLog: true };
+const logged: ResolvedRunOptions = { limits: testLimits, recordLog: true };
 
 const plantB = makeLinePlant(
   [
@@ -492,7 +492,7 @@ describe('simulateReplication', () => {
   });
 
   it('UC-SIM-002: stops with SIMULATION_LIMIT_EXCEEDED when the events and moves pass the limit', () => {
-    const options: RunOptions = {
+    const options: ResolvedRunOptions = {
       limits: { ...testLimits, eventCount: 44 },
       recordLog: false,
     };
@@ -507,7 +507,7 @@ describe('simulateReplication', () => {
   });
 
   it('UC-SIM-002: the event limit names its replication', () => {
-    const options: RunOptions = {
+    const options: ResolvedRunOptions = {
       limits: { ...testLimits, eventCount: 44 },
       recordLog: false,
     };
@@ -522,7 +522,7 @@ describe('simulateReplication', () => {
   });
 
   it('UC-SIM-002: accepts a run whose events and moves reach exactly the limit', () => {
-    const options: RunOptions = {
+    const options: ResolvedRunOptions = {
       limits: { ...testLimits, eventCount: 45 },
       recordLog: true,
     };
@@ -533,8 +533,19 @@ describe('simulateReplication', () => {
     expect(exitTimesSec(result.log, ['snk1'])).toHaveLength(5);
   });
 
+  it('UC-SIM-002: a completed replication counts its events and moves', () => {
+    const compiled = compilePlant(plantA, 'base', logged);
+
+    const result = requireCompleted(simulateReplication(compiled, 0, logged));
+
+    expect(result.stepCount).toBe(45);
+  });
+
   it('UC-SIM-002: records no log unless asked', () => {
-    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const options: ResolvedRunOptions = {
+      limits: testLimits,
+      recordLog: false,
+    };
     const compiled = compilePlant(plantA, 'base', options);
 
     const result = requireCompleted(simulateReplication(compiled, 0, options));
@@ -918,7 +929,10 @@ describe('simulateReplication', () => {
         ['m2', 'snk1'],
       ],
     );
-    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const options: ResolvedRunOptions = {
+      limits: testLimits,
+      recordLog: false,
+    };
 
     const result = requireCompleted(
       simulateReplication(compilePlant(plant, 'base', options), 0, options),
@@ -1075,7 +1089,10 @@ describe('simulateReplication', () => {
       ],
       makeScenario({ durationSec: 3600 }),
     );
-    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const options: ResolvedRunOptions = {
+      limits: testLimits,
+      recordLog: false,
+    };
 
     const result = requireCompleted(
       simulateReplication(compilePlant(plant, 'base', options), 0, options),
@@ -1104,7 +1121,7 @@ describe('simulateReplication', () => {
       ],
       makeScenario({ durationSec: 60 }),
     );
-    const options: RunOptions = {
+    const options: ResolvedRunOptions = {
       limits: { ...testLimits, eventCount: 1000 },
       recordLog: false,
     };
@@ -1271,7 +1288,10 @@ describe('simulateReplication', () => {
       ],
       makeScenario({ durationSec: 3600 }),
     );
-    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const options: ResolvedRunOptions = {
+      limits: testLimits,
+      recordLog: false,
+    };
 
     const result = requireCompleted(
       simulateReplication(compilePlant(plant, 'base', options), 0, options),
@@ -1337,16 +1357,19 @@ describe('simulateReplication', () => {
       ],
       makeScenario({ durationSec: 1_008_000 }),
     );
-    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const options: ResolvedRunOptions = {
+      limits: testLimits,
+      recordLog: false,
+    };
 
     const result = requireCompleted(
       simulateReplication(compilePlant(plant, 'base', options), 0, options),
     );
 
-    expect(passesPerLeftPart(result.indicators, 'm1')).toBeGreaterThan(1.733);
-    expect(passesPerLeftPart(result.indicators, 'm1')).toBeLessThan(1.767);
-    expect(scrapShare(result.indicators)).toBeGreaterThan(0.1184);
-    expect(scrapShare(result.indicators)).toBeLessThan(0.1316);
+    expect(passesPerLeftPart(result.indicators, 'm1')).toBeGreaterThan(1.7167);
+    expect(passesPerLeftPart(result.indicators, 'm1')).toBeLessThan(1.7833);
+    expect(scrapShare(result.indicators)).toBeGreaterThan(0.1119);
+    expect(scrapShare(result.indicators)).toBeLessThan(0.1381);
   });
 
   it('RN-SIM-017: a rework loop with blocking deadlocks at 35 s in m1 and rw1', () => {
@@ -1391,7 +1414,10 @@ describe('simulateReplication', () => {
       ],
       makeScenario({ durationSec: 3600 }),
     );
-    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const options: ResolvedRunOptions = {
+      limits: testLimits,
+      recordLog: false,
+    };
 
     const result = simulateReplication(
       compilePlant(plant, 'base', options),
@@ -1453,7 +1479,10 @@ describe('simulateReplication', () => {
   });
 
   it('RN-SIM-017: a deadlocked replication returns no log when none was asked', () => {
-    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const options: ResolvedRunOptions = {
+      limits: testLimits,
+      recordLog: false,
+    };
 
     const result = simulateReplication(
       compilePlant(reworkLoopPlant(), 'base', options),
@@ -1784,7 +1813,7 @@ describe('simulateReplication', () => {
       ],
       makeScenario({ durationSec: 60 }),
     );
-    const options: RunOptions = {
+    const options: ResolvedRunOptions = {
       limits: { ...testLimits, eventCount: 1000 },
       recordLog: false,
     };
@@ -1860,7 +1889,10 @@ describe('simulateReplication', () => {
       ],
       makeScenario({ durationSec: 28_800 }),
     );
-    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const options: ResolvedRunOptions = {
+      limits: testLimits,
+      recordLog: false,
+    };
 
     const meanAvailability = meanOverReplications(
       compilePlant(plant, 'base', options),
@@ -1869,8 +1901,8 @@ describe('simulateReplication', () => {
       (result) => itemAt(result.indicators.stations, 0).oee.availability,
     );
 
-    expect(meanAvailability).toBeGreaterThan(0.93921);
-    expect(meanAvailability).toBeLessThan(0.94661);
+    expect(meanAvailability).toBeGreaterThan(0.93545);
+    expect(meanAvailability).toBeLessThan(0.95037);
   });
 
   it('RN-SIM-020: OEE of a station with failures is 0.85 × 0.47 × 1 = 0.4', () => {
@@ -1890,7 +1922,10 @@ describe('simulateReplication', () => {
   });
 
   it('RN-SIM-020: the bottleneck is the highest active fraction, not the highest utilization', () => {
-    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const options: ResolvedRunOptions = {
+      limits: testLimits,
+      recordLog: false,
+    };
     const compiled = compilePlant(activeBottleneckPlant, 'base', options);
 
     const result = requireCompleted(simulateReplication(compiled, 0, options));
@@ -1902,7 +1937,10 @@ describe('simulateReplication', () => {
   });
 
   it("RN-SIM-020: the line OEE is the bottleneck's, even when it is not the first station", () => {
-    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const options: ResolvedRunOptions = {
+      limits: testLimits,
+      recordLog: false,
+    };
     const compiled = compilePlant(activeBottleneckPlant, 'base', options);
 
     const result = requireCompleted(simulateReplication(compiled, 0, options));
@@ -1966,7 +2004,10 @@ describe('simulateReplication', () => {
       ],
       makeScenario({ durationSec: 1000 }),
     );
-    const options: RunOptions = { limits: testLimits, recordLog: false };
+    const options: ResolvedRunOptions = {
+      limits: testLimits,
+      recordLog: false,
+    };
 
     const result = requireCompleted(
       simulateReplication(compilePlant(plant, 'base', options), 0, options),

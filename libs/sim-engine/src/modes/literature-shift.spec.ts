@@ -1,6 +1,6 @@
 import type { Plant } from '@takt/plant-schema';
 import { compilePlant } from '../model/compile-plant.js';
-import type { RunOptions } from '../replication/run-options.js';
+import type { ResolvedRunOptions } from '../replication/run-options.js';
 import {
   makeLinePlant,
   makeScenario,
@@ -12,7 +12,7 @@ import {
 import { meanOverReplications } from '../tests/helpers/mean-over-replications.js';
 import { requireValidPlant } from '../tests/helpers/require-valid-plant.js';
 
-const options: RunOptions = { limits: testLimits, recordLog: false };
+const options: ResolvedRunOptions = { limits: testLimits, recordLog: false };
 
 function mm1Plant(durationSec: number): Plant {
   return requireValidPlant(

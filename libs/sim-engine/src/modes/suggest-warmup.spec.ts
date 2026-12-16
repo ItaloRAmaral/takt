@@ -237,7 +237,7 @@ describe('suggestWarmup', () => {
   it('UC-SIM-003: a pilot past the event limit throws SIMULATION_LIMIT_EXCEEDED with its replication', () => {
     const error = catchError(() =>
       suggestWarmup(balancedLine(), 'base', {
-        limits: { ...testLimits, eventCount: 10 },
+        limits: { ...testLimits, eventCount: 50 },
       }),
     );
 
@@ -245,6 +245,51 @@ describe('suggestWarmup', () => {
       code: 'SIMULATION_LIMIT_EXCEEDED',
       details: { limit: 'eventCount', replication: 100 },
     });
+  });
+
+  it('UC-SIM-003: the pilots share the event limit of an attempt', () => {
+    const error = catchError(() =>
+      suggestWarmup(balancedLine(), 'base', {
+        limits: { ...testLimits, eventCount: 1000 },
+      }),
+    );
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'eventCount', replication: 100 },
+    });
+  });
+
+  it('UC-SIM-003: the attempts of a warm-up suggestion share the event limit', () => {
+    const error = catchError(() =>
+      suggestWarmup(overloadedLine, 'base', {
+        limits: { ...testLimits, eventCount: 5500 },
+      }),
+    );
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'eventCount', replication: 100 },
+    });
+  });
+
+  it('UC-SIM-003: an extended pilot attempt past the slice limit throws SIMULATION_LIMIT_EXCEEDED without a replication', () => {
+    const error = catchError(() =>
+      suggestWarmup(overloadedLine, 'base', {
+        limits: { ...testLimits, sliceCount: 500 },
+      }),
+    );
+
+    expect(error).toMatchObject({
+      code: 'SIMULATION_LIMIT_EXCEEDED',
+      details: { limit: 'sliceCount', replication: null },
+    });
+  });
+
+  it('UC-SIM-003: a suggestion without limits uses the default limits', () => {
+    const suggestion = suggestWarmup(balancedLine(), 'base');
+
+    expect(suggestion).toMatchObject({ warmupMin: 5, attemptCount: 1 });
   });
 
   it('RN-SIM-017: a pilot that deadlocks throws PLANT_DEADLOCK', () => {

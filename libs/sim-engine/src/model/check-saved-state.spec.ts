@@ -1,6 +1,6 @@
 import type { Plant, Scenario } from '@takt/plant-schema';
 import { run } from '../modes/run.js';
-import type { RunOptions } from '../replication/run-options.js';
+import type { ResolvedRunOptions } from '../replication/run-options.js';
 import { catchError } from '../tests/helpers/catch-error.js';
 import {
   makeBuffer,
@@ -16,7 +16,7 @@ import {
 import { requireValidPlant } from '../tests/helpers/require-valid-plant.js';
 import { compilePlant } from './compile-plant.js';
 
-const options: RunOptions = { limits: testLimits, recordLog: false };
+const options: ResolvedRunOptions = { limits: testLimits, recordLog: false };
 
 function withContinuation(plant: Plant, changes: Partial<Scenario>): Plant {
   return requireValidPlant({

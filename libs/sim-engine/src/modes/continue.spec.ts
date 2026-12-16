@@ -520,11 +520,23 @@ describe('continue mode', () => {
 
     const continued = run(fixedLine, 'short', {
       ...options,
-      limits: { ...testLimits, eventCount: 100 },
+      limits: { ...testLimits, eventCount: 500 },
       savedState: shift.savedState,
     });
 
     expect(continued.replications[0]?.indicators.arrivalCount).toBe(5);
+  });
+
+  it('UC-SIM-002: a continue run counts the slices of its own duration', () => {
+    const shift = run(fixedLine, 'base', options);
+
+    const continued = run(fixedLine, 'short', {
+      ...options,
+      limits: { ...testLimits, sliceCount: 30 },
+      savedState: shift.savedState,
+    });
+
+    expect(continued.replications).toHaveLength(5);
   });
 
   it('RN-SIM-007: an event at the end of the saved run happens at the start of the continuation', () => {

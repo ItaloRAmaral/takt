@@ -47,6 +47,7 @@ export type {
   SavedStructure,
   SavedTimeWeightedValue,
 } from './replication/saved-state.js';
+export { DEFAULT_SIMULATION_LIMITS } from './replication/run-options.js';
 export type {
   RunOptions,
   SimulationLimit,

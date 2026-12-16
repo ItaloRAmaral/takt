@@ -2,7 +2,7 @@
 
 > **Resumo.** O motor é o principal ativo técnico: simulação de eventos discretos, determinística com semente fixa, com replicações e intervalo de confiança. A cena 3D só reproduz o log de eventos. Antes de aparecer em aula, o motor precisa reproduzir resultados conhecidos da literatura.
 
-Atualizado em 10/12/2026 · Decisões: [PDR-0008](../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md), [PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md) · Regras: [rules/simulation.md](rules/simulation.md).
+Atualizado em 16/12/2026 · Decisões: [PDR-0008](../pdr/0008-simulacao-com-reproducao.md), [PDR-0014](../pdr/0014-roteamento-definido-pelo-usuario.md), [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md), [PDR-0024](../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md) · Regras: [rules/simulation.md](rules/simulation.md).
 
 ## Como funciona
 
@@ -56,7 +56,7 @@ Testes automáticos escritos **antes** do motor. O motor está pronto para a sal
 | --- | --- | --- |
 | Linha em série, tempos fixos, sem falhas, bloqueio depois do serviço | Vazão = 1 / maior tempo de ciclo; gargalo = estação mais lenta | Hopp e Spearman |
 | Fila M/M/1, chegada 0,8 e atendimento 1,0, fila da fonte de 1000 (a chance de encher é da ordem de 10⁻⁹⁸) | Utilização 0,8; 4 itens no sistema, contando a fila da fonte; 5 unidades de tempo por item | Teoria de filas |
-| Fila M/M/1/K (fonte com fila K − 1) | Fração de chegadas perdidas = p_K = ρ^K(1 − ρ)/(1 − ρ^(K+1)) | Teoria de filas |
+| Fila M/M/1/K (fonte com fila K − 1) | Fração de chegadas perdidas = p_K = ρ^K(1 − ρ)/(1 − ρ^(K+1)); com ρ = 0,8 e K = 5, 1024/11529 ≈ 0,0888. O erro-padrão vem da variância assintótica da fração perdida, por cálculo próprio (estimativa, sem fonte publicada para o estimador) | Teoria de filas |
 | Qualquer rodada estável | WIP = vazão × lead time | Lei de Little |
 | Falhas com MTBF 240 min e MTTR 15 min, em regime estável | Disponibilidade ≈ 94,1% (240 / 255); no turno de 480 min começando com a máquina ligada, ≈ 94,29% | Definição de disponibilidade |
 | Estação saturada com ciclo fixo c e disponibilidade A | Vazão = A / c | Definição de disponibilidade |
@@ -70,6 +70,8 @@ Testes automáticos escritos **antes** do motor. O motor está pronto para a sal
 Os casos de regime estável (M/M/1, M/M/1/K, Little em regime, Hopp e Spearman, disponibilidade) rodam no modo regime estável. Comparar com modelos analíticos verifica o código; não valida as regras próprias do Takt ([Sargent, 2010](https://www.informs-sim.org/wsc10papers/016.pdf)). Cada caso só fecha com condições do modelo (fila ilimitada e fonte nunca bloqueada no M/M/1; bloqueio depois do serviço na linha em série; falhas no relógio de calendário e MTBF contado do fim do reparo na disponibilidade; LL.2, não LL.1, num turno que termina com peças), listadas na [pesquisa da literatura do motor](../research/literatura-do-motor.md). **Estimativa:** ±5% em L com ρ = 0,8 exige cerca de 1,7×10⁵ unidades de tempo somadas entre replicações, pela regra de duração de Whitt ([WSC 1989](https://informs-sim.org/wsc89papers/1989_0014.pdf)); testes rápidos de regressão podem usar ρ = 0,5.
 
 **Critério dos testes:** cada caso estatístico passa quando a média cai numa faixa fixa de cerca de 4 erros-padrão em torno do valor analítico, com o erro-padrão calculado pela variância teórica, e não quando o valor analítico cai no intervalo de 95% da amostra. Com semente fixa o teste é determinístico, mas toda mudança no consumo de números aleatórios sorteia outra amostra, e a 95% cada asserção teria 5% de chance de falhar por acaso. Os casos baratos rodam a cada pull request; o M/M/1 com ±5% e a checagem de cobertura do intervalo rodam no CI noturno ([pesquisa do corte do aquecimento e dos testes em regime](../research/corte-do-aquecimento-e-testes-em-regime.md), seção 7).
+
+**Resultados:** o [relatório de validação](validacao-do-motor.md) dá, para cada caso, o teste, a faixa, o desenho e o valor medido no motor 0.4.0.
 
 ## O que o Takt simplifica
 

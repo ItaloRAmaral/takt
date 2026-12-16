@@ -2,7 +2,11 @@ import type { Plant } from '@takt/plant-schema';
 import { itemAt } from '../collections/item-at.js';
 import { compilePlant } from '../model/compile-plant.js';
 import { describeStructure } from '../model/describe-structure.js';
-import type { RunOptions } from '../replication/run-options.js';
+import {
+  DEFAULT_SIMULATION_LIMITS,
+  type ResolvedRunOptions,
+  type RunOptions,
+} from '../replication/run-options.js';
 import { ENGINE_VERSION } from '../version.js';
 import type { RunResult } from './run-result.js';
 import { simulateReplications } from './simulate-replications.js';
@@ -21,13 +25,16 @@ import { transientWarningsOf } from './transient-warning.js';
  *
  * @param plant - A plant accepted by `validatePlant`.
  * @param scenarioId - One of the plant's scenarios, in any mode.
- * @param options - The safety limits, whether to record the log and, for
- *   the continue mode, the saved state it resumes.
+ * @param options - The safety limits, {@link DEFAULT_SIMULATION_LIMITS}
+ *   when absent; whether to record the log; and, for the continue mode, the
+ *   saved state it resumes.
  * @returns The estimates, every replication and what reproduces the result.
- * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` as soon as a limit
- *   is passed, with the replication of an event limit; `INVALID_PLANT` as
- *   `compilePlant`; `PLANT_DEADLOCK` after every replication ran, when some
- *   locked up (RN-SIM-017).
+ * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` before any
+ *   replication runs when the elements, the duration or the slices pass
+ *   their limit, and as soon as a replication passes its share of the event
+ *   limit, with its number; `INVALID_PLANT` as `compilePlant`;
+ *   `PLANT_DEADLOCK` after every replication ran, when some locked up
+ *   (RN-SIM-017).
  * @throws {Error} Without a code, a defect of the caller, as `compilePlant`.
  *
  * @example
@@ -38,7 +45,11 @@ export function run(
   scenarioId: string,
   options: RunOptions,
 ): RunResult {
-  const compiled = compilePlant(plant, scenarioId, options);
+  const resolved: ResolvedRunOptions = {
+    ...options,
+    limits: options.limits ?? DEFAULT_SIMULATION_LIMITS,
+  };
+  const compiled = compilePlant(plant, scenarioId, resolved);
   const scenario = itemAt(
     plant.scenarios,
     plant.scenarios.findIndex(({ id }) => id === scenarioId),
@@ -46,7 +57,7 @@ export function run(
   const completed = simulateReplications(
     compiled,
     [...Array(scenario.replicationCount).keys()],
-    options,
+    resolved,
   );
 
   const { indicators, series } = summarizeRun(completed);

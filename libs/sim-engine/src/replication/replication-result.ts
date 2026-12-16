@@ -230,6 +230,8 @@ export interface CompletedReplication {
   readonly log: readonly LogEvent[] | null;
   /** The replication at its end, from which a continuation resumes (RN-SIM-007). */
   readonly saved: SavedReplication;
+  /** The events it processed plus the parts it moved, as the event limit counts. */
+  readonly stepCount: number;
 }
 
 /** Where and when the line deadlocked (RN-SIM-017). */

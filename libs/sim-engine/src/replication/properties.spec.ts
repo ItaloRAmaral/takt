@@ -28,13 +28,13 @@ import {
 } from '../tests/helpers/make-plant.js';
 import { relativeError } from '../tests/helpers/relative-error.js';
 import { sumTimeInWindowSec } from '../tests/helpers/time-in-window.js';
-import type { RunOptions } from './run-options.js';
+import type { ResolvedRunOptions } from './run-options.js';
 import { requireCompleted } from '../tests/helpers/require-completed.js';
 import { requireValidPlant } from '../tests/helpers/require-valid-plant.js';
 import { exponentialFailure, fullPlant } from '../tests/helpers/test-plants.js';
 import { simulateReplication } from './simulate-replication.js';
 
-const logged: RunOptions = { limits: testLimits, recordLog: true };
+const logged: ResolvedRunOptions = { limits: testLimits, recordLog: true };
 
 const commonNumbersLine = makeGraphPlant(
   [
@@ -285,7 +285,7 @@ describe('replication properties', { timeout: 30_000 }, () => {
         const steady = requireCompleted(
           simulateReplication(compilePlant(plant, 'steady', logged), 0, logged),
         );
-        const options: RunOptions = { ...logged, savedState };
+        const options: ResolvedRunOptions = { ...logged, savedState };
 
         const continued = requireCompleted(
           simulateReplication(compilePlant(plant, 'next', options), 0, options),

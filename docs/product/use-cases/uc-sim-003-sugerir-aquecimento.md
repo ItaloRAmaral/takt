@@ -2,7 +2,7 @@
 
 > **Resumo.** No modo regime estável, a aplicação pede ao motor uma sugestão de aquecimento. O motor roda replicações piloto, aplica o MSER-5 a cada indicador e sugere o maior corte, com os dados para o gráfico. O usuário aceita ou edita o valor antes de executar.
 
-Atualizado em 10/12/2026 · Marco 1 · Decisões: [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [ADR-0011](../../adr/0011-motor-de-simulacao-e-esquema.md) · Base: [pesquisa sobre aquecimento](../../research/aquecimento-em-simulacao-didatica.md), [pesquisa do assistente de aquecimento e do aviso do turno](../../research/assistente-de-aquecimento-e-aviso-do-turno.md).
+Atualizado em 16/12/2026 · Marco 1 · Decisões: [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md), [ADR-0011](../../adr/0011-motor-de-simulacao-e-esquema.md) · Base: [pesquisa sobre aquecimento](../../research/aquecimento-em-simulacao-didatica.md), [pesquisa do assistente de aquecimento e do aviso do turno](../../research/assistente-de-aquecimento-e-aviso-do-turno.md).
 
 | Campo | Valor |
 | --- | --- |
@@ -29,7 +29,7 @@ Atualizado em 10/12/2026 · Marco 1 · Decisões: [PDR-0020](../../pdr/0020-modo
 ## Extensões
 
 - **1a.** A planta ou o cenário não pode rodar (por exemplo, uma normal truncada sem massa): o motor lança `INVALID_PLANT` com os problemas, como no [UC-SIM-002](uc-sim-002-executar-simulacao.md).
-- **2a.** As replicações piloto passam de um teto de segurança: o motor para e lança `SIMULATION_LIMIT_EXCEEDED` (ADR-0011, ADR-0013).
+- **2a.** As replicações piloto passam de um teto de segurança: o motor para e lança `SIMULATION_LIMIT_EXCEEDED` (ADR-0011, ADR-0013). O teto de eventos é da sugestão inteira: as pilotos de cada tentativa dividem por igual o que as tentativas anteriores deixaram, e uma piloto que passa da parte dela leva o número dela no erro. O teto de fatias vale para cada tentativa, as 5 pilotos vezes as fatias delas, conferido antes de rodá-las, sem número de replicação.
 - **2b.** Uma replicação piloto trava: o motor lança `PLANT_DEADLOCK`, como no UC-SIM-002 (RN-SIM-017).
 - **4a.** O corte de algum indicador cai na segunda metade da série: o corte é inválido. O motor acrescenta 10% dos lotes iniciais e simula as pilotos de novo desde 0 (RN-SIM-009).
 - **4b.** Depois de 10 tentativas, algum corte ainda é inválido: o motor devolve o resultado sem sugestão, para o usuário decidir (RN-SIM-009).

@@ -109,6 +109,7 @@ Detalhe: [milestones.md](product/milestones.md).
 | [product/access.md](product/access.md) | Organização, papéis, planos, grupos | Criado |
 | [product/plant-model.md](product/plant-model.md) | Modelo conceitual da planta | Criado |
 | [product/simulation.md](product/simulation.md) | Motor, indicadores, validação | Criado |
+| [product/validacao-do-motor.md](product/validacao-do-motor.md) | Resultado de cada teste do motor contra a literatura | Criado (motor 0.4.0) |
 | [product/ux-visual.md](product/ux-visual.md) | Identidade visual, UX, i18n | Criado |
 | [product/milestones.md](product/milestones.md) | Marcos e estado de cada um | Criado |
 | [product/risks.md](product/risks.md) | Riscos de produto | Criado |
@@ -117,7 +118,7 @@ Detalhe: [milestones.md](product/milestones.md).
 | [product/rules/](product/rules/README.md) | Regras de negócio com ID (`RN-...`) | Criado (39 regras) |
 | [product/use-cases/](product/use-cases/README.md) | Casos de uso com ID (`UC-...`) | Marco 1 escrito (UC-SIM-001 a 004) |
 | [pdr/](pdr/README.md) | Decisões de produto (PDR) e regras reservadas | Criado (24 PDRs) |
-| [adr/](adr/README.md) | Decisões de arquitetura (ADR) | Em andamento (15 ADRs) |
+| [adr/](adr/README.md) | Decisões de arquitetura (ADR) | Em andamento (16 ADRs) |
 | [architecture/](architecture/README.md) | Como o sistema funciona hoje (documentos vivos) e o guia de estilo de código | Em andamento (`code-style`, `takt-core-api`) |
 | [research/](research/README.md) | Pesquisas na literatura (relatórios e notas) | Em andamento (lista no índice) |
 | [archive/](archive/) | Relatório inicial, fonte para os documentos acima | Arquivado |

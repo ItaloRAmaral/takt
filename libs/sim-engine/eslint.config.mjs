@@ -19,20 +19,21 @@ const forbiddenImportPaths = [
   },
 ];
 
-// Engine code takes only types from the plant schema, plus applyScenario
-// through its own path, which loads no Zod (ADR-0011, ADR-0015). Specs and
-// test helpers may import schema values to build valid plants.
+// Engine code takes only types from the plant schema, plus applyScenario and
+// PLANT_LIMITS through their own paths, which load no Zod (ADR-0011,
+// ADR-0015, ADR-0016). Specs and test helpers may import schema values to
+// build valid plants.
 const plantSchemaImportPath = {
   name: '@takt/plant-schema',
   allowTypeImports: true,
   message:
-    'Engine code imports only types from the plant schema, and applyScenario from @takt/plant-schema/apply-scenario (ADR-0015).',
+    'Engine code imports only types from the plant schema, applyScenario from @takt/plant-schema/apply-scenario and PLANT_LIMITS from @takt/plant-schema/limits (ADR-0015, ADR-0016).',
 };
 
 const plantSchemaImportPattern = {
-  regex: '^@takt/plant-schema/(?!apply-scenario$)',
+  regex: '^@takt/plant-schema/(?!(apply-scenario|limits)$)',
   message:
-    'Engine code imports only types from the plant schema, and applyScenario from @takt/plant-schema/apply-scenario (ADR-0015).',
+    'Engine code imports only types from the plant schema, applyScenario from @takt/plant-schema/apply-scenario and PLANT_LIMITS from @takt/plant-schema/limits (ADR-0015, ADR-0016).',
 };
 
 const nondeterministicProperties = [
@@ -157,5 +158,17 @@ export default defineConfig(
     // reads the browser's user agent.
     files: ['measurements/**/*.ts'],
     rules: { 'no-restricted-globals': 'off' },
+  },
+  {
+    // The measurements and the long specs time the engine from outside it.
+    files: ['measurements/**/*.ts', 'src/**/*.long.spec.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        ...nondeterministicProperties.filter(
+          ({ object }) => object !== 'performance',
+        ),
+      ],
+    },
   },
 );

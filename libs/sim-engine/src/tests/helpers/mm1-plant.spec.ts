@@ -26,4 +26,12 @@ describe('makeMm1Plant', () => {
       { durationH: 2_190_000 / 3600, warmupMin: 100 },
     ]);
   });
+
+  it('sets the source queue capacity', () => {
+    const plant = makeMm1Plant({}, 4);
+
+    expect(plant.elements[0]).toMatchObject({
+      params: { queueCapacity: 4 },
+    });
+  });
 });

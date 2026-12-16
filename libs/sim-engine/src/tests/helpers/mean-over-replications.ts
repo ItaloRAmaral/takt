@@ -1,6 +1,6 @@
 import type { CompiledPlant } from '../../model/compiled-plant.js';
 import type { CompletedReplication } from '../../replication/replication-result.js';
-import type { RunOptions } from '../../replication/run-options.js';
+import type { ResolvedRunOptions } from '../../replication/run-options.js';
 import { simulateReplication } from '../../replication/simulate-replication.js';
 import { requireCompleted } from './require-completed.js';
 
@@ -21,7 +21,7 @@ import { requireCompleted } from './require-completed.js';
 export function meanOverReplications(
   plant: CompiledPlant,
   replicationCount: number,
-  options: RunOptions,
+  options: ResolvedRunOptions,
   read: (result: CompletedReplication) => number,
 ): number {
   let total = 0;

@@ -1,6 +1,12 @@
 import type { Plant } from '@takt/plant-schema';
 import { compilePlant } from '../model/compile-plant.js';
-import type { RunOptions } from '../replication/run-options.js';
+import type { CompletedReplication } from '../replication/replication-result.js';
+import {
+  DEFAULT_SIMULATION_LIMITS,
+  type ResolvedRunOptions,
+  type RunOptions,
+  type SimulationLimits,
+} from '../replication/run-options.js';
 import { meanSeriesOf, type MeanSeriesSlice } from '../stats/mean-series.js';
 import { MSER_BATCH_SIZE, MSER_MIN_OBSERVATION_COUNT } from '../stats/mser.js';
 import { SERIES_SLICE_SEC } from '../stats/series.js';
@@ -33,6 +39,7 @@ const EXTENSION_BATCH_DIVISOR = 10;
 
 interface Attempt {
   readonly attemptCount: number;
+  readonly spentStepCount: number;
   readonly sliceCount: number;
   readonly series: readonly MeanSeriesSlice[];
   readonly cuts: WarmupCuts;
@@ -45,15 +52,18 @@ interface Attempt {
  * cuts the mean series of throughput, WIP and lead time by MSER-5 and
  * suggests the largest cut. While a cut is invalid, it runs the pilots
  * again from 0 with 10% more batches, up to 10 attempts. The scenario's
- * warm-up is ignored.
+ * warm-up is ignored. The event limit is the call's: the pilots of each
+ * attempt share what the earlier attempts left.
  *
  * @param plant - A plant accepted by `validatePlant`.
  * @param scenarioId - One of the plant's scenarios, in the steady state.
- * @param options - The safety limits.
+ * @param options - The safety limits, {@link DEFAULT_SIMULATION_LIMITS}
+ *   when absent.
  * @returns The suggestion, the cut of each indicator, the mean series and
  *   what reproduces them.
- * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` as soon as a pilot
- *   passes a limit; `INVALID_PLANT` as `compilePlant`; `PLANT_DEADLOCK`
+ * @throws {SimulationError} `SIMULATION_LIMIT_EXCEEDED` when the slices of
+ *   an attempt pass their limit, and as soon as a pilot passes its share of
+ *   the event limit; `INVALID_PLANT` as `compilePlant`; `PLANT_DEADLOCK`
  *   when a pilot locked up (RN-SIM-017).
  * @throws {Error} Without a code, a defect of the caller: an unknown
  *   scenario, or one that is not a steady state.
@@ -64,8 +74,9 @@ interface Attempt {
 export function suggestWarmup(
   plant: Plant,
   scenarioId: string,
-  options: Pick<RunOptions, 'limits'>,
+  options: Pick<RunOptions, 'limits'> = {},
 ): WarmupSuggestion {
+  const limits = options.limits ?? DEFAULT_SIMULATION_LIMITS;
   const scenario = plant.scenarios.find(({ id }) => id === scenarioId);
 
   if (scenario === undefined) {
@@ -89,20 +100,24 @@ export function suggestWarmup(
   const pilotReplications = [...Array(PILOT_COUNT).keys()].map(
     (pilot) => PILOT_FIRST_REPLICATION + pilot,
   );
-  const runAttempt = (attemptCount: number): Attempt => {
+  const runAttempt = (
+    attemptCount: number,
+    earlierStepCount: number,
+  ): Attempt => {
     const sliceCount =
       initialSliceCount + (attemptCount - 1) * extensionSliceCount;
-    const series = pilotSeriesOf(
-      plant,
-      scenarioId,
-      sliceCount,
-      pilotReplications,
-      options,
-    );
+    const pilots = runPilots(plant, scenarioId, sliceCount, pilotReplications, {
+      ...limits,
+      eventCount: limits.eventCount - earlierStepCount,
+    });
+    const series = meanSeriesOf(pilots.map(({ series }) => series));
     const cuts = cutsOf(series);
 
     return {
       attemptCount,
+      spentStepCount:
+        earlierStepCount +
+        pilots.reduce((sum, { stepCount }) => sum + stepCount, 0),
       sliceCount,
       series,
       cuts,
@@ -110,13 +125,13 @@ export function suggestWarmup(
     };
   };
 
-  let attempt = runAttempt(1);
+  let attempt = runAttempt(1, 0);
 
   while (
     attempt.warmupMin === null &&
     attempt.attemptCount < MAX_ATTEMPT_COUNT
   ) {
-    attempt = runAttempt(attempt.attemptCount + 1);
+    attempt = runAttempt(attempt.attemptCount + 1, attempt.spentStepCount);
   }
 
   return {
@@ -133,14 +148,14 @@ export function suggestWarmup(
   };
 }
 
-function pilotSeriesOf(
+function runPilots(
   plant: Plant,
   scenarioId: string,
   sliceCount: number,
   pilotReplications: readonly number[],
-  options: Pick<RunOptions, 'limits'>,
-): MeanSeriesSlice[] {
-  const pilotOptions: RunOptions = { limits: options.limits, recordLog: false };
+  limits: SimulationLimits,
+): CompletedReplication[] {
+  const pilotOptions: ResolvedRunOptions = { limits, recordLog: false };
   const pilotPlant: Plant = {
     ...plant,
     scenarios: plant.scenarios.map((scenario) =>
@@ -155,11 +170,5 @@ function pilotSeriesOf(
     ),
   };
   const compiled = compilePlant(pilotPlant, scenarioId, pilotOptions);
-  const pilots = simulateReplications(
-    compiled,
-    pilotReplications,
-    pilotOptions,
-  );
-
-  return meanSeriesOf(pilots.map(({ series }) => series));
+  return simulateReplications(compiled, pilotReplications, pilotOptions);
 }

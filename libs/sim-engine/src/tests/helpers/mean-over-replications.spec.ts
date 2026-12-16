@@ -1,5 +1,5 @@
 import { compilePlant } from '../../model/compile-plant.js';
-import type { RunOptions } from '../../replication/run-options.js';
+import type { ResolvedRunOptions } from '../../replication/run-options.js';
 import { catchError } from './catch-error.js';
 import {
   makeFixedSource,
@@ -14,7 +14,7 @@ import {
 } from './make-plant.js';
 import { meanOverReplications } from './mean-over-replications.js';
 
-const options: RunOptions = { limits: testLimits, recordLog: false };
+const options: ResolvedRunOptions = { limits: testLimits, recordLog: false };
 
 describe('meanOverReplications', () => {
   it('averages a value read from replications 0 to n − 1', () => {

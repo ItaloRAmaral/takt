@@ -2,7 +2,7 @@
 
 > **Resumo.** Cada ADR registra uma decisão técnica completa: contexto, decisão, alternativas, consequências e como verificar que ela está sendo seguida. Decisões de produto ficam nos PDRs, em [`../pdr/`](../pdr/README.md). O **como** o sistema funciona hoje fica nos documentos vivos de [`../architecture/`](../architecture/README.md).
 
-Atualizado em 26/11/2026. Os registros 0001 a 0012 foram aceitos por Italo em 20/10/2026; o 0013, em 03/11/2026; o 0014, em 18/11/2026; o 0015, em 26/11/2026.
+Atualizado em 15/12/2026. Os registros 0001 a 0012 foram aceitos por Italo em 20/10/2026; o 0013, em 03/11/2026; o 0014, em 18/11/2026; o 0015, em 26/11/2026; o 0016, em 15/12/2026.
 
 ## Como funciona
 
@@ -32,6 +32,7 @@ Atualizado em 26/11/2026. Os registros 0001 a 0012 foram aceitos por Italo em 20
 | [0013](0013-erros-esperados.md) | Erros esperados como exceções com código | `takt-core-api`, `sim-engine`, Worker, testes | Aceito | 03/11/2026 |
 | [0014](0014-log-e-exp-proprios-no-motor.md) | Logaritmo e exponencial próprios no motor (port do fdlibm) | `sim-engine`, CI | Aceito | 18/11/2026 |
 | [0015](0015-cenario-aplicado-e-series-do-motor.md) | Cenário aplicado e séries do núcleo do motor (complementa o ADR-0011) | `sim-engine`, `plant-schema` | Aceito | 26/11/2026 |
+| [0016](0016-limites-do-esquema-no-motor.md) | O motor importa os limites do esquema por um caminho próprio (complementa os ADRs 0011 e 0015) | `sim-engine`, `plant-schema` | Aceito | 15/12/2026 |
 
 ## Temas ainda sem ADR
 

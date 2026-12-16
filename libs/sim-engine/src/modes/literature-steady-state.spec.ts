@@ -1,5 +1,6 @@
 import type { Plant } from '@takt/plant-schema';
-import type { RunOptions } from '../replication/run-options.js';
+import { compilePlant } from '../model/compile-plant.js';
+import type { ResolvedRunOptions } from '../replication/run-options.js';
 import type { Estimate } from '../stats/estimate.js';
 import {
   makeBuffer,
@@ -12,11 +13,12 @@ import {
   makeStation,
   testLimits,
 } from '../tests/helpers/make-plant.js';
+import { meanOverReplications } from '../tests/helpers/mean-over-replications.js';
 import { makeMm1Plant } from '../tests/helpers/mm1-plant.js';
 import { requireValidPlant } from '../tests/helpers/require-valid-plant.js';
 import { run } from './run.js';
 
-const options: RunOptions = { limits: testLimits, recordLog: false };
+const options: ResolvedRunOptions = { limits: testLimits, recordLog: false };
 
 function requireMean(estimate: Estimate): number {
   if (estimate.mean === null) {
@@ -133,6 +135,21 @@ describe(
       expect(
         Math.abs(wip - throughputPerSec * leadTimeSec) / wip,
       ).toBeLessThanOrEqual(0.01);
+    });
+
+    it('UC-SIM-002: M/M/1/K with ρ = 0.8 and K = 5 loses 1024/11529 of the arrivals', () => {
+      const compiled = compilePlant(makeMm1Plant({}, 4), 'base', options);
+
+      const lostShare = meanOverReplications(
+        compiled,
+        10,
+        options,
+        (result) =>
+          result.indicators.lostArrivalCount / result.indicators.arrivalCount,
+      );
+
+      expect(lostShare).toBeGreaterThan(0.0804);
+      expect(lostShare).toBeLessThan(0.0972);
     });
 
     it('UC-SIM-002: a station that never starves is available 240/255 of the time and makes 60 × 240/255 parts per hour', () => {

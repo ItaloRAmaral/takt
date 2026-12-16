@@ -25,7 +25,7 @@ import type {
 } from './replication-result.js';
 import { restoreRun } from './restore-run.js';
 import { UNDECIDED } from './routing.js';
-import type { RunOptions } from './run-options.js';
+import type { ResolvedRunOptions } from './run-options.js';
 import { saveReplication } from './save-replication.js';
 import { takeStatisticsSnapshot } from './statistics-snapshot.js';
 import {
@@ -72,7 +72,8 @@ import {
  * @param plant - The plant, from `compilePlant`.
  * @param replication - The replication number, which picks the substream of
  *   every stream.
- * @param options - The run options: the event limit and whether to log.
+ * @param options - The run options: the event limit of this replication
+ *   (its share of the call's, from the caller) and whether to log.
  * @returns Either the completed replication, with the indicators, the series
  *   of 60 s, the final state and, when asked, the log; or, when parts came
  *   to wait on each other in a cycle, the deadlocked replication, stopped at
@@ -91,7 +92,7 @@ import {
 export function simulateReplication(
   plant: CompiledPlant,
   replication: number,
-  options: RunOptions,
+  options: ResolvedRunOptions,
 ): ReplicationResult {
   const run = startReplication(plant, replication, options);
   const deadlock = advanceBefore(run, Infinity);
@@ -112,7 +113,8 @@ export function simulateReplication(
  * @param plant - The plant, from `compilePlant`.
  * @param replication - The replication number, which picks the substream of
  *   every stream.
- * @param options - The run options: the event limit and whether to log.
+ * @param options - The run options: the event limit of this replication
+ *   (its share of the call's, from the caller) and whether to log.
  * @returns The replication, at its start.
  * @throws {RangeError} When `replication` is outside 0 to 2^51 − 1.
  *
@@ -122,7 +124,7 @@ export function simulateReplication(
 export function startReplication(
   plant: CompiledPlant,
   replication: number,
-  options: RunOptions,
+  options: ResolvedRunOptions,
 ): Run {
   const run = createRun(plant, replication, options);
 
@@ -227,6 +229,7 @@ export function finishReplication(run: Run): CompletedReplication {
     finalState: describeStateAt(run, plant.endSec),
     log: run.log,
     saved: saveReplication(run),
+    stepCount: run.counts.stepCount,
   };
 }
 
@@ -266,7 +269,7 @@ function processPass(run: Run, tSec: number): Deadlock | null {
 function createRun(
   plant: CompiledPlant,
   replication: number,
-  options: RunOptions,
+  options: ResolvedRunOptions,
 ): Run {
   const drawnSlots = plant.elements.flatMap(drawnSlotsOf);
   const conveyors = plant.elements.filter(
