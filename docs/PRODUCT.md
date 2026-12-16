@@ -109,6 +109,7 @@ Detalhe: [milestones.md](product/milestones.md).
 | [product/access.md](product/access.md) | Organização, papéis, planos, grupos | Criado |
 | [product/plant-model.md](product/plant-model.md) | Modelo conceitual da planta | Criado |
 | [product/simulation.md](product/simulation.md) | Motor, indicadores, validação | Criado |
+| [product/validacao-do-motor.md](product/validacao-do-motor.md) | Resultado de cada teste do motor contra a literatura | Criado (motor 0.4.0) |
 | [product/ux-visual.md](product/ux-visual.md) | Identidade visual, UX, i18n | Criado |
 | [product/milestones.md](product/milestones.md) | Marcos e estado de cada um | Criado |
 | [product/risks.md](product/risks.md) | Riscos de produto | Criado |

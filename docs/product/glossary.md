@@ -2,7 +2,7 @@
 
 > **Resumo.** Termos do Takt em português, o equivalente em inglês (interface) e o nome usado no código. O código é sempre em inglês; esta tabela é a ponte e a fonte para a internacionalização.
 
-Atualizado em 15/12/2026.
+Atualizado em 16/12/2026.
 
 ## Produto e acesso
 
@@ -59,6 +59,9 @@ Atualizado em 15/12/2026.
 | Variabilidade (tempo fixo ou distribuição) | Variability | `Variability` (tipo interno do motor; `kind`) |
 | Log de eventos | Event log | `eventLog`; no motor, `log` do resultado da replicação (`LogEvent`) |
 | Série por intervalo (fatia de 1 minuto) | Time series (slice) | `series` (`SeriesSlice`) |
+| Teto de segurança | Safety limit | `SimulationLimits` (os padrões medidos: `DEFAULT_SIMULATION_LIMITS`); `SIMULATION_LIMIT_EXCEEDED` ao passar |
+| Teto de eventos (eventos mais movimentos de peças, da execução inteira) | Event limit | `eventCount` |
+| Teto de fatias (replicações vezes fatias de 1 minuto) | Slice limit | `sliceCount` |
 | Estado final | Final state | `finalState` |
 | Estado salvo (de onde o modo continuar retoma) | Saved state | `savedState` (`SavedState`) |
 | Início da execução (T0) | Run start | `startSec` |

@@ -2,7 +2,7 @@
 
 > **Resumo.** Regras exatas e testáveis do Takt, com ID estável (`RN-<DOMÍNIO>-NNN`). Cada regra nasce de um PDR e aparece no nome dos testes que a verificam. Os casos de uso citam as regras; não as reescrevem.
 
-Atualizado em 10/12/2026.
+Atualizado em 16/12/2026.
 
 ## Formato
 
@@ -40,7 +40,7 @@ A API devolve códigos, nunca frases ([RN-I18-004](i18n.md)). Os nomes ficam em 
 | `INVALID_PLANT` | A planta não pode rodar; acompanha os erros por elemento | 422 |
 | `VALIDATION_ERROR` | Corpo, parâmetros ou *query* fora do formato; acompanha a lista `{ path, code }` | 422 |
 | `INVALID_GROUP_CODE` | Código de grupo inexistente ou desativado | 404 |
-| `SIMULATION_LIMIT_EXCEEDED` | A execução passou de um teto de segurança (elementos, duração ou eventos); acompanha `{ limit, replication }`, em que `replication` é o número da replicação que passou do teto de eventos, para reproduzi-la, ou vazio nos tetos verificados antes de rodar (elementos, duração). A execução para na hora e não devolve resultado parcial; o teto vence uma linha travada numa replicação anterior | 422 |
+| `SIMULATION_LIMIT_EXCEEDED` | A execução passou de um teto de segurança (elementos, duração, eventos ou fatias); acompanha `{ limit, replication }`, em que `replication` é o número da replicação que passou da parte dela no teto de eventos, para reproduzi-la, ou vazio nos tetos verificados antes de rodar (elementos, duração, fatias). A execução para na hora e não devolve resultado parcial; o teto vence uma linha travada numa replicação anterior | 422 |
 | `PLANT_DEADLOCK` | A linha travou numa replicação: peças bloqueadas esperam umas pelas outras em ciclo ([RN-SIM-017](simulation.md)); todas as replicações rodam, e o erro acompanha `{ deadlockedCount, replicationCount, first: { replication, tSec, elementIds } }`: quantas travaram, de quantas, e o ciclo e o instante da primeira que travou (a de menor número). Não traz indicadores nem log | 422 |
 
 ## Avisos do resultado

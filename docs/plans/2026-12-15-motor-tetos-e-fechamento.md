@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Aprovado |
+| Status | Concluído (16/12/2026) |
 | Data | 15/12/2026 |
 | Pedido | "mergeado, pode prosseguir" (15/12/2026), depois do PR #17, para a linha 9 do roteiro: "Valores padrão dos tetos, medidos; relatório dos testes contra a literatura para o post", com "Teste de desempenho que fixa os tetos". Às três perguntas do planejamento o usuário respondeu "continue", e as recomendações foram adotadas; depois confirmou: "escreve o ADR-0016, tentativas dividem o teto, valores confirmados" |
 | Contexto | [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) ("Em aberto", itens 2, 8 e 10, riscos); [ADR-0015](../adr/0015-cenario-aplicado-e-series-do-motor.md) (o motor só importa tipos e o `applyScenario` do esquema); [ADR-0009](../adr/0009-estrategia-de-testes.md); [ADR-0013](../adr/0013-erros-esperados.md); [UC-SIM-002](../product/use-cases/uc-sim-002-executar-simulacao.md) (2a, 4a), [UC-SIM-003](../product/use-cases/uc-sim-003-sugerir-aquecimento.md) (2a), [UC-SIM-004](../product/use-cases/uc-sim-004-avancar-ate-instante.md) (3a); [simulation.md](../product/simulation.md), "Validação contra a literatura"; [milestones.md](../product/milestones.md); [`sim-engine.md`](../architecture/sim-engine.md); [`code-style.md`](../architecture/code-style.md) seções 3, 7 e 10 |
@@ -263,15 +263,26 @@ Testes, cada um vermelho antes do código (nomes e níveis em "Plano de testes")
 - Criar: `docs/product/validacao-do-motor.md`.
 - Modificar: `docs/product/simulation.md` (link para o relatório; o critério do M/M/1/K), `docs/PRODUCT.md` (mapa), `docs/architecture/sim-engine.md`, `docs/product/use-cases/uc-sim-002-executar-simulacao.md` (2a com o teto de fatias; 4a com o teto dividido; tira "Pendentes nesses docs: valores dos tetos (ADR-0011)" de "Regras e decisões"), `docs/product/references.md` (a linha de Kleinrock passa a embasar também o M/M/1/K), `docs/adr/README.md` (o ADR-0016), `uc-sim-003-sugerir-aquecimento.md` (2a), `uc-sim-004-avancar-ate-instante.md` (3a: o passo a passo recebe o teto inteiro), `docs/product/rules/README.md` (`SIMULATION_LIMIT_EXCEEDED` com `sliceCount`), `docs/product/glossary.md` (teto de fatias), `docs/product/milestones.md`, `docs/plans/2026-11-04-roteiro-motor.md`, `docs/plans/README.md`, este plano.
 
-- [ ] **Passo 1: relatório.** Para cada caso da tabela de validação: fonte, condição do modelo, valor esperado, tolerância e se ela é teórica ou medida, semente, replicações e duração, valor medido no motor 0.4.0, nome do teste e onde roda (PR ou noturno). O valor medido sai de uma sonda temporária, apagada depois; com a mesma semente, o teste dá o mesmo valor (RN-SIM-001). Um caso sem teste aparece como tal.
-- [ ] **Passo 2: rascunho do post** na conversa, a partir do relatório, para o usuário revisar; não entra no repositório.
-- [ ] **Passo 3: documentos vivos** listados em "Arquivos".
-- [ ] **Passo 4: fechar o roteiro.** Linha 9 "Concluído (data)"; status do roteiro "Concluído"; cada pendência sem dono ganha destino (o esquema Zod do `SavedState` vai para o marco 3, com a importação; os Workers em paralelo e o acúmulo de eventos do passo a passo na cena, para o marco 2; a razão agregada ΣA/ΣB fica como refinamento futuro); o roteiro e o `sim-engine.md` dizem onde cada item do "Em aberto" do ADR-0011 foi resolvido; o ADR-0011, aceito, não muda.
-- [ ] **Passo 5: revisão do marco 1** em `milestones.md`: o que saiu, o que mudou e o tempo-alvo do marco 2, com as respostas do usuário (perguntas na hora, no máximo 3).
-- [ ] **Passo 6: verificação final.** `pnpm nx run-many -t lint typecheck test` e `pnpm exec prettier --check .` · Esperado: PASSA, sem avisos. Ler a saída inteira do lint.
-- [ ] **Passo 7:** status "Concluído (data)" neste plano e no índice.
+- [x] **Passo 1: relatório.** Para cada caso da tabela de validação: fonte, condição do modelo, valor esperado, tolerância e se ela é teórica ou medida, semente, replicações e duração, valor medido no motor 0.4.0, nome do teste e onde roda (PR ou noturno). O valor medido sai de uma sonda temporária, apagada depois; com a mesma semente, o teste dá o mesmo valor (RN-SIM-001). Um caso sem teste aparece como tal.
+- [x] **Passo 2: rascunho do post** na conversa, a partir do relatório, para o usuário revisar; não entra no repositório.
+- [x] **Passo 3: documentos vivos** listados em "Arquivos".
+- [x] **Passo 4: fechar o roteiro.** Linha 9 "Concluído (data)"; status do roteiro "Concluído"; cada pendência sem dono ganha destino (o esquema Zod do `SavedState` vai para o marco 3, com a importação; os Workers em paralelo e o acúmulo de eventos do passo a passo na cena, para o marco 2; a razão agregada ΣA/ΣB fica como refinamento futuro); o roteiro e o `sim-engine.md` dizem onde cada item do "Em aberto" do ADR-0011 foi resolvido; o ADR-0011, aceito, não muda.
+- [x] **Passo 5: revisão do marco 1** em `milestones.md`: o que saiu, o que mudou e o tempo-alvo do marco 2, com as respostas do usuário (perguntas na hora, no máximo 3).
+- [x] **Passo 6: verificação final.** `pnpm nx run-many -t lint typecheck test` e `pnpm exec prettier --check .` · Esperado: PASSA, sem avisos. Ler a saída inteira do lint.
+- [x] **Passo 7:** status "Concluído (data)" neste plano e no índice.
 
-**Commit sugerido:** `docs: close the engine roadmap and milestone 1` · arquivos: os listados.
+**Diferenças na execução (16/12/2026):**
+
+- **Relatório:** os 12 casos da tabela de validação têm teste, e todos passam no motor 0.4.0. Os valores medidos saíram de uma sonda temporária de 16/12/2026, apagada depois, com as plantas, as sementes e as replicações dos testes; a cobertura do IC da disponibilidade em 200 sementes deu 193, como no 6b. Achado: os testes da disponibilidade no turno e do retrabalho, do sub-plano 5, ainda usam faixas de 95% (1,96 σ), abaixo do critério de cerca de 4 erros-padrão do `simulation.md`; o usuário decidiu alargá-los agora ("alarga agora", 16/12/2026). As faixas passaram a z = 4 com os mesmos desvios do plano do sub-plano 5, arredondadas para dentro: passagens em [1,7167; 1,7833] (σ = 0,829, mais 0,0003 de censura), refugo em [0,1119; 0,1381] e disponibilidade no turno em [0,93545; 0,95037] (σ ≈ 0,059 por turno, sobre 1.000 turnos). Os valores medidos não mudam, porque a semente e a planta são as mesmas, e os testes passam antes e depois: alargar uma faixa não tem fase vermelha. O relatório deixou de marcá-los.
+- **UC-SIM-004, 3a:** o plano dizia "o passo a passo recebe o teto inteiro", mas a tarefa 2 deu a ele a parte da replicação 0 do `run` (teste `a step run gets the event limit of replication 0 of the run`); o caso de uso descreve o que o código faz.
+- **Documentos a mais:** o `workspace.md` (o spec longo novo dos tetos) e o `PRODUCT.md` (o relatório no mapa). O `sim-engine.md` ganhou as seções "Testes do sub-plano 9", "Mutação (sub-plano 9)" e "\"Em aberto\" do ADR-0011", e a "Tetos medidos" ganhou "Como os tetos se aplicam" e os testes longos.
+- **Roteiro:** além das pendências listadas no passo 4, fecharam a do teto de elementos num só lugar (ADR-0016), a do evento no instante t (sub-plano 8), a dos valores dos tetos e a da memória do resultado (teto de fatias); a do acúmulo dos trechos do passo a passo na cena entrou como linha nova, com dono no marco 2.
+
+- **Código fora dos arquivos:** `libs/sim-engine/src/replication/simulate-replication.spec.ts`, pelas faixas acima. O `docs/adr/README.md` já trazia o ADR-0016 desde a aceitação e não mudou.
+- **Marco 1:** a revisão está em `milestones.md`. O marco levou cerca de 6 semanas (de 03/11 a 16/12/2026) contra 2 a 3 estimadas; o tempo-alvo do marco 2 é de 4 a 5 semanas, e o usuário não acrescentou nada a "o que mudou".
+- **Verificação:** `pnpm nx run-many -t lint typecheck test --skip-nx-cache` passou: 769 testes no motor, 264 no esquema, lint sem avisos. `pnpm exec prettier --check .` passou.
+
+**Commit sugerido:** `docs: close the engine roadmap and milestone 1` · arquivos: os listados e o spec acima.
 
 ---
 

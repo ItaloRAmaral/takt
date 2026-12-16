@@ -2,7 +2,7 @@
 
 > **Resumo.** A aplicação executa uma replicação aos poucos: pede ao motor que avance até um instante, recebe os eventos desse trecho e o estado da fábrica naquele momento, e repete. É a base da reprodução controlável da cena 3D (marco 2) e, no futuro, da interação em tempo real.
 
-Atualizado em 15/12/2026 · Marco 1 · Decisões: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [ADR-0011](../../adr/0011-motor-de-simulacao-e-esquema.md), item 9.
+Atualizado em 16/12/2026 · Marco 1 · Decisões: [PDR-0008](../../pdr/0008-simulacao-com-reproducao.md), [ADR-0011](../../adr/0011-motor-de-simulacao-e-esquema.md), item 9.
 
 | Campo | Valor |
 | --- | --- |
@@ -30,7 +30,7 @@ Atualizado em 15/12/2026 · Marco 1 · Decisões: [PDR-0008](../../pdr/0008-simu
 - **2a.** O instante pedido é anterior ao relógio atual: é um defeito de quem chama, e o motor lança um erro sem código (ADR-0013). Voltar no tempo é papel da cena, que já tem os eventos recebidos e os reproduz de novo, sem pedir nada ao motor (RN-SIM-002).
 - **2b.** O instante pedido passa da duração do cenário: o motor avança só até a duração e encerra a replicação.
 - **2c.** Um pedido depois do fim da replicação, de uma linha travada ou de um erro é defeito de quem chama: o motor lança um erro sem código (ADR-0013).
-- **3a.** A execução passa de um teto de segurança: o motor para e lança `SIMULATION_LIMIT_EXCEEDED` (ADR-0011, ADR-0013). O teto de eventos conta a replicação inteira, somando os pedidos.
+- **3a.** A execução passa de um teto de segurança: o motor para e lança `SIMULATION_LIMIT_EXCEEDED` (ADR-0011, ADR-0013). Os tetos são os da execução completa do mesmo cenário: as fatias contam todas as replicações do cenário, conferidas no início, e a replicação animada recebe a mesma parte do teto de eventos que a replicação 0 da execução completa, para que o que roda passo a passo também rode inteiro. Essa parte conta a replicação inteira, somando os pedidos.
 - **3b.** Peças passam a esperar umas pelas outras em ciclo ([RN-SIM-017](../rules/simulation.md)): o motor devolve os eventos até a trava, o estado naquele instante e os elementos do ciclo, e a replicação termina sem erro.
 
 ## Em aberto
