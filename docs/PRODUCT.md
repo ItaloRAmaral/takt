@@ -2,7 +2,7 @@
 
 > **Resumo.** Takt é uma plataforma web com uma fábrica virtual em 3D, montada no navegador e movida por um motor de simulação de eventos discretos, para ensinar, treinar e, no futuro, analisar fábricas reais. O MVP ensina gargalo, filas e OEE. Este arquivo é a porta de entrada: dá a visão geral e aponta para os documentos de detalhe.
 
-Atualizado em 20/10/2026 · Status: produto definido; arquitetura a definir.
+Atualizado em 16/12/2026 · Status: marco 1 concluído (esquema da planta e motor); marco 2 em andamento.
 
 Convenção usada nos documentos de produto: **fato** (verificável), **estimativa** (nossa conta, não medida) e **palpite** (aposta a validar).
 
@@ -56,7 +56,7 @@ Produção (MVP) → Estoque + PCP → Manutenção → Qualidade.
 - Variabilidade (fixa, exponencial, normal truncada, triangular), falhas (MTBF e MTTR), defeitos e retrabalho.
 - Regras de roteamento definidas pelo usuário: por qualidade, por percentual e fila mais curta.
 - Reprodução controlável (play, pause, velocidade) e replicações com intervalo de confiança.
-- Três modos de execução (turno, continuar do turno anterior, regime estável), com assistente de aquecimento e aviso de utilização do gargalo.
+- Três modos de execução (turno, continuar do turno anterior, regime estável), com assistente de aquecimento e aviso de transiente longo no turno.
 - Indicadores: vazão, WIP, lead time, utilização, OEE e gargalo destacado.
 - Cenário guiado do gargalo e comparação de dois cenários.
 - Login, organizações, papéis, planos (só o gratuito), grupos, contas demo por papel.
@@ -90,8 +90,8 @@ Sem prazo final. Cada marco termina em algo mostrável, tem tempo-alvo e revisã
 
 | # | Entrega | Status |
 | --- | --- | --- |
-| 1 | Esquema da planta + motor + testes contra a literatura | Não iniciado |
-| 2 | Cena 3D reproduzindo uma planta pronta | Não iniciado |
+| 1 | Esquema da planta + motor + testes contra a literatura | Concluído (16/12/2026) |
+| 2 | Cena 3D reproduzindo uma planta pronta | Em andamento |
 | 3 | Editor 3D, salvar local, importar e exportar JSON | Não iniciado |
 | 4 | API: login, organizações, papéis, planos, RLS, contas demo | Não iniciado |
 | 5 | Grupos, publicar planta, cenário guiado, "em breve" | Não iniciado |
@@ -115,8 +115,8 @@ Detalhe: [milestones.md](product/milestones.md).
 | [product/risks.md](product/risks.md) | Riscos de produto | Criado |
 | [product/glossary.md](product/glossary.md) | Termos pt ↔ en, com o nome usado no código | Criado |
 | [product/references.md](product/references.md) | Bibliografia e o que cada obra embasa | Criado |
-| [product/rules/](product/rules/README.md) | Regras de negócio com ID (`RN-...`) | Criado (39 regras) |
-| [product/use-cases/](product/use-cases/README.md) | Casos de uso com ID (`UC-...`) | Marco 1 escrito (UC-SIM-001 a 004) |
+| [product/rules/](product/rules/README.md) | Regras de negócio com ID (`RN-...`) | Criado (66 regras) |
+| [product/use-cases/](product/use-cases/README.md) | Casos de uso com ID (`UC-...`) | Marcos 1 e 2 escritos (UC-SIM-001 a 006, UC-I18-001) |
 | [pdr/](pdr/README.md) | Decisões de produto (PDR) e regras reservadas | Criado (24 PDRs) |
 | [adr/](adr/README.md) | Decisões de arquitetura (ADR) | Em andamento (16 ADRs) |
 | [architecture/](architecture/README.md) | Como o sistema funciona hoje (documentos vivos) e o guia de estilo de código | Em andamento (`code-style`, `takt-core-api`) |
@@ -129,7 +129,7 @@ Detalhe: [milestones.md](product/milestones.md).
 
 - Disponibilidade de domínio e de marca para "Takt" (INPI).
 - Teste de uso com alguém de fora antes do marco 5.
-- Tempo-alvo de cada marco.
+- Tempo-alvo dos marcos 3 a 6.
 - Como mostrar o código fechado no portfólio (ADRs públicos, posts técnicos).
 - Revisão técnica do conteúdo didático em inglês.
 - Modelo comercial (preços e o que cada plano libera), para o futuro.

@@ -2,7 +2,7 @@
 
 > **Resumo.** Dica curta e painel "Saiba mais" para todo termo, indicador e campo; explicação do resultado revelada em degraus, terminando numa hipótese, nunca numa ordem. A ajuda é sob demanda e pode ser desligada; a informação correta sobre o número e os alertas de estado da fábrica nunca se desligam.
 
-Atualizado em 20/10/2026 · Origem: [PDR-0021](../../pdr/0021-explicacao-em-camadas.md). Base: [pesquisa sobre explicação em camadas](../../research/explicacao-em-camadas-na-interface.md).
+Atualizado em 16/12/2026 · Origem: [PDR-0021](../../pdr/0021-explicacao-em-camadas.md). Base: [pesquisa sobre explicação em camadas](../../research/explicacao-em-camadas-na-interface.md).
 
 ### RN-HLP-001: Cobertura de explicações
 
@@ -56,8 +56,8 @@ Atualizado em 20/10/2026 · Origem: [PDR-0021](../../pdr/0021-explicacao-em-cama
 
 ### RN-HLP-008: Informação correta sobre o número
 
-- **Enunciado:** o modo da execução, o aviso de utilização do gargalo, o intervalo de confiança e a indicação de empate (diferença dentro da variação) aparecem sempre, mesmo com as ajudas desligadas.
-- **Origem:** PDR-0021, [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md).
+- **Enunciado:** o modo da execução, o aviso de transiente longo no turno ([RN-SIM-011](simulation.md)), o intervalo de confiança e a indicação de empate (diferença dentro da variação) aparecem sempre, mesmo com as ajudas desligadas.
+- **Origem:** PDR-0021, [PDR-0020](../../pdr/0020-modos-de-simulacao-e-aquecimento.md); o aviso de transiente substitui o de utilização do gargalo pelo [PDR-0024](../../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md).
 - **Exemplo:** "M3 e M2 empatados como gargalo (0,96 e 0,95 ± 0,02)."
 - **Quando violada:** teste de interface com as ajudas desligadas.
 
@@ -70,8 +70,8 @@ Atualizado em 20/10/2026 · Origem: [PDR-0021](../../pdr/0021-explicacao-em-cama
 
 ### RN-HLP-010: Alertas de estado da fábrica
 
-- **Enunciado:** situações que pedem atenção ficam sempre visíveis, na cena 3D (sobre o elemento) e no painel de resultados, com cor **e** ícone, mesmo com as ajudas desligadas: gargalo; fila crescendo; buffer cheio; estação bloqueada (sem espaço à frente) ou sem material (nada chegando); máquina parada por falha; aviso de utilização do gargalo ([RN-SIM-011](simulation.md)).
-- **Origem:** PDR-0021.
+- **Enunciado:** situações que pedem atenção ficam sempre visíveis, na cena 3D (sobre o elemento) e no painel de resultados, com cor **e** ícone, mesmo com as ajudas desligadas: gargalo; fila crescendo; buffer cheio; estação bloqueada (sem espaço à frente) ou sem material (nada chegando); máquina parada por falha. O aviso de transiente longo no turno ([RN-SIM-011](simulation.md)) não pertence a um elemento e aparece só no painel de resultados, como pede a RN-HLP-008.
+- **Origem:** PDR-0021; o aviso de transiente, pelo [PDR-0024](../../pdr/0024-aviso-de-transiente-pela-segunda-metade-do-turno.md).
 - **Exemplo:** durante a reprodução, M2 fica com contorno vermelho e o ícone de chave inglesa enquanto está em reparo; o buffer B1 mostra "cheio" e M1, à frente dele, aparece como bloqueada.
 - **Quando violada:** teste de interface com as ajudas desligadas.
 - **Critério de "fila crescendo", escolhido pelo usuário por buffer:**
@@ -79,4 +79,5 @@ Atualizado em 20/10/2026 · Origem: [PDR-0021](../../pdr/0021-explicacao-em-cama
   - **porcentagem da capacidade:** a fila passou de X% da capacidade do buffer;
   - **tendência:** a fila aumentou de forma contínua nos últimos M minutos simulados.
 - **Padrão, se o usuário não escolher:** porcentagem da capacidade (80%) nos buffers com capacidade definida; tendência nas filas sem limite. **Estimativa:** valores sem base em literatura, a revisar com o uso.
+- **No esquema da planta v1:** toda fila da fonte e todo buffer têm capacidade, e o esquema não guarda o critério de cada buffer. Por isso vale sempre o padrão de 80% da capacidade, até o editor (marco 3) e um esquema que guarde a escolha.
 - **Em aberto:** os valores padrão de M e a forma de medir a tendência.

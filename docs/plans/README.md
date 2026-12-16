@@ -2,7 +2,7 @@
 
 > **Resumo.** Planos de implementação: o que vai ser construído, em quais arquivos, com quais testes, quais ameaças são tratadas e quais princípios de estilo são quebrados e por quê. Toda mudança de código ou configuração começa por um plano aprovado: curto, na conversa, para mudanças pequenas e locais; completo, nesta pasta, para o resto. Só texto de documentação, comentários e formatação dispensam plano. Os planos são escritos com a skill `planning-code-changes` (`.claude/skills/planning-code-changes/`).
 
-Atualizado em 15/12/2026.
+Atualizado em 16/12/2026.
 
 ## Como funciona
 
@@ -30,6 +30,8 @@ Atualizado em 15/12/2026.
 | [Assistente de aquecimento (sub-plano 7)](2026-12-09-motor-assistente-de-aquecimento.md) | Concluído (14/12/2026) | 09/12/2026 |
 | [Execução passo a passo (sub-plano 8)](2026-12-14-motor-passo-a-passo.md) | Concluído (15/12/2026) | 14/12/2026 |
 | [Tetos medidos e fechamento (sub-plano 9)](2026-12-15-motor-tetos-e-fechamento.md) | Concluído (16/12/2026) | 15/12/2026 |
+| [Roteiro: cena 3D reproduzindo a fábrica de exemplo (marco 2)](2026-12-16-roteiro-marco-2.md) | Aprovado | 16/12/2026 |
+| [A fatia vertical da `takt-web-app` (sub-plano 1b do marco 2)](2026-12-16-marco-2-fatia-vertical.md) | Aprovado | 16/12/2026 |
 
 ## Medição do revisor
 
@@ -50,3 +52,5 @@ O revisor fica só se achar o que a autorrevisão não acha. Depois de cinco pla
 | [Assistente de aquecimento](2026-12-09-motor-assistente-de-aquecimento.md) | 09/12/2026 | 2 e 5 (regras RN; determinismo do motor) | 4 | 5 / 6 | 0 |
 | [Execução passo a passo](2026-12-14-motor-passo-a-passo.md) | 14/12/2026 | 2 e 5 (regras RN; determinismo do motor) | 3 | 4 / 6 | 0 |
 | [Tetos medidos e fechamento](2026-12-15-motor-tetos-e-fechamento.md) | 15/12/2026 | 2 (casos de uso e o erro `SIMULATION_LIMIT_EXCEEDED`) | 5 | 6 / 8 | 0 |
+| [Roteiro: cena 3D reproduzindo a fábrica de exemplo (marco 2)](2026-12-16-roteiro-marco-2.md) | 16/12/2026 | 1 e 5 (roteiro; determinismo do motor no navegador) | 4 | 7 / 12 | 0 |
+| [A fatia vertical da `takt-web-app` (sub-plano 1b)](2026-12-16-marco-2-fatia-vertical.md) | 16/12/2026 | 2, 3 e 5 (RN-I18-001 e RN-SIM-001, 003, 012; mensagens do Worker e armazenamento; determinismo do motor no navegador) | 4 | 7 / 7 | 0 |

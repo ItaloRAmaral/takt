@@ -2,7 +2,7 @@
 
 > **Resumo.** Cada PDR registra uma decisão de produto: contexto, decisão, alternativas, consequências e as regras de negócio que ela gera. Decisões técnicas ficam nos ADRs, em [`../adr/`](../adr/README.md).
 
-Atualizado em 10/12/2026. Todos os registros abaixo foram aceitos por Italo: os PDRs 0001 a 0021 em 20/10/2026, o 0022 em 25/11/2026, e o 0023 e o 0024 em 10/12/2026.
+Atualizado em 16/12/2026. Todos os registros abaixo foram aceitos por Italo: os PDRs 0001 a 0021 em 20/10/2026, o 0022 em 25/11/2026, e o 0023 e o 0024 em 10/12/2026.
 
 ## Como funciona
 
@@ -51,7 +51,7 @@ IDs citados pelos PDRs; o texto exato está em [`product/rules/`](../product/rul
 | `RN-GRP` | Grupos | 001–004 | PDR-0011 |
 | `RN-PLT` | Plantas | 001–004 | PDR-0012 |
 | `RN-JSN` | JSON | 001–007 | PDR-0013 |
-| `RN-SIM` | Simulação | 001–017 | PDR-0008, 0014, 0020, 0022, 0023, 0024 |
+| `RN-SIM` | Simulação | 001–020 | PDR-0008, 0014, 0020, 0022, 0023, 0024 |
 | `RN-EDT` | Editor | 001–004 | PDR-0007, 0022 |
 | `RN-I18` | Idiomas | 001–004 | PDR-0016 |
 | `RN-HLP` | Explicação e ajuda | 001–010 | PDR-0021 |

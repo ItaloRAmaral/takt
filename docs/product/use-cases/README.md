@@ -2,7 +2,7 @@
 
 > **Resumo.** Cada caso de uso descreve um objetivo de quem usa o sistema, passo a passo, com as falhas e variações de cada passo. Os casos citam as regras (`RN-...`) e os ADRs, sem reescrevê-los, e dão nome aos testes (`UC-SIM-002: ...`). Cada marco começa escrevendo os seus.
 
-Atualizado em 03/11/2026 · Formato: Alistair Cockburn, *Writing Effective Use Cases* (2001), versão completa, sem o campo "Technology & Data Variations" · Decisões: [PDR-0015](../../pdr/0015-marcos-mostraveis.md).
+Atualizado em 16/12/2026 · Formato: Alistair Cockburn, *Writing Effective Use Cases* (2001), versão completa, sem o campo "Technology & Data Variations" · Decisões: [PDR-0015](../../pdr/0015-marcos-mostraveis.md).
 
 ## Formato
 
@@ -51,5 +51,10 @@ Atualizado em 03/11/2026 · Formato: Alistair Cockburn, *Writing Effective Use C
 | [UC-SIM-002](uc-sim-002-executar-simulacao.md) | Executar uma simulação | `@takt/sim-engine` | 1 |
 | [UC-SIM-003](uc-sim-003-sugerir-aquecimento.md) | Sugerir o aquecimento | `@takt/sim-engine` | 1 |
 | [UC-SIM-004](uc-sim-004-avancar-ate-instante.md) | Avançar a simulação até um instante | `@takt/sim-engine` | 1 |
+| [UC-SIM-005](uc-sim-005-rodar-planta-e-ver-resultado.md) | Rodar uma planta e ver o resultado | `takt-web-app` | 2 |
+| [UC-SIM-006](uc-sim-006-reproduzir-na-cena.md) | Reproduzir a simulação na cena 3D | `takt-web-app` | 2 |
+| [UC-I18-001](uc-i18-001-escolher-idioma.md) | Escolher o idioma da interface | `takt-web-app` | 2 |
 
 No marco 1 não há tela: o ator é a aplicação que chama o motor (a casca do Worker no `takt-web-app`; nos testes, a suíte). Professor e aluno aparecem como interessados. Os casos com tela, dos marcos 2 e 3, usam estes.
+
+No marco 2, o ator é o usuário na tela, aluno ou professor, ainda sem login (o login chega no marco 4); a planta é sempre a fábrica de exemplo.
