@@ -908,6 +908,16 @@ Estimativa: a mesma taxa varia até cerca de 60% entre rodadas iguais nesta máq
 
 **Normal truncada:** o peso de trocar os ciclos fixos da `demo` por normais truncadas (mesma média, desvio de 25% da média, limites em ± 2 desvios), por passo, em 72 h e pela mediana de 15 rodadas de cada, alternadas, foi +14% no Chromium, −14% no Firefox, +4% no Node e +1% no WebKit. Fica abaixo dos 20% em todos os ambientes, então, pela regra do plano, guardar Φ(a) e Φ(b) na compilação não ganha dono. Numa rodada anterior, sem alternar, deu de −24% a +26%: uma rodada inteira de um lado antes do outro pegava as variações da máquina.
 
+## M/M/1/K (sub-plano 9)
+
+O teste `UC-SIM-002: M/M/1/K with ρ = 0.8 and K = 5 loses 1024/11529 of the arrivals` (`literature-steady-state.spec.ts`) roda o `makeMm1Plant` com a fila da fonte K − 1 = 4 e estima a fração perdida pela média, entre as 10 replicações, de perdidas ÷ chegadas na janela de 480.000 s depois do aquecimento de 500 min. O valor esperado é p_K = ρ^K(1 − ρ)/(1 − ρ^(K+1)) = 1024/11529 ≈ 0,088819, e a faixa, de 4 erros-padrão pela variância teórica, é [0,0804; 0,0972].
+
+**Variância (estimativa, cálculo próprio):** sem fonte publicada para este estimador, `measurements/literature/mm1k_variance.py` a calcula com frações, numa cadeia de nascimento e morte de 6 estados, pela equação de Poisson com a matriz de desvio D = (Π − Q)⁻¹ − Π e pelo método delta na razão. O erro-padrão de uma replicação é 0,006658, e o da média de 10, 0,002105. Uma conferência com 200 replicações do motor (sonda temporária, 16/12/2026) deu média de 0,088667 e desvio-padrão de 0,006278 por replicação, a 6% do teórico. Para refazer a conta, na raiz do repositório:
+
+```bash
+python3 -I libs/sim-engine/measurements/literature/mm1k_variance.py
+```
+
 ## Casos de referência de `log` e `exp` (sub-plano 2)
 
 `src/tests/fixtures/fdlibm-cases.ts` guarda, para cada entrada, o que o fdlibm 5.3 compilado em C dá, o valor corretamente arredondado, todos como bits de `double` em hexadecimal (todo `NaN` é `7ff8000000000000`), e se o caso é "quase difícil" (`nearMidpoint`). É gerado, não editado à mão; fica no `.prettierignore` e fora da cobertura (código gerado, exclusão prevista no ADR-0009). Cada caso passa por uma função tipada (`toCase`), porque milhares de objetos literais com um campo booleano fazem o TypeScript montar uma união complexa demais (TS2590).

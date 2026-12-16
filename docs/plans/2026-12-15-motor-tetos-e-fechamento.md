@@ -238,10 +238,20 @@ Testes, cada um vermelho antes do código (nomes e níveis em "Plano de testes")
 
 **Arquivos:**
 - Modificar: `libs/sim-engine/src/tests/helpers/mm1-plant.ts` (`makeMm1Plant(changes: Partial<Scenario> & { readonly durationSec?: number } = {}, queueCapacity = 10_000): Plant`) e o spec dele (`makeMm1Plant: sets the source queue capacity`); `libs/sim-engine/src/modes/literature-steady-state.spec.ts`.
-- Criar: `libs/sim-engine/measurements/literature/mm1k_variance.py`, o cálculo da variância teórica, com o modo de rodar no `sim-engine.md`.
+- Criar: `libs/sim-engine/measurements/literature/mm1k_variance.py`, o cálculo da variância teórica, com o modo de rodar no `sim-engine.md` (também modificado).
 
-- [ ] **Passo 1:** `UC-SIM-002: M/M/1/K with ρ = 0.8 and K = 5 loses 1024/11529 of the arrivals`. Fila da fonte K − 1 = 4; p_K = ρ^K(1 − ρ)/(1 − ρ^(K+1)) = 1024/11529 ≈ 0,088819 ([simulation.md](../product/simulation.md), "Validação contra a literatura"). Estimador: perdidas ÷ chegadas na janela, média entre as replicações, no regime estável com o aquecimento do `makeMm1Plant`. **Tolerância:** 4 erros-padrão pela variância teórica, como manda o critério de `simulation.md`: a variância assintótica das perdas vem da cadeia de nascimento e morte de 6 estados (K = 5), pela matriz fundamental, e a da razão perdidas ÷ chegadas pelo método delta; o script em Python a calcula com `fractions`. Uma conferência com 200 replicações, só na tarefa, confere a ordem de grandeza. Se a conta não fechar, parar e levar ao usuário a troca de critério. O comportamento já existe; o teste deve passar de primeira, e isso fica registrado.
-- [ ] **Passo 2: rodar** `pnpm nx test sim-engine` · Esperado: PASSA.
+- [x] **Passo 1:** `UC-SIM-002: M/M/1/K with ρ = 0.8 and K = 5 loses 1024/11529 of the arrivals`. Fila da fonte K − 1 = 4; p_K = ρ^K(1 − ρ)/(1 − ρ^(K+1)) = 1024/11529 ≈ 0,088819 ([simulation.md](../product/simulation.md), "Validação contra a literatura"). Estimador: perdidas ÷ chegadas na janela, média entre as replicações, no regime estável com o aquecimento do `makeMm1Plant`. **Tolerância:** 4 erros-padrão pela variância teórica, como manda o critério de `simulation.md`: a variância assintótica das perdas vem da cadeia de nascimento e morte de 6 estados (K = 5), pela matriz fundamental, e a da razão perdidas ÷ chegadas pelo método delta; o script em Python a calcula com `fractions`. Uma conferência com 200 replicações, só na tarefa, confere a ordem de grandeza. Se a conta não fechar, parar e levar ao usuário a troca de critério. O comportamento já existe; o teste deve passar de primeira, e isso fica registrado.
+- [x] **Passo 2: rodar** `pnpm nx test sim-engine` · Esperado: PASSA.
+
+**Diferenças na execução (16/12/2026):**
+
+- **A conta fechou.** O script dá p_K = 1024/11529 ≈ 0,088819, variância assintótica de Y(T)/T de 3,782×10⁻³ por segundo (Y soma 1 − p_K por chegada perdida e −p_K por aceita), erro-padrão de 0,006658 numa replicação de 480.000 s e de 0,002105 na média de 10. A faixa do teste, de 4 erros-padrão arredondados para dentro na quarta casa, é [0,0804; 0,0972]. A variância sai da equação de Poisson com a matriz de desvio D = (Π − Q)⁻¹ − Π (a matriz fundamental do plano menos Π), sem fonte publicada para este estimador: fica como estimativa, cálculo próprio, no `sim-engine.md`.
+- **Conferência com 200 replicações** do motor, numa sonda temporária (apagada): média de 0,088667 e desvio-padrão de 0,006278 por replicação, a 6% do teórico; as 10 do teste dão 0,087906.
+- **O teste passou de primeira**, como o plano previa. Ele usa o `meanOverReplications` sobre o plano compilado, no molde do `literature-shift.spec.ts`; com isso, o `options` do spec passou a ser `ResolvedRunOptions`.
+- **`makeMm1Plant`:** o JSDoc diz que a fila de 10.000 do padrão na prática nunca enche com ρ = 0,8, e que a fila K − 1 faz do M/M/1 o M/M/1/K.
+- **`sim-engine.md`:** seção nova "M/M/1/K (sub-plano 9)", com a faixa, a variância, a conferência e o comando do script. A linha de data do topo fica para a tarefa 5.
+- **Verificação:** os 80 arquivos de teste do motor passam, com cobertura inalterada (99,76% das linhas e 99,3% dos ramos); lint, typecheck e Prettier passam.
+- **Revisão de código (16/12/2026), 2 ajustes aplicados:** no script, `fundamental` virou `pi_minus_generator` e `h_plus_mean` virou `fundamental_times_g`, e a linha da média de Y diz que deve dar 0; o docstring diz que as taxas, a janela e as replicações acompanham o `makeMm1Plant` e o teste. A saída do script não mudou.
 
 **Commit sugerido:** `test(sim-engine): check the lost arrivals of M/M/1/K` · arquivos: os listados.
 
