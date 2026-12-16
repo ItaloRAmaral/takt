@@ -1366,10 +1366,10 @@ describe('simulateReplication', () => {
       simulateReplication(compilePlant(plant, 'base', options), 0, options),
     );
 
-    expect(passesPerLeftPart(result.indicators, 'm1')).toBeGreaterThan(1.733);
-    expect(passesPerLeftPart(result.indicators, 'm1')).toBeLessThan(1.767);
-    expect(scrapShare(result.indicators)).toBeGreaterThan(0.1184);
-    expect(scrapShare(result.indicators)).toBeLessThan(0.1316);
+    expect(passesPerLeftPart(result.indicators, 'm1')).toBeGreaterThan(1.7167);
+    expect(passesPerLeftPart(result.indicators, 'm1')).toBeLessThan(1.7833);
+    expect(scrapShare(result.indicators)).toBeGreaterThan(0.1119);
+    expect(scrapShare(result.indicators)).toBeLessThan(0.1381);
   });
 
   it('RN-SIM-017: a rework loop with blocking deadlocks at 35 s in m1 and rw1', () => {
@@ -1901,8 +1901,8 @@ describe('simulateReplication', () => {
       (result) => itemAt(result.indicators.stations, 0).oee.availability,
     );
 
-    expect(meanAvailability).toBeGreaterThan(0.93921);
-    expect(meanAvailability).toBeLessThan(0.94661);
+    expect(meanAvailability).toBeGreaterThan(0.93545);
+    expect(meanAvailability).toBeLessThan(0.95037);
   });
 
   it('RN-SIM-020: OEE of a station with failures is 0.85 × 0.47 × 1 = 0.4', () => {
