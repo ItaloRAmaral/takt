@@ -2,7 +2,7 @@
 
 > **Resumo.** O tom mistura o técnico e sério com o leve e didático. A meta de facilidade é mensurável: montar uma linha de 3 estações e rodar em até 5 minutos, sem ajuda. O 3D é estilizado em *low-poly*. A interface é bilíngue (pt-BR padrão e inglês).
 
-Atualizado em 20/10/2026 · Decisões: [PDR-0007](../pdr/0007-montagem-3d-em-grade.md), [PDR-0016](../pdr/0016-idiomas.md), [PDR-0018](../pdr/0018-identidade-visual-e-ux.md) · Regras: [rules/editor.md](rules/editor.md), [rules/i18n.md](rules/i18n.md).
+Atualizado em 16/12/2026 · Decisões: [PDR-0007](../pdr/0007-montagem-3d-em-grade.md), [PDR-0016](../pdr/0016-idiomas.md), [PDR-0018](../pdr/0018-identidade-visual-e-ux.md) · Regras: [rules/editor.md](rules/editor.md), [rules/i18n.md](rules/i18n.md).
 
 ## Critério de facilidade
 
@@ -18,7 +18,7 @@ Quem nunca viu o Takt monta uma linha de 3 estações e roda em até **5 minutos
   - **painel "Saiba mais"** ao lado, sem bloquear a tela, do concreto (a planta aberta) ao abstrato (a regra geral);
   - **explicação do resultado em degraus**: meta → dica de processo → diagnóstico depois de o usuário prever → hipótese para testar;
   - **planejamento de experimentos** sob demanda.
-- **Ajuda desligável:** o usuário desliga e religa dicas e ajudas. O modo, o aviso de utilização, a incerteza e o empate nunca se desligam.
+- **Ajuda desligável:** o usuário desliga e religa dicas e ajudas. O modo, o aviso de transiente longo no turno, a incerteza e o empate nunca se desligam.
 - **Alertas de estado sempre visíveis:** gargalo, fila crescendo, buffer cheio, estação bloqueada ou sem material e máquina em falha aparecem sobre o elemento na cena e no painel de resultados, com cor e ícone ([RN-HLP-010](rules/help.md)).
 - **Erro no lugar certo:** um problema da planta aparece no elemento afetado.
 
@@ -50,7 +50,7 @@ Organização (admin)
 ## Idiomas
 
 - Português do Brasil (padrão) e inglês, incluindo o conteúdo didático.
-- Idioma inicial pelo navegador; depois, a preferência salva no perfil.
+- Idioma inicial pelo navegador; depois, a preferência salva no navegador até o login e, com login, no perfil ([RN-I18-001](rules/i18n.md)).
 - O que o usuário cria não é traduzido; a fábrica de exemplo existe nas duas línguas.
 - A API devolve códigos; a interface traduz.
 

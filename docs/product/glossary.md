@@ -71,6 +71,11 @@ Atualizado em 16/12/2026.
 | Sugestão de aquecimento | Warm-up suggestion | `WarmupSuggestion` |
 | Execução passo a passo | Step run | `StepRun` (`startStepRun`, `step`, `advanceUntil`) |
 | Trecho (do passo a passo) | Segment | `StepSegment` |
+| Fábrica de exemplo | Example plant | `libs/plant-schema/examples/demo-line.json` |
+| Replicação animada (a primeira, com o log completo) | Animated replication | replicação 0 do `run` |
+| Cena 3D | 3D scene | a definir no plano do marco 2 |
+| Reprodução (play, pause, velocidade de 1x a 100x) | Playback | a definir no plano do marco 2 |
+| Alerta de estado (sobre o elemento, na cena e no painel) | State alert | a definir no plano do marco 2 |
 | Módulo | Module | `module` (`production`, `inventory`, `planning`, `maintenance`, `quality`) |
 
 ## Indicadores
