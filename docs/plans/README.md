@@ -30,7 +30,7 @@ Atualizado em 16/12/2026.
 | [Assistente de aquecimento (sub-plano 7)](2026-12-09-motor-assistente-de-aquecimento.md) | Concluído (14/12/2026) | 09/12/2026 |
 | [Execução passo a passo (sub-plano 8)](2026-12-14-motor-passo-a-passo.md) | Concluído (15/12/2026) | 14/12/2026 |
 | [Tetos medidos e fechamento (sub-plano 9)](2026-12-15-motor-tetos-e-fechamento.md) | Concluído (16/12/2026) | 15/12/2026 |
-| [Roteiro: cena 3D reproduzindo a fábrica de exemplo (marco 2)](2026-12-16-roteiro-marco-2.md) | Proposto | 16/12/2026 |
+| [Roteiro: cena 3D reproduzindo a fábrica de exemplo (marco 2)](2026-12-16-roteiro-marco-2.md) | Aprovado | 16/12/2026 |
 
 ## Medição do revisor
 

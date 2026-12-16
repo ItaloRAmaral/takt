@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Proposto |
+| Status | Aprovado (16/12/2026) |
 | Data | 16/12/2026 |
 | Pedido | "commitado, pode fazer o roteiro do marco 2" (16/12/2026), depois dos casos de uso do marco 2; às perguntas do planejamento e das revisões o usuário respondeu "concordo com as três recomendações" e "aplique todos" |
 | Contexto | [Escopo do marco 2](../product/milestones.md#escopo-do-marco-2); [UC-SIM-005](../product/use-cases/uc-sim-005-rodar-planta-e-ver-resultado.md), [UC-SIM-006](../product/use-cases/uc-sim-006-reproduzir-na-cena.md), [UC-I18-001](../product/use-cases/uc-i18-001-escolher-idioma.md); [regras de ajuda](../product/rules/help.md) (RN-HLP-003, 008, 010), [de idioma](../product/rules/i18n.md) e [de simulação](../product/rules/simulation.md); [ADR-0001](../adr/0001-monorepo-nx-e-nomes.md), [ADR-0009](../adr/0009-estrategia-de-testes.md), [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md), [ADR-0012](../adr/0012-front-end.md), [ADR-0013](../adr/0013-erros-esperados.md); [pesquisa do front-end](../research/escolhas-tecnicas-do-front-end.md); [`workspace.md`](../architecture/workspace.md), [`sim-engine.md`](../architecture/sim-engine.md), [`code-style.md`](../architecture/code-style.md), seção 9 |
