@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Proposto |
+| Status | Aprovado |
 | Data | 16/12/2026 |
 | Pedido | "mergeado, pode planejar o 1b" (16/12/2026); às três perguntas do planejamento (caixas e reprodução, indicador, navegadores do CI) o usuário respondeu "concordo com as três recomendações" |
 | Contexto | [Roteiro do marco 2](2026-12-16-roteiro-marco-2.md), linha 1b, "Interfaces entre sub-planos" e "Segurança"; [UC-I18-001](../product/use-cases/uc-i18-001-escolher-idioma.md); [regras de idioma](../product/rules/i18n.md); RN-SIM-001, 003 e 012 em [simulation.md](../product/rules/simulation.md); [ADR-0001](../adr/0001-monorepo-nx-e-nomes.md), [ADR-0009](../adr/0009-estrategia-de-testes.md), [ADR-0010](../adr/0010-qualidade-e-ci.md), [ADR-0012](../adr/0012-front-end.md); pesquisa [Pilha do marco 2](../research/pilha-do-marco-2.md); [`workspace.md`](../architecture/workspace.md); [`code-style.md`](../architecture/code-style.md) |

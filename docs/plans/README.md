@@ -31,7 +31,7 @@ Atualizado em 16/12/2026.
 | [Execução passo a passo (sub-plano 8)](2026-12-14-motor-passo-a-passo.md) | Concluído (15/12/2026) | 14/12/2026 |
 | [Tetos medidos e fechamento (sub-plano 9)](2026-12-15-motor-tetos-e-fechamento.md) | Concluído (16/12/2026) | 15/12/2026 |
 | [Roteiro: cena 3D reproduzindo a fábrica de exemplo (marco 2)](2026-12-16-roteiro-marco-2.md) | Aprovado | 16/12/2026 |
-| [A fatia vertical da `takt-web-app` (sub-plano 1b do marco 2)](2026-12-16-marco-2-fatia-vertical.md) | Proposto | 16/12/2026 |
+| [A fatia vertical da `takt-web-app` (sub-plano 1b do marco 2)](2026-12-16-marco-2-fatia-vertical.md) | Aprovado | 16/12/2026 |
 
 ## Medição do revisor
 
