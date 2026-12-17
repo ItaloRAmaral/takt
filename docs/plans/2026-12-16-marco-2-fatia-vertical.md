@@ -316,14 +316,23 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
   - `runScenario(store: AppStore, client: SimulationClient, scenarioId: string): Promise<void>` — não faz nada se já está rodando; senão `runStarted`, depois `runFinished` ou `runFailed`.
   - `simulation.worker.ts`: `self.onmessage = (event) => { handleSimulationMessage(event.data, (response) => { self.postMessage(response); }); }`. `create-browser-worker.ts`: `createBrowserWorker(): SimulationWorker` com `new Worker(new URL('./simulation.worker.ts', import.meta.url), { type: 'module' })`.
 
-- [ ] **Passo 1: escrever os testes que falham** (Node; Worker falso com `postMessage` que guarda o pedido e permite disparar `onmessage` e `onerror`)
+- [x] **Passo 1: escrever os testes que falham** (Node; Worker falso com `postMessage` que guarda o pedido e permite disparar `onmessage` e `onerror`)
   - `simulation-messages.spec.ts`: `accepts a run request`; `rejects a request without a plant`; `accepts a result response`; `rejects a worker message that is not a simulation response` (`null`, `{}`, `{ type: 'result' }` sem `result`, `{ type: 'other' }`).
   - `simulation-handler.spec.ts`: `answers a run request with the run result` (planta de exemplo, `base`; o `scenarioId` do resultado é `base` e há 30 replicações); `answers with unexpectedError when the run throws` (cenário `missing`); `answers an unknown request with unexpectedError`.
   - `simulation-client.spec.ts`: `resolves with the result the worker sends`; `rejects when the worker sends unexpectedError`; `rejects when the worker sends a malformed message`; `rejects when the worker fails to load` (`onerror`); `creates the worker once for two runs`; `creates a new worker after the worker fails`.
   - `run-scenario.spec.ts`: `marks the run as done with the result`; `marks the run as failed when the client rejects`; `does not start a second run while one is running`; `UC-SIM-005: runs again after a failed run`.
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
-- [ ] **Passo 3: implementar.** O `tsconfig.worker.json` cobre `simulation.worker.ts` com `lib` `webworker`; o resto da app não vê os tipos do Worker.
-- [ ] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app` e `pnpm nx build takt-web-app` (o *chunk* do Worker sai separado em `build/client/assets`) · Esperado: PASSA
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
+- [x] **Passo 3: implementar.** O `tsconfig.worker.json` cobre `simulation.worker.ts` com `lib` `webworker`; o resto da app não vê os tipos do Worker.
+- [x] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app` e `pnpm nx build takt-web-app` (o *chunk* do Worker sai separado em `build/client/assets`) · Esperado: PASSA
+
+**Diferenças na execução (17/12/2026):**
+- Arquivos além da lista: `tsconfig.worker.json` (passo 3), com a referência no `tsconfig.json`; as duas exclusões de cobertura do Worker no `vitest.config.mts` ("Metas" do plano de testes).
+- Testes a mais: `sends the plant and the scenario to the worker` (nada mais conferia o pedido que vai ao Worker); `runs the scenario on the plant of the store`; `accepts an unexpectedError response`; `rejects a request without a plant` virou a tabela `rejects a request that is not a run request` (sem `plant`, `plant` nulo, `scenarioId` não texto, outro `type`, `null`); a tabela das respostas ganhou `{ type: 'result', result: null }`.
+- As falhas do cliente conferem `rejects.toBeInstanceOf(Error)`, sem o texto da mensagem (regra dos testes: nunca conferir a mensagem).
+- O Worker falso são duas fábricas locais no `simulation-client.spec.ts` (`makeAnsweringWorker`, `makeFailingWorker`), que respondem dentro do `postMessage`; não foi para `tests/helpers` porque só esse arquivo o usa.
+- O vermelho do passo 2 foi visto duas vezes: módulo inexistente e, com os módulos só com a assinatura, falha de comportamento (os testes de recusa passam com o esboço que sempre recusa, como esperado).
+- O passo 4 não pôde ver o *chunk* do Worker no `pnpm nx build takt-web-app`: nada importa o `createBrowserWorker` até a T7, e o Vite não chega nele. Conferido por um build de sonda com a API do Vite e o `create-browser-worker.ts` como entrada (fora do repositório, apagado depois): sai `assets/simulation.worker-*.js` (47 KB, com o motor), separado, sem `blob:`. A conferência no build real fica para a T7 e o ponta a ponta da T8.
+- Cobertura da app: 99,1% das linhas e 95,9% dos ramos.
 
 **Commit sugerido:** `feat(takt-web-app): run the engine in a web worker` · arquivos: os acima
 

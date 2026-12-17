@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "app",
+    "outDir": "out-tsc/worker",
+    "tsBuildInfoFile": "out-tsc/worker/tsconfig.worker.tsbuildinfo",
+    "erasableSyntaxOnly": true,
+    "lib": ["ES2025", "WebWorker"],
+    "types": []
+  },
+  "include": ["app/**/*.worker.ts"],
+  "references": [
+    {
+      "path": "./tsconfig.app.json"
+    }
+  ]
+}
