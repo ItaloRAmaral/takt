@@ -185,14 +185,19 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
 **Interfaces:**
 - Produz: `loadDemoPlant(json: unknown): Plant` — devolve a planta validada pelo `validatePlant` do `@takt/plant-schema`; lança `Error` com a mensagem `Invalid demo plant: <códigos dos problemas, separados por vírgula>` (defeito do pacote, não erro esperado). O JSON entra por `import demoLine from '@takt/plant-schema/examples/demo-line.json' with { type: 'json' }`.
 
-- [ ] **Passo 1: escrever os testes que falham**
+- [x] **Passo 1: escrever os testes que falham**
   - `exports the demo plant through its package path`: o `import` acima resolve e o `id` é o do arquivo.
   - `loads the demo plant when it is valid`: devolve a planta com 12 elementos e os cenários `base`, `m3_faster`, `with_failures`.
   - `throws with the issue codes when the demo plant is invalid`: Act `catchError(() => loadDemoPlant({}))`; Assert: a mensagem contém um código de problema do esquema.
   - `catch-error.spec.ts`: `returns what the function throws`; `throws when the function does not throw`.
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx test plant-schema`, `pnpm nx test takt-web-app` · Esperado: FALHA (sem export, sem função)
-- [ ] **Passo 3: implementar** a entrada em `exports` e `loadDemoPlant`
-- [ ] **Passo 4: rodar e ver passar** · os mesmos comandos · Esperado: PASSA
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx test plant-schema`, `pnpm nx test takt-web-app` · Esperado: FALHA (sem export, sem função)
+- [x] **Passo 3: implementar** a entrada em `exports` e `loadDemoPlant`
+- [x] **Passo 4: rodar e ver passar** · os mesmos comandos · Esperado: PASSA
+
+**Diferenças na execução (17/12/2026):**
+- **Erro da planta inválida:** o `Error` leva os problemas em `cause`, além da mensagem; o teste confere o `cause` (`{ path: ['id'], code: 'REQUIRED' }`), porque as regras de teste proíbem conferir mensagem. Sem `schemaVersion`, o esquema dá `INVALID_VALUE`, não `REQUIRED`.
+- **`projectType` da app:** com `ssr: false`, o `@nx/react/router-plugin` marca o projeto como `library`, e o `@nx/enforce-module-boundaries` passou a acusar "biblioteca com build importando biblioteca sem build" no import do `@takt/plant-schema`; o `package.json` da app declara `"projectType": "application"`.
+- **`tsconfig.spec.json` do esquema:** o `include` ganhou `examples/*.json`, para o `typecheck` aceitar o import do JSON pelo caminho do pacote (TS6307).
 
 **Commit sugerido:** `feat(plant-schema): export the demo plant for the web app` e `feat(takt-web-app): validate the demo plant on load` · arquivos: os acima
 

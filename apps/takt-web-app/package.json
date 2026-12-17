@@ -5,6 +5,7 @@
   "type": "module",
   "nx": {
     "name": "takt-web-app",
+    "projectType": "application",
     "tags": [
       "type:app",
       "scope:web"
