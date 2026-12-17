@@ -86,7 +86,13 @@ function readStoredLocale(storage: LocaleStorage | null): Locale | null {
   }
 }
 
-function isLocale(value: string | null): value is Locale {
+/**
+ * Tells whether a value is a language the interface is available in.
+ *
+ * @param value - The value to check.
+ * @returns Whether it is a `Locale`.
+ */
+export function isLocale(value: string | null): value is Locale {
   return value === 'pt-BR' || value === 'en';
 }
 

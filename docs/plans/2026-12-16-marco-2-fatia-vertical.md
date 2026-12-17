@@ -276,15 +276,23 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
   - `useDocumentLanguage(locale: Locale): void` — Effect que põe `lang` no `<html>` (sincroniza com algo de fora do React, P2).
   - `UnexpectedErrorPage(): JSX.Element` — texto genérico nos dois idiomas, sem depender do `IntlProvider` (a raiz pode falhar antes dele).
 
-- [ ] **Passo 1: escrever os testes que falham**
+- [x] **Passo 1: escrever os testes que falham**
   - `app-store.spec.ts`: `starts idle with the given plant and language`; `runStarted marks the run as running`; `runFinished keeps the result`; `runFailed marks the run as failed`; `UC-I18-001: choosing a language keeps the run` (Arrange: store com execução terminada; Act: `localeChosen('en')`; Assert: `run` igual ao de antes e `locale` `en`).
   - `choose-locale.spec.ts`: `RN-I18-001: choosing a language changes it and stores it`.
   - `load-app-data.spec.ts`: `RN-I18-001: loads the stored language and the demo plant`; `UC-I18-001: a blocked storage loads the browser language with no storage`.
   - `language-select.browser.spec.tsx` (store da fábrica e `IntlProvider`): `UC-I18-001: choosing English shows the interface in English` (Act: escolher "English" no `select` pelo rótulo; Assert: o rótulo do seletor em inglês); `UC-I18-001: choosing a language sets the document language` (o `lang` do `<html>` vira `en`); `UC-I18-001: the language select works from the keyboard`.
   - `unexpected-error-page.browser.spec.tsx`: `UC-SIM-005: an unexpected error shows a message in both languages, with no message key`.
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
-- [ ] **Passo 3: implementar.** O `App` cria o store uma vez com os dados do `clientLoader` (o `storage` vai para o `LanguageSelect` pela página) e envolve a página no `AppStoreProvider` e no `IntlProvider` (`locale`, `MESSAGES[locale]`, `timeZone: 'UTC'`); `useDocumentLanguage` liga o `lang`. O `Layout` escreve `<html lang="pt-BR">`, que o Effect corrige no cliente. O `HydrateFallback` é um `<main aria-busy="true">` sem texto. O `ErrorBoundary` mostra a `UnexpectedErrorPage`.
-- [ ] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app` · Esperado: PASSA
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
+- [x] **Passo 3: implementar.** O `App` cria o store uma vez com os dados do `clientLoader` (o `storage` vai para o `LanguageSelect` pela página) e envolve a página no `AppStoreProvider` e no `IntlProvider` (`locale`, `MESSAGES[locale]`, `timeZone: 'UTC'`); `useDocumentLanguage` liga o `lang`. O `Layout` escreve `<html lang="pt-BR">`, que o Effect corrige no cliente. O `HydrateFallback` é um `<main aria-busy="true">` sem texto. O `ErrorBoundary` mostra a `UnexpectedErrorPage`.
+- [x] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app` · Esperado: PASSA
+
+**Diferenças na execução (17/12/2026):**
+- **`app/app-providers.tsx` no lugar de `app-store-provider.tsx`:** `AppProviders({ store, children })` entrega o store pelo contexto e envolve a árvore no `IntlProvider` (`locale`, `MESSAGES[locale]`, `timeZone: 'UTC'`) com o `useDocumentLanguage`. Assim os testes do `LanguageSelect` exercitam essa ligação, e o `root.tsx`, fora da cobertura, só cria o store e monta. O `AppStoreContext` fica em `app-store-context.ts`, com os Hooks.
+- **Lint:** em `**/*.ts`, `naming-convention` aceita `PascalCase` em constante global terminada em `Context`, porque o contexto é usado como componente (`<AppStoreContext value={store}>`); testes `accepts a React context in PascalCase`, `accepts a camelCase constant that ends in Context` e `rejects a PascalCase constant that is not a context` (aprovado pelo usuário em 17/12/2026). O guia ganha a linha na T9.
+- **`app-config.ts`** entra aqui (adiado da T3), e `isLocale` passa a ser exportado, para o `LanguageSelect` conferir o valor do `<select>`.
+- **Auxiliares de teste:** `DEMO_RUN_RESULT` (`app/tests/helpers/demo-run-result.ts`, a execução real do cenário `base`, cerca de 1,1 s no Node) e `makeAppStore(initial)` (store novo com a planta de exemplo em português), cada um com spec.
+- **Cobertura:** 98,8% de linhas e 92,9% de ramos; os dois ramos descobertos são guardas de defeito (valor do `<select>` que não é idioma; Hook fora do `AppProviders`).
+- **Falha não explicada:** na primeira rodada, os três testes do `LanguageSelect` falharam sem mensagem visível; nas seguintes, inclusive com o cache do Vitest apagado e três vezes pelo Nx, passaram. Palpite: recarga do Vite ao otimizar pela primeira vez o `use-intl` e o `zustand` no modo navegador. Se aparecer no CI, a correção é `optimizeDeps.include`.
 
 **Commit sugerido:** `feat(takt-web-app): add the app store and the root route` · arquivos: os acima
 

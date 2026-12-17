@@ -59,6 +59,36 @@ describe('web app lint rules', { timeout: 30_000 }, () => {
     expect(messages).toEqual([]);
   });
 
+  it('accepts a React context in PascalCase', async () => {
+    const code = `export const AppStoreContext = createContext(null);\n`;
+
+    const messages = await lintAppFileWithNamingRule(
+      'store/app-store-context.ts',
+      code,
+    );
+
+    expect(messages).toEqual([]);
+  });
+
+  it('accepts a camelCase constant that ends in Context', async () => {
+    const code = `export const requestContext = 1;\n`;
+
+    const messages = await lintAppFileWithNamingRule('store/request.ts', code);
+
+    expect(messages).toEqual([]);
+  });
+
+  it('rejects a PascalCase constant that is not a context', async () => {
+    const code = `export const AppStore = createStore();\n`;
+
+    const messages = await lintAppFileWithNamingRule(
+      'store/app-store.ts',
+      code,
+    );
+
+    expect(messages).toMatchObject([{ ruleId: namingRule, line: 1 }]);
+  });
+
   it.each([
     { name: 'routes/home.tsx' },
     { name: 'root.tsx' },
