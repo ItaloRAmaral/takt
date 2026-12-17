@@ -24,7 +24,8 @@
     "src/**/*.test.jsx",
     "src/**/*.spec.jsx",
     "src/**/*.d.ts",
-    "src/tests/**/*.ts"
+    "src/tests/**/*.ts",
+    "examples/*.json"
   ],
   "references": [
     {

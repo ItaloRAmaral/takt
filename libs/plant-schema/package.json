@@ -21,6 +21,7 @@
       "import": "./src/limits.ts",
       "default": "./src/limits.ts"
     },
+    "./examples/demo-line.json": "./examples/demo-line.json",
     "./package.json": "./package.json"
   },
   "nx": {
