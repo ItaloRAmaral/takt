@@ -224,7 +224,7 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
   - Auxiliares de teste em `app/tests/helpers/message-audit.ts` (guia, seção 10): `messageKeys(messages: object): string[]` e `pluralsWithoutZeroCase(messages: object): string[]`.
 - Namespaces das mensagens: `language`, `run`, `results`, `parts`, `error`.
 
-- [ ] **Passo 1: escrever os testes que falham** (`locale.spec.ts`, Node, TDD da RN-I18-001):
+- [x] **Passo 1: escrever os testes que falham** (`locale.spec.ts`, Node, TDD da RN-I18-001):
   - `RN-I18-001: opens in Portuguese for a Portuguese browser` (`['pt-BR']`, e `['pt-PT']` em outro caso do `it.each`) → `pt-BR`.
   - `RN-I18-001: opens in English for an English browser` (`['en-US']`, `['EN-gb']`) → `en`.
   - `RN-I18-001: opens in Portuguese for any other browser language` (`['es']`, `[]`) → `pt-BR`.
@@ -240,9 +240,16 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
   
   `message-audit.spec.ts`: `lists nested message keys with their path`; `finds a plural message without a =0 case`; `accepts a plural message with a =0 case`. O `pluralsWithoutZeroCase` procura o padrão `, plural,` e o caso `=0 {` no texto da mensagem, sem dependência nova.
 
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA (sem módulos)
-- [ ] **Passo 3: implementar** as funções e as mensagens (só as chaves que as tarefas 3 a 7 usam). O idioma principal sai da etiqueta BCP 47 pelo trecho antes do primeiro `-`, em minúsculas.
-- [ ] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app` · Esperado: PASSA
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA (sem módulos)
+- [x] **Passo 3: implementar** as funções e as mensagens (só as chaves que as tarefas 3 a 7 usam). O idioma principal sai da etiqueta BCP 47 pelo trecho antes do primeiro `-`, em minúsculas.
+- [x] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app` · Esperado: PASSA
+
+**Diferenças na execução (17/12/2026):**
+- **`app-config.ts` passa para a T4:** enquanto nenhum arquivo da app importa o `use-intl`, o `tsc` recusa o aumento do `AppConfig` (TS2664), mesmo resolvendo o pacote; com um arquivo que importa o `use-intl`, o erro some (conferido com um arquivo temporário). A T4 importa o `IntlProvider` e cria o `app-config.ts`.
+- **`tsconfig.app.json`:** o `include` ganhou `app/**/*.json`, para o `typecheck` aceitar o import das mensagens (TS6307).
+- **Mensagens:** só `language.label` nesta tarefa; cada tarefa acrescenta as chaves que usa, junto com os testes que fixam os textos (os da T6 fixam "IC 95%" e "k de N replicações").
+- **`readStoredLocale`** fica interno ao `locale.ts`: nenhuma tarefa o consome fora dele.
+- **Testes:** a mais, `RN-I18-001: opens in the browser language when nothing is stored` e `UC-I18-001: opens the storage the browser gives`; o caso do armazenamento bloqueado virou dois testes de um Act cada (`a blocked storage opens as no storage` e `with no storage, opens in the browser language`). O armazenamento falso é o auxiliar `app/tests/helpers/make-locale-storage.ts` (`makeLocaleStorage(entries)`), com spec, que a T4 reusa.
 
 **Commit sugerido:** `feat(takt-web-app): open in the browser language and keep the choice` · arquivos: os acima
 
