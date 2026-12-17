@@ -172,4 +172,17 @@ describe('plant schema lint rules', { timeout: 30_000 }, () => {
       }),
     );
   });
+
+  it('rejects importing the web app in a shared library', async () => {
+    const code = `import { x } from '../../../apps/takt-web-app/app/root.js';\n\nexport const value = x;\n`;
+
+    const messages = await lintSchemaFile('value.ts', code);
+
+    expect(messages).toContainEqual(
+      expect.objectContaining({
+        ruleId: '@nx/enforce-module-boundaries',
+        line: 1,
+      }),
+    );
+  });
 });

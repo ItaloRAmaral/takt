@@ -11,3 +11,7 @@ reports
 .nx/workspace-data
 libs/sim-engine/src/tests/fixtures/fdlibm-cases.ts
 libs/plant-schema/plant.schema.v1.json
+build
+.react-router
+test-results
+playwright-report

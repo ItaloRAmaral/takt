@@ -36,6 +36,12 @@ yarn-error.log
 testem.log
 /typings
 
+# web app build, React Router types and Playwright reports
+build
+.react-router
+test-results
+playwright-report
+
 # test and mutation reports
 reports
 test-output

@@ -124,7 +124,7 @@ Nenhum. Conferência do `writing-decision-records` para os "Em aberto" que este 
 **Interfaces:**
 - Produz: os alvos `lint`, `typecheck`, `test`, `build` e (na T8) `e2e` da `takt-web-app`; o `vitest.config.mts` com dois projetos: `node` (`app/**/*.spec.{ts,tsx}` e `e2e/**/*.spec.ts`, sem `*.browser.spec.tsx`) e `browser` (`app/**/*.browser.spec.tsx`, Chromium pelo `@vitest/browser-playwright`, *headless*); cobertura v8 sobre `app/**/*.{ts,tsx}`, sem specs, com as exclusões do plano de testes e os limites de 90%.
 
-- [ ] **Passo 1: escrever os testes de conformidade que falham**
+- [x] **Passo 1: escrever os testes de conformidade que falham**
 
 `apps/takt-web-app/app/lint-conformance.spec.ts`, no formato dos testes das libs (ESLint real, `disableTypeChecked`, `lintText` com `filePath` dentro de `apps/takt-web-app/app`, `describe` com 30 s):
 - `accepts a component in PascalCase`: `export function RunPanel() { return null; }` em `results/run-panel.tsx` → sem mensagens.
@@ -139,9 +139,9 @@ Nenhum. Conferência do `writing-decision-records` para os "Em aberto" que este 
 
 Em `libs/plant-schema/src/lint-conformance.spec.ts`: `rejects importing the web app in a shared library`: `import { x } from '@takt/takt-web-app';` → `@nx/enforce-module-boundaries`, linha 1.
 
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx test plant-schema` e, depois de o projeto existir, `pnpm nx test takt-web-app` · Esperado: FALHA (sem projeto, sem configuração de React, sem a regra)
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx test plant-schema` e, depois de o projeto existir, `pnpm nx test takt-web-app` · Esperado: FALHA (sem projeto, sem configuração de React, sem a regra)
 
-- [ ] **Passo 3: criar o projeto e configurar o lint**
+- [x] **Passo 3: criar o projeto e configurar o lint**
 
 O projeto é escrito à mão, usando como referência os arquivos que o gerador `@nx/react:app --use-react-router` do 24.1.1 escreve, gerado fora do repositório (pesquisa, seção 3), com React Router 8.5.4 e `ssr: false`, sem `@react-router/serve` e `isbot`. O `eslint.config.mjs` da app estende a raiz e acrescenta, em `**/*.{ts,tsx}`: `eslint-plugin-react-hooks` (`recommended`, em `error`); `react-refresh/only-export-components` com `allowExportNames: ['clientLoader', 'HydrateFallback', 'ErrorBoundary', 'Layout']`; `no-restricted-syntax` com `noEnum` mais `JSXAttribute[name.name='dangerouslySetInnerHTML']`; fora dos specs, `@typescript-eslint/no-restricted-imports` proíbe importar `app/tests/` (o padrão das libs); `ignores` com `build`, `.react-router`, `test-results` e `playwright-report` (o ESLint não lê o `.gitignore`, e o build e os tipos gerados quebrariam as regras de nome e o `eqeqeq`); em `app/i18n/app-config.ts`, `naming-convention` aceita `PascalCase` em `typeProperty`, porque o `use-intl` exige os membros `Locale` e `Messages`; em `**/*.tsx`, `naming-convention` com `function` e `variable` aceitando também `PascalCase`; e `no-restricted-exports` desligado só em `app/root.tsx`, `app/routes.ts` e `app/routes/**`. A raiz não muda.
 
@@ -155,7 +155,19 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
 5. `pnpm nx build takt-web-app` gera `build/client/index.html`, e o *chunk* do Worker sai separado (na T5).
 6. O `typecheck` roda o *typegen* do React Router antes do `tsc` (alvo inferido pelo plugin).
 
-- [ ] **Passo 4: rodar e ver passar** · `pnpm nx run-many -t lint typecheck test build --projects=takt-web-app,plant-schema` · Esperado: PASSA
+- [x] **Passo 4: rodar e ver passar** · `pnpm nx run-many -t lint typecheck test build --projects=takt-web-app,plant-schema` · Esperado: PASSA
+
+**Diferenças na execução (16/12/2026):**
+- **`tsconfig.worker.json`:** passa para a T5; sem o arquivo do Worker, o `include` fica vazio e o `tsc` falha (aprovado pelo usuário).
+- **Verificação 6:** o plugin `@nx/react/router-plugin` 24.1.1 só infere `build` e `dev`; o `typecheck` é o do `@nx/js` (`tsc --build`). A app não usa o *typegen*: a rota lê os dados com `useLoaderData<typeof clientLoader>()`, documentado no `react-router` 8.5.4 para o modo *framework* (aprovado pelo usuário).
+- **Verificação 4:** o `@nx/enforce-module-boundaries` não acusa `import ... from '@takt/takt-web-app'`: o Nx liga um nome de pacote a um projeto pelo `exports` ou `main` do `package.json`, e a app não tem nenhum dos dois (fato, no código do Nx 24.1.1); esse import também não resolve no `typecheck`. O teste usa o caminho relativo `../../../apps/takt-web-app/app/root.js`, o único que resolve e que a regra rejeita; o `takt-web-app.md` (T9) registra que a regra das tags só vale para a app se ela ganhar `exports` (aprovado pelo usuário).
+- **Testes de nome:** o `disableTypeChecked` desliga o `@typescript-eslint/naming-convention`; os testes `accepts a component in PascalCase` e `accepts the use-intl AppConfig augmentation` religam a regra com as opções que o `calculateConfigForFile` dá para o arquivo (as opções do Takt não usam tipos). Os testes de conformidade das libs não testam a regra de nomes pelo mesmo motivo.
+- **Ordem do TDD:** a configuração do ESLint da app foi escrita antes dos testes; ela foi tirada, os testes falharam (9 de 12; os 3 restantes valem pela raiz) e ela voltou (aprovado pelo usuário).
+- **Título da página:** o `Layout` ganhou `<title>Takt</title>` (WCAG 2.4.2, nível A; o nome do produto não muda com o idioma), achado da revisão do código.
+- **Cache do Vitest:** o `vitest.config.mts` usa a pasta `takt-web-app-vitest`, separada da do Vite, como cada config do motor tem a sua.
+- **ESLint da raiz:** o `vitest.config.mts` da raiz não está em nenhum tsconfig, e o lint-staged falhou ao lintá-lo, pela primeira vez desde os *hooks*; o `projectService` da raiz ganhou `allowDefaultProject: ['vitest.config.mts']` (opção do *parser*, sem regra nova; aprovado pelo usuário).
+- **`nx sync`:** acrescentou ao `tsconfig.app.json` as referências ao `tsconfig.lib.json` das duas libs.
+- **Verificações 1 a 3, 5, 7 e 8:** passaram; o *chunk* do Worker da 5 fica para a T5. A 3 foi conferida com uma sonda temporária (um ramo coberto no Node e outro no Chromium deram 100% de ramos), apagada depois.
 
 **Commit sugerido:** `feat(takt-web-app): create the web app with its lint rules` · arquivos: os acima
 

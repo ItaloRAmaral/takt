@@ -1,0 +1,27 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "app",
+    "outDir": "out-tsc/app",
+    "tsBuildInfoFile": "out-tsc/app/tsconfig.app.tsbuildinfo",
+    "erasableSyntaxOnly": true,
+    "jsx": "react-jsx",
+    "lib": ["ES2025", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"]
+  },
+  "include": ["app/**/*.ts", "app/**/*.tsx"],
+  "references": [
+    {
+      "path": "../../libs/sim-engine/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/plant-schema/tsconfig.lib.json"
+    }
+  ],
+  "exclude": [
+    "app/tests/**",
+    "app/**/*.spec.ts",
+    "app/**/*.spec.tsx",
+    "app/**/*.worker.ts"
+  ]
+}
