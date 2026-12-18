@@ -386,12 +386,22 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
 **Interfaces:**
 - Produz: `boxPosition(element: PlantElement): readonly [number, number, number]` — centro das células do elemento: `[pos[0] + size[0] / 2, 0.5, pos[1] + size[1] / 2]`, sem rotação (a rotação e a grade testadas são da RN-EDT-001, no sub-plano 3); `PlantBoxes({ plant }: { plant: Plant })` — um `<mesh>` com `boxGeometry` por elemento, `name` igual ao `id`; `PlantScene({ plant })` — `<Canvas>` com câmera fixa sobre o centro da grade (`cols / 2`, `rows / 2`) e luz ambiente. A cena desenha só a planta; nada por quadro. As malhas soltas são o substituto temporário do roteiro ("caixas simples"); o `InstancedMesh` por tipo do ADR-0012 (item 3) chega no sub-plano 3.
 
-- [ ] **Passo 1: escrever os testes que falham**
+- [x] **Passo 1: escrever os testes que falham**
   - `box-position.spec.ts`: `places a one-cell element at the center of its cell` (`pos [2, 4]`, `size [1, 1]` → `[2.5, 0.5, 4.5]`); `places a larger element at the center of its cells`.
   - `plant-boxes.spec.tsx`: `draws one box per element` (12 malhas para a planta de exemplo, com os `id`s); `places each box on its grid cell` (a posição da malha `m1` é a do `boxPosition`).
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
-- [ ] **Passo 3: implementar** a função, os componentes e a página. O `<Canvas>` fica na rota `home`, não no módulo da raiz, porque a raiz é renderizada no build (pesquisa, seção 3).
-- [ ] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app --coverage` e `pnpm nx build takt-web-app` · Esperado: PASSA
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
+- [x] **Passo 3: implementar** a função, os componentes e a página. O `<Canvas>` fica na rota `home`, não no módulo da raiz, porque a raiz é renderizada no build (pesquisa, seção 3).
+- [x] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app --coverage` e `pnpm nx build takt-web-app` · Esperado: PASSA
+
+**Diferenças na execução (17/12/2026):**
+- O `storage` saiu dos dados da raiz (decisão do usuário em 17/12/2026, entre três saídas). O `useRouteLoaderData` tipa os dados como serializados, e os métodos do `storage` viravam `undefined`, a menos que o `clientLoader` declarasse um parâmetro `ClientLoaderFunctionArgs` sem uso, que o lint recusa. A página abre o armazenamento ela mesma, uma vez, com o `openLocaleStorage(() => localStorage)`; o `loadAppData` (T4) devolve só o idioma e a planta, e o teste dele mudou junto. As saídas recusadas: os tipos gerados do React Router (`react-router typegen`, configuração no Nx e no CI; para quando houver rotas com parâmetros) e uma exceção de lint no `root.tsx`.
+- `boxPosition` recebe `{ pos, size }` com tuplas `readonly`, e não o `PlantElement`: só precisa da geometria, e os testes passam a posição sem montar um elemento.
+- A cena tem também uma luz direcional (só a ambiente deixava as caixas sem faces visíveis). As caixas ocupam 90% das células, para que os vizinhos não se colem.
+- O `plant-scene.tsx` entrou nas exclusões de cobertura do `vitest.config.mts`, como o plano de testes lista.
+- A conferência adiada da T5 fechou: o `pnpm nx build takt-web-app` gera `build/client/assets/simulation.worker-*.js` (47 KB), separado.
+- Conferência manual no build (`vite preview` e Chromium): a página abre em português, roda "Atual" no Worker e mostra o resultado, sem erro no console. As caixas aparecem pequenas no centro da cena; o enquadramento fica para o sub-plano 3.
+- Os testes da cena imprimem avisos de depreciação do `three` (`require("three")` e `THREE.Clock`), vindos do test-renderer e do R3F, não do código da app.
+- Cobertura da app: 99,4% das linhas e 97,1% dos ramos.
 
 **Commit sugerido:** `feat(takt-web-app): draw a box per element of the demo plant` · arquivos: os acima
 

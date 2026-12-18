@@ -9,20 +9,16 @@ describe('loadAppData', () => {
 
     const data = loadAppData(['pt-BR'], () => storage, demoLine);
 
-    expect(data).toMatchObject({
-      locale: 'en',
-      plant: { id: 'demo_line' },
-      storage,
-    });
+    expect(data).toMatchObject({ locale: 'en', plant: { id: 'demo_line' } });
   });
 
-  it('UC-I18-001: a blocked storage loads the browser language with no storage', () => {
+  it('UC-I18-001: a blocked storage loads the browser language', () => {
     const getStorage = () => {
       throw new Error('denied');
     };
 
     const data = loadAppData(['en'], getStorage, demoLine);
 
-    expect(data).toMatchObject({ locale: 'en', storage: null });
+    expect(data.locale).toBe('en');
   });
 });

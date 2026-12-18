@@ -11,17 +11,16 @@ import { loadDemoPlant } from './plant/load-demo-plant.js';
 export interface AppData {
   readonly locale: Locale;
   readonly plant: Plant;
-  readonly storage: LocaleStorage | null;
 }
 
 /**
- * Opens the browser storage, picks the language the app opens in and
- * validates the demo plant.
+ * Picks the language the app opens in, from the browser storage or the
+ * browser languages, and validates the demo plant.
  *
  * @param languages - The browser languages as BCP 47 tags, in preference order.
  * @param getStorage - Returns the browser storage; it may throw when storage is blocked.
  * @param demoJson - The parsed demo plant document.
- * @returns The language, the plant and the storage, `null` when blocked.
+ * @returns The language and the plant.
  * @throws {Error} When the demo plant is invalid, a defect of the package.
  */
 export function loadAppData(
@@ -29,11 +28,8 @@ export function loadAppData(
   getStorage: () => LocaleStorage,
   demoJson: unknown,
 ): AppData {
-  const storage = openLocaleStorage(getStorage);
-
   return {
-    locale: initialLocale(languages, storage),
+    locale: initialLocale(languages, openLocaleStorage(getStorage)),
     plant: loadDemoPlant(demoJson),
-    storage,
   };
 }

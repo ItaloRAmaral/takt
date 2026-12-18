@@ -15,7 +15,7 @@ import { createAppStore } from './store/app-store.js';
 
 import './app.css';
 
-/** Reads the browser language and storage and validates the demo plant, once. */
+/** Picks the language the app opens in and validates the demo plant, once. */
 export function clientLoader() {
   return loadAppData(navigator.languages, () => localStorage, demoLine);
 }
