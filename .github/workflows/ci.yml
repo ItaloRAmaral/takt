@@ -21,7 +21,9 @@ jobs:
           node-version-file: .nvmrc
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx affected -t lint typecheck build --base=origin/main
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm nx run-many -t test --coverage
+      - run: pnpm nx run-many -t e2e
       - run: pnpm audit --audit-level high
 
   gitleaks:

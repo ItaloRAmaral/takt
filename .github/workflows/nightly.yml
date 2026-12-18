@@ -42,6 +42,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm nx run-many -t test --coverage
       - run: pnpm nx run sim-engine:mutate
       - run: pnpm nx run sim-engine:test-long
