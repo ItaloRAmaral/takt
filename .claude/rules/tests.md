@@ -18,3 +18,4 @@ Source of truth: `docs/architecture/code-style.md`, section 10, and ADR-0009.
 - Use cases are tested with the in-memory adapters, not library mocks.
 - API responses are validated against the output Zod schema.
 - Unit tests sit next to the code (`*.spec.ts`); API tests are `*.e2e-spec.ts`. Test-only helpers live in `src/tests/helpers/`, each with its spec beside it, excluded from the library build.
+- In the web app: `*.spec.ts(x)` runs in Node, `*.browser.spec.tsx` in Vitest browser mode (Chromium), `e2e/*.e2e.ts` in Playwright; helpers live in `app/tests/helpers/`.

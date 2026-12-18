@@ -2,7 +2,7 @@
 
 > **Resumo.** Como o esquema da planta é construído hoje. É a única entrada do motor: o Zod 4 define a forma do documento (objetos estritos, todo valor escrito), funções puras verificam as regras da planta, e o resultado é a planta tipada ou a lista completa de problemas `{ elementId?, path, code }`. O JSON Schema publicado é gerado do mesmo esquema. O porquê está no [ADR-0008](../adr/0008-validacao-de-dados.md), no [ADR-0011](../adr/0011-motor-de-simulacao-e-esquema.md) e no [PDR-0022](../pdr/0022-modelo-de-fluxo-da-planta.md); o plano que o construiu é o [esquema da planta v1](../plans/2026-11-25-esquema-da-planta-v1.md).
 
-Atualizado em 26/11/2026 (sub-plano 4 concluído: o motor importa `applyScenario` pelo caminho próprio).
+Atualizado em 18/12/2026 (sub-plano 1b do marco 2: a planta de exemplo exportada pelo pacote). Antes: 26/11/2026 (sub-plano 4 concluído: o motor importa `applyScenario` pelo caminho próprio).
 
 ## Estrutura
 
@@ -79,6 +79,8 @@ O `elementId` de um problema de forma vem do `id` bruto do elemento (ou do `elem
 Funções que devolvem objetos novos a cada chamada, para o editor alterar um elemento sem mudar o padrão dos seguintes: `createDefaultElement(type, { id, zoneId, pos })`, `createDefaultFailure()`, `createDefaultScenario({ id, name })`, `createDefaultSettings()`. Os valores estão na [RN-EDT-003](../product/rules/editor.md). Um teste confere que os construtores de teste (`makeStation` e os outros) são iguais aos padrões.
 
 **Planta de exemplo do demo:** `libs/plant-schema/examples/demo-line.json`, com cinco estações fixas (40, 44, 56, 50 e 42 s), buffers de 10, chegadas exponenciais a cada 45 s, defeito de 2% na última estação com refugo, e os cenários "Atual", "M3 mais rápida" e "Com falhas". **Palpite:** os números deixam a linha sobrecarregada e fazem o gargalo passar da M3 para a M4; só valem depois de rodados com o motor (sub-planos 5 e 6). Um teste confere que o arquivo é válido.
+
+**Caminho da planta de exemplo:** o `package.json` exporta `"./examples/demo-line.json"` → `./examples/demo-line.json`. A `takt-web-app` a importa por esse caminho (`import demoLine from '@takt/plant-schema/examples/demo-line.json' with { type: 'json' }`) e a valida ao carregar ([takt-web-app.md](takt-web-app.md)). O teste `exports the demo plant through its package path` (`src/demo-line-export.spec.ts`) confere a exportação. O `include` do `tsconfig.spec.json` tem `examples/*.json`, para o `typecheck` aceitar o import do JSON.
 
 ## JSON Schema publicado
 

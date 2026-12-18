@@ -2,7 +2,7 @@
 
 > **Resumo.** Como escrever código no Takt: princípios de design, critérios para quebrar um princípio quando ele vira excesso de engenharia, convenções de TypeScript e convenções por projeto (API, motor, esquema, web, testes). O guia fica abaixo do `CLAUDE.md`, dos ADRs e PDRs aceitos e das regras `RN-...`. Cada regra diz se é imposta por **ferramenta** ou verificada na **revisão**.
 
-Atualizado em 18/11/2026 · Base: pesquisa [Guia de estilo de código](../research/guia-de-estilo-de-codigo.md) · Decisões: [ADR-0001](../adr/0001-monorepo-nx-e-nomes.md), [ADR-0002](../adr/0002-arquitetura-hexagonal-por-contexto.md), [ADR-0008](../adr/0008-validacao-de-dados.md) a [ADR-0014](../adr/0014-log-e-exp-proprios-no-motor.md).
+Atualizado em 18/12/2026 (seção 9: convenções de React do sub-plano 1b do marco 2) · Antes: 18/11/2026 · Base: pesquisa [Guia de estilo de código](../research/guia-de-estilo-de-codigo.md) · Decisões: [ADR-0001](../adr/0001-monorepo-nx-e-nomes.md), [ADR-0002](../adr/0002-arquitetura-hexagonal-por-contexto.md), [ADR-0008](../adr/0008-validacao-de-dados.md) a [ADR-0014](../adr/0014-log-e-exp-proprios-no-motor.md).
 
 Este guia tem uma versão curta para o Claude Code em [`.claude/rules/`](../../.claude/rules/), um arquivo por área. **O guia é a fonte da verdade.** Quando os dois divergirem, vale o guia, e os dois mudam no mesmo pull request.
 
@@ -72,7 +72,7 @@ Para cada desvio, o plano registra **cinco coisas**:
 
 | Convenção | Ferramenta | Revisão |
 | --- | --- | --- |
-| Casos de nome: `UpperCamelCase` para tipos e classes, `lowerCamelCase` para valores e funções, `UPPER_SNAKE_CASE` para constantes globais e códigos de erro; sem prefixo `I`, sem `_` | `naming-convention` | Clareza, abreviações, unidade no nome |
+| Casos de nome: `UpperCamelCase` para tipos e classes, `lowerCamelCase` para valores e funções, `UPPER_SNAKE_CASE` para constantes globais e códigos de erro; sem prefixo `I`, sem `_`. Na app web, componentes React em `PascalCase` (`.tsx`) e contexto React em `PascalCase` com sufixo `Context` (`AppStoreContext`), porque é usado como componente | `naming-convention` (a app acrescenta as duas exceções) | Clareza, abreviações, unidade no nome |
 | Arquivos em *kebab-case*. A pasta diz o papel (`domain/entities/plant.ts`); sufixo só onde o Nest ou o adaptador pedem (`plants.module.ts`, `plants.controller.ts`, `plant.mapper.ts`). `*.service.ts` nunca no domínio | `check-file/filename-naming-convention` e `folder-naming-convention` (`eslint-plugin-check-file`, escolhido em 04/11/2026: só faz isso, enquanto o `unicorn` traria centenas de regras) | Sufixos |
 | Sem `any`; `unknown` e estreitamento | `no-explicit-any`, `no-unsafe-*` | `any` em dublê de teste, com supressão justificada |
 | Sem `!`; `as` só com comentário justificando | `no-non-null-assertion`, `consistent-type-assertions` | A justificativa |
@@ -80,7 +80,7 @@ Para cada desvio, o plano registra **cinco coisas**:
 | Sem `enum`: união de literais ou objeto `as const` | `no-restricted-syntax` (`TSEnumDeclaration`) | — |
 | `switch` sobre união é exaustivo e **sem `default`**, para o lint acusar um membro novo. Exceção: dado vindo de versão externa (JSON de versão futura) | `switch-exhaustiveness-check` | A exceção |
 | `readonly` em campo não reatribuído | `prefer-readonly` | `readonly` nos tipos públicos do motor e das entidades |
-| Só *named exports*; sem `export default`, `namespace` ou `export let` | `no-restricted-exports` | Exceção para arquivos de configuração |
+| Só *named exports*; sem `export default`, `namespace` ou `export let` | `no-restricted-exports` | Exceções: arquivos de configuração e os *route modules* do React Router (`app/root.tsx`, `app/routes.ts`, `app/routes/**`), que exigem o `export default` |
 | `import type` para tipos | `verbatimModuleSyntax`, `consistent-type-imports` | Classes injetadas pelo Nest (seção 6) |
 | Promessas sempre tratadas | `no-floating-promises`, `no-misused-promises`, `await-thenable`, `return-await` | — |
 | `===` sempre; `const` por padrão | `eqeqeq`, `prefer-const` | — |
@@ -175,13 +175,36 @@ O motor é um **núcleo funcional**: recebe valores (planta compilada, semente, 
 
 ## 9. Web (`takt-web-app`)
 
-Esta seção começa só com o que o [ADR-0012](../adr/0012-front-end.md) e o ADR-0011 já decidem; convenções de React serão pesquisadas quando o front-end começar.
+Decisões do [ADR-0012](../adr/0012-front-end.md) e do ADR-0011, mais as convenções de React da pesquisa [Pilha do marco 2](../research/pilha-do-marco-2.md#6-convenções-de-react) (seção 6; fonte de cada uma na [nota de convenções](../research/notes/pilha-do-marco-2/convencoes-de-react.md), seção 14), aceitas com o plano do sub-plano 1b em 16/12/2026. Como a app está montada hoje: [`takt-web-app.md`](takt-web-app.md).
 
 - **Nada por quadro passa pelo React:** a cena usa *refs* e lê o *store* direto no `useFrame`.
 - **Estado:** fatias do Zustand para o editor e a cena; dados da API pelo TanStack Query.
-- **Worker:** mensagens do `postMessage` como união discriminada e tipada.
+- **Worker:** mensagens do `postMessage` como união discriminada e tipada, com o `type` e os campos de topo conferidos na fronteira, nos dois sentidos.
 - **Textos e números:** `Intl` e mensagens ICU com caso `=0` para o plural.
 - **A cena nunca calcula resultado:** ela só reproduz o log de eventos do motor (RN-SIM-002).
+
+| # | Convenção | Verificação |
+| --- | --- | --- |
+| P1 | Componentes e Hooks são puros e seguem as Regras dos Hooks; `<StrictMode>` na raiz (vem da entrada padrão do cliente do React Router) | Ferramenta: `eslint-plugin-react-hooks`, todas as regras do `recommended` em `error` |
+| P2 | Sem Effect para estado derivado nem para reagir a evento do usuário: o que se calcula vai na renderização, o que o clique causa vai no *handler*. Effect só sincroniza com algo de fora do React (Worker, armazenamento, API do navegador) e fica num Hook com nome de caso de uso (`useDocumentLanguage`) | Ferramenta: `react-hooks/set-state-in-effect`; revisão: o nome do Hook |
+| P3 | Estado mínimo: nada que possa ser derivado de props, do store ou do resultado do motor fica guardado; estado local antes de estado global | Revisão |
+| P4 | Sem `useMemo`, `useCallback` ou `memo` por padrão. Só com razão escrita: medição (seção 3, critério 6), dependência de Effect ou prop de componente memoizado. Antes de memoizar, mover o estado para baixo ou passar JSX como `children` | Revisão |
+| P5 | Hook se chama `use...` e só se chama assim se usar outro Hook; Hook só para lógica com estado e nome de caso de uso; nada de `useMount` e afins | Ferramenta: `react-hooks/rules-of-hooks`; revisão: o resto |
+| P6 | Pastas por funcionalidade dentro de `app/` (`i18n/`, `simulation/`, `results/`, `scene/`), com componentes, Hooks, store e funções puras juntos; sem `components/`, `hooks/` ou `utils/` globais até a terceira cópia; no máximo três ou quatro níveis; sem *barrel files* | Revisão |
+| P7 | Arquivo que exporta componente exporta só componentes (Fast Refresh); componente em `PascalCase`, arquivo em *kebab-case*; *named exports*, com exceção só para os *route modules* do React Router. O contexto e os Hooks de leitura ficam num `.ts` separado do componente que os entrega | Ferramenta: `react-refresh/only-export-components` (com `clientLoader`, `HydrateFallback`, `ErrorBoundary` e `Layout` permitidos), `naming-convention` e `no-restricted-exports` (seção 4) |
+| P8 | Props antes de contexto; contexto só para dependências da árvore (o store criado por fábrica, o idioma), não para dados de negócio | Revisão |
+| P9 | Componente lê o store só por Hook com seletor (`useAppStore((state) => state.plant)`), nunca o store inteiro; seletor que monta objeto ou array usa `useShallow` | Revisão |
+| P10 | Ações do store com nome de evento (`runFinished`, `localeChosen`), não `setX`; a regra da transição mora em função pura chamada pela ação; *middleware* só no store combinado | Revisão |
+| P11 | Store criado por fábrica (`createAppStore(initial)`, do `zustand/vanilla`) e entregue por contexto; os testes criam um store novo por teste, sem `vi.mock('zustand')` | Revisão |
+| P12 | Na cena: mutação só por `ref` dentro do `useFrame` (nunca de valor em `useMemo` ou `useState`), com `delta`; nenhum `setState` por quadro nem em `onPointerMove`; objetos temporários criados uma vez; `visible` em vez de montar e desmontar; um `InstancedMesh` por tipo. Detalha a primeira regra desta seção | Ferramenta: `react-hooks/refs` e `react-hooks/immutability`; revisão |
+| P13 | `frameloop="demand"` com `invalidate()`; a cena só anima durante a reprodução | Revisão |
+| P14 | A lógica da cena e da reprodução (posições, projeção do estado, alertas) é função pura fora dos componentes, testada sem React (`boxPosition`); o componente só chama e desenha | Revisão; cobertura |
+| P15 | Testes de componente consultam por papel e nome acessível (`getByRole(..., { name })`), depois rótulo e texto; sem `data-testid`. No modo navegador do Vitest, `render` do `vitest-browser-react` e `userEvent` de `vitest/browser`, não o `@testing-library/user-event`, que simula eventos em vez de dispará-los | Revisão |
+| P16 | AAA por camada: o Act é uma chamada (função pura), uma ação (store), uma interação (componente) ou um `advanceFrames` (cena, com `@react-three/test-renderer`). No ponta a ponta, os passos anteriores ficam no Arrange (decisão D-c, 16/12/2026), e uma espera no Arrange é `waitFor`, não `expect` | Revisão |
+| P17 | Todo controle tem nome acessível; foco visível; o foco não se perde durante uma ação (um botão ocupado usa `aria-disabled`, não `disabled`); atalho de uma tecla só vale com foco na área (ou pode ser desligado); cor nunca sozinha; teclado dos padrões do APG | Revisão; testes por `getByRole` e pelo teclado |
+| P18 | Mensagens com chave estável em inglês e *namespace* por funcionalidade; tipos de `Messages` pelo `AppConfig` do `use-intl`; sem chave montada dinamicamente; todo número e data que o usuário vê passa pelo `useFormatter` ou pelo ICU (`#`, `{n, number}`), nunca por `toFixed` ou concatenação | Ferramenta: tipos, e os testes de chaves iguais nos dois idiomas e de `=0` nos plurais; revisão |
+
+Outras regras de lint da app: `dangerouslySetInnerHTML` proibido (`no-restricted-syntax`; nenhum HTML vindo de dado chega à página, ADR-0012) e auxiliares de `app/tests/` só importados por specs. Não há lint de acessibilidade (decisão D-d, 16/12/2026: o `eslint-plugin-jsx-a11y` está parado); os testes por `getByRole` conferem o nome acessível. O React Compiler não está ligado no marco 2 (decisão D-a, 16/12/2026).
 
 ## 10. Testes
 
@@ -195,7 +218,7 @@ O [ADR-0009](../adr/0009-estrategia-de-testes.md) decide a estratégia; aqui fic
 - **Dados:** fábricas `makePlant(overrides)` com dados fixos; nada de dado aleatório sem semente.
 - **Casos de uso** testados com os adaptadores em memória, sem *mocks* de biblioteca.
 - **Resposta da API** validada contra o esquema Zod de saída.
-- **Arquivos:** unitário ao lado do código (`*.spec.ts`); API em `*.e2e-spec.ts`. Auxiliares só de teste ficam em `src/tests/helpers/`, cada um com o spec ao lado, fora do *build* da lib. Decisão do fundador em 05/11/2026.
+- **Arquivos:** unitário ao lado do código (`*.spec.ts`); API em `*.e2e-spec.ts`. Auxiliares só de teste ficam em `src/tests/helpers/`, cada um com o spec ao lado, fora do *build* da lib. Decisão do fundador em 05/11/2026. Na app web: `*.spec.ts(x)` roda no Node, `*.browser.spec.tsx` no modo navegador do Vitest (Chromium), `e2e/*.e2e.ts` no Playwright, e os auxiliares ficam em `app/tests/helpers/`.
 
 ## 11. Checklist de revisão
 
@@ -212,6 +235,7 @@ O que nenhuma ferramenta pega:
 - [ ] Nenhum segredo em arquivo versionado, inclusive arquivos de configuração de ferramentas.
 - [ ] `@Inject(Token)` explícito nos construtores de adaptadores e controllers.
 - [ ] Erro esperado tratado pelo chamador; `switch` sobre o código é exaustivo.
+- [ ] Na app web: nenhum Effect para estado derivado ou evento do usuário; store lido por seletor; nenhuma memoização sem razão escrita; todo controle com nome acessível; todo número visível pelo `useFormatter` ou pelo ICU (seção 9).
 - [ ] Trecho que precisava de explicação foi primeiro deixado claro no código; os comentários que sobraram dizem só o que o código não consegue dizer; exports públicos das libs têm JSDoc; testes sem comentários.
 
 ## Decisões pendentes

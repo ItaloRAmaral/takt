@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Aprovado |
+| Status | Concluído (18/12/2026); aprovado em 16/12/2026 |
 | Data | 16/12/2026 |
 | Pedido | "mergeado, pode planejar o 1b" (16/12/2026); às três perguntas do planejamento (caixas e reprodução, indicador, navegadores do CI) o usuário respondeu "concordo com as três recomendações" |
 | Contexto | [Roteiro do marco 2](2026-12-16-roteiro-marco-2.md), linha 1b, "Interfaces entre sub-planos" e "Segurança"; [UC-I18-001](../product/use-cases/uc-i18-001-escolher-idioma.md); [regras de idioma](../product/rules/i18n.md); RN-SIM-001, 003 e 012 em [simulation.md](../product/rules/simulation.md); [ADR-0001](../adr/0001-monorepo-nx-e-nomes.md), [ADR-0009](../adr/0009-estrategia-de-testes.md), [ADR-0010](../adr/0010-qualidade-e-ci.md), [ADR-0012](../adr/0012-front-end.md); pesquisa [Pilha do marco 2](../research/pilha-do-marco-2.md); [`workspace.md`](../architecture/workspace.md); [`code-style.md`](../architecture/code-style.md) |
@@ -446,8 +446,19 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
 - Modificar: `docs/architecture/code-style.md` (seção 9: as convenções P1 a P18 da pesquisa, com a verificação de cada uma; seção 4 e a tabela de lint: `PascalCase` em componentes e `export default` nos módulos de rota), `.claude/rules/web.md` (resumo das mesmas regras), `docs/architecture/workspace.md` (a app na tabela de projetos; o lint da app; o Vitest em modo navegador; o Playwright no CI e no noturno só com Chromium, fechando o "Em aberto" do ADR-0009; as novas ferramentas), `CLAUDE.md` (projetos e o comando `pnpm nx e2e takt-web-app`), `docs/product/glossary.md` ("Cena 3D" → `scene`), `docs/architecture/plant-schema.md` (o caminho `./examples/demo-line.json`, quem o usa e o teste `demo-line-export.spec.ts`), `docs/plans/2026-11-03-workspace-nx.md` não muda (histórico); `docs/plans/2026-12-16-roteiro-marco-2.md` (1a "Concluído", 1b "Concluído"; notas: a reprodução das contagens saiu do 1b para o 5, o painel mostra dois indicadores, e o teste "a app não importa a `takt-core-api`" espera a segunda app, no marco 4), `docs/plans/README.md` (status deste plano), `docs/product/references.md` (fontes novas: React Router SPA mode, `vitest-browser-react`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, se ainda não estiverem)
 - Testar: `pnpm exec prettier --check .`
 
-- [ ] **Passo 1:** escrever e atualizar os documentos; o status deste plano vira "Concluído" no cabeçalho e no índice.
-- [ ] **Passo 2:** `pnpm exec prettier --check .` e `pnpm nx run-many -t lint typecheck test --skip-nx-cache` · Esperado: PASSA
+- [x] **Passo 1:** escrever e atualizar os documentos; o status deste plano vira "Concluído" no cabeçalho e no índice.
+- [x] **Passo 2:** `pnpm exec prettier --check .` e `pnpm nx run-many -t lint typecheck test --skip-nx-cache` · Esperado: PASSA
+
+**Diferenças na execução (18/12/2026):**
+- Arquivos além da lista: `.claude/rules/tests.md` (a seção 10 do guia ganhou os arquivos de teste da app) e `docs/architecture/README.md` (o índice aponta para o `takt-web-app.md`). O guia ganhou também um item da app web no checklist de revisão (seção 11).
+- Seção 9 do guia, onde o texto difere da pesquisa:
+  - P1: o `<StrictMode>` vem da entrada padrão do cliente do `@react-router/dev` 8.5.4 (conferido no pacote); a app não tem `entry.client.tsx` próprio.
+  - P15: cita o `vitest-browser-react` e o `userEvent` de `vitest/browser`. Fica sem o `eslint-plugin-testing-library`, que não foi instalado.
+  - P16 e P17: ganharam o que as revisões das tarefas 6 e 8 aprovaram: no ponta a ponta, uma espera no Arrange é `waitFor`; um botão ocupado usa `aria-disabled`.
+- `references.md`: o React Router *SPA mode* já estava. Entraram a página do `eslint-plugin-react-hooks` no react.dev e o README do `eslint-plugin-react-refresh`, ambos citados na nota de convenções. O `vitest-browser-react` ficou na linha da página *Browser Mode* do Vitest, que é a fonte citada na nota.
+- O glossário mantém "Alerta de estado" como "a definir": é do sub-plano 3.
+- P6: ficou sem o trecho "uma funcionalidade não importa o interior de outra", que a pesquisa condicionava a um lint que o plano não adotou; a app importa direto o arquivo da outra funcionalidade, sem *barrel files*.
+- A cena da tarefa 7 não segue a P12 (uma malha por elemento) nem a P13 (`frameloop` padrão). Ficou no "Em aberto" do `takt-web-app.md`, para o sub-plano 3.
 
 **Commit sugerido:** `docs: document the web app and its conventions` · arquivos: os acima
 
