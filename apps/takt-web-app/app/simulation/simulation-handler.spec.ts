@@ -4,7 +4,7 @@ import { handleSimulationMessage } from './simulation-handler.js';
 
 const DEMO_PLANT = loadDemoPlant(demoLine);
 
-describe('handleSimulationMessage', () => {
+describe('handleSimulationMessage', { timeout: 30_000 }, () => {
   it('answers a run request with the run result', () => {
     const post = vi.fn();
     const request = { type: 'run', plant: DEMO_PLANT, scenarioId: 'base' };

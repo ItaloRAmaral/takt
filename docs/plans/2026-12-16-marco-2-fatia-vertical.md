@@ -417,14 +417,23 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
 - Consome: a página da T7.
 - Produz: `EXPECTED_DEMO_RUN = { engineVersion: '0.4.0', throughputPerHourMean: <número>, wipAverageMean: <número> }`, com os números tirados da primeira execução do teste no Node, como o *golden run* do motor; uma versão nova do motor faz o teste falhar e pede atualizar o arquivo.
 
-- [ ] **Passo 1: escrever os testes que falham**
+- [x] **Passo 1: escrever os testes que falham**
   - `expected-demo-run.spec.ts` (Node): `RN-SIM-001: the demo plant runs to the pinned indicators in Node` — `run(demo, 'base', { recordLog: false })` dá exatamente `EXPECTED_DEMO_RUN` (versão e as duas médias, comparadas com `toBe`).
   - `demo-run.e2e.ts`: `RN-SIM-001: the production build runs the demo plant to the same indicators as Node` — Act: clicar em "Rodar"; Assert: o `value` do `<data>` da vazão e do WIP, convertidos por `Number`, são `EXPECTED_DEMO_RUN` (a conversão de texto para número do JavaScript é exata nos dois sentidos).
   - `language.e2e.ts` (contexto com `locale: 'en-GB'`): `UC-I18-001: opens in the browser language` (texto em inglês); `UC-I18-001: switches the language without reloading` (Arrange: abrir e rodar; Act: escolher "Português"; Assert: o texto em português e o resultado ainda na tela); `UC-I18-001: opens in the chosen language on the next visit` (Arrange: abrir e escolher "Português"; Act: recarregar; Assert: português).
   - `webgl.e2e.ts`: `the CI browser has WebGL2` (um `canvas` da página dá contexto `webgl2`).
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx e2e takt-web-app` · Esperado: FALHA (constantes vazias, sem configuração)
-- [ ] **Passo 3: configurar** o Playwright, preencher `EXPECTED_DEMO_RUN` com a saída do Node e mudar o CI. Se o `vite preview` com o plugin do React Router não servir o `build/client`, parar e perguntar (a pesquisa não conferiu).
-- [ ] **Passo 4: rodar e ver passar** · `pnpm nx e2e takt-web-app` e `pnpm nx run-many -t lint typecheck test --skip-nx-cache` · Esperado: PASSA
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx e2e takt-web-app` · Esperado: FALHA (constantes vazias, sem configuração)
+- [x] **Passo 3: configurar** o Playwright, preencher `EXPECTED_DEMO_RUN` com a saída do Node e mudar o CI. Se o `vite preview` com o plugin do React Router não servir o `build/client`, parar e perguntar (a pesquisa não conferiu).
+- [x] **Passo 4: rodar e ver passar** · `pnpm nx e2e takt-web-app` e `pnpm nx run-many -t lint typecheck test --skip-nx-cache` · Esperado: PASSA
+
+**Diferenças na execução (18/12/2026):**
+- O e2e compara o atributo `value` do `<data>` com `String(EXPECTED_DEMO_RUN...)` (`toHaveAttribute`), e não o `Number` do texto: equivalente, porque a conversão entre texto e número do JavaScript é exata nos dois sentidos, e a mensagem de falha mostra os dois valores.
+- O `playwright.config.ts` tem `outputDir: 'test-output/playwright'` (a pasta de saídas de teste que o repositório já ignora) e entrou no `include` do `tsconfig.spec.json`, para o lint e o typecheck o alcançarem.
+- A comparação foi provada: com a vazão esperada trocada por 0 só no arquivo de dados do teste, o e2e falhou mostrando "62.27916666666667"; o valor certo voltou em seguida.
+- O `describe` do `simulation-handler.spec.ts` (T5) e o do `expected-demo-run.spec.ts` ganharam `{ timeout: 30_000 }`, como os testes do motor (decisão do usuário em 18/12/2026). Os dois rodam o motor inteiro: sozinhos levam cerca de 0,7 s, mas o teste da T5 passou dos 5 s padrão no `run-many` com os três projetos em paralelo.
+- Estimativa: o CI instala só o `chromium-headless-shell` (`--only-shell`), e os testes de componente e o e2e devem usá-lo por rodarem sem janela. Não dá para conferir aqui, onde os dois binários existem; o CI do PR confirma.
+- As esperas pelo fim da simulação no e2e são de 20 s, abaixo dos 30 s que o Playwright dá ao teste inteiro; no teste da troca de idioma, a espera do Arrange é um `waitFor`, sem asserção.
+- Cobertura da app sem mudança: 99,4% das linhas e 97,1% dos ramos; o e2e passa 5 de 5.
 
 **Commit sugerido:** `test(takt-web-app): prove the bundled engine matches Node end to end` e `ci: run the web app tests in Chromium` · arquivos: os acima
 
