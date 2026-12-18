@@ -1,5 +1,25 @@
 {
   "language": {
     "label": "Language"
+  },
+  "run": {
+    "start": "Run",
+    "running": "Running the simulation…",
+    "done": "Simulation finished.",
+    "failed": "The simulation stopped because of an unexpected error. Try again.",
+    "question": "{mode, select, shift {Shift mode: performance of this shift, including filling the line.} steadyState {Steady-state mode: the long-run capacity of the line.} continue {Continue mode: a shift that starts with parts in the line.} other {}}",
+    "throughput": "Throughput",
+    "throughputUnit": "parts/h",
+    "wipAverage": "Average WIP",
+    "wipAverageUnit": "parts"
+  },
+  "indicator": {
+    "noValue": "no value",
+    "interval": "95% CI: {low} to {high}",
+    "replications": "{count} of {total} replications"
+  },
+  "partCounts": {
+    "title": "Parts in the line at the end of the first replication",
+    "item": "{elementId}: {count, plural, =0 {no parts} one {# part} other {# parts}}"
   }
 }
