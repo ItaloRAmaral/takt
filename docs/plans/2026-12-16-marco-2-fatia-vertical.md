@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Status | Aprovado |
+| Status | Concluído (18/12/2026); aprovado em 16/12/2026 |
 | Data | 16/12/2026 |
 | Pedido | "mergeado, pode planejar o 1b" (16/12/2026); às três perguntas do planejamento (caixas e reprodução, indicador, navegadores do CI) o usuário respondeu "concordo com as três recomendações" |
 | Contexto | [Roteiro do marco 2](2026-12-16-roteiro-marco-2.md), linha 1b, "Interfaces entre sub-planos" e "Segurança"; [UC-I18-001](../product/use-cases/uc-i18-001-escolher-idioma.md); [regras de idioma](../product/rules/i18n.md); RN-SIM-001, 003 e 012 em [simulation.md](../product/rules/simulation.md); [ADR-0001](../adr/0001-monorepo-nx-e-nomes.md), [ADR-0009](../adr/0009-estrategia-de-testes.md), [ADR-0010](../adr/0010-qualidade-e-ci.md), [ADR-0012](../adr/0012-front-end.md); pesquisa [Pilha do marco 2](../research/pilha-do-marco-2.md); [`workspace.md`](../architecture/workspace.md); [`code-style.md`](../architecture/code-style.md) |
@@ -224,7 +224,7 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
   - Auxiliares de teste em `app/tests/helpers/message-audit.ts` (guia, seção 10): `messageKeys(messages: object): string[]` e `pluralsWithoutZeroCase(messages: object): string[]`.
 - Namespaces das mensagens: `language`, `run`, `results`, `parts`, `error`.
 
-- [ ] **Passo 1: escrever os testes que falham** (`locale.spec.ts`, Node, TDD da RN-I18-001):
+- [x] **Passo 1: escrever os testes que falham** (`locale.spec.ts`, Node, TDD da RN-I18-001):
   - `RN-I18-001: opens in Portuguese for a Portuguese browser` (`['pt-BR']`, e `['pt-PT']` em outro caso do `it.each`) → `pt-BR`.
   - `RN-I18-001: opens in English for an English browser` (`['en-US']`, `['EN-gb']`) → `en`.
   - `RN-I18-001: opens in Portuguese for any other browser language` (`['es']`, `[]`) → `pt-BR`.
@@ -240,9 +240,16 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
   
   `message-audit.spec.ts`: `lists nested message keys with their path`; `finds a plural message without a =0 case`; `accepts a plural message with a =0 case`. O `pluralsWithoutZeroCase` procura o padrão `, plural,` e o caso `=0 {` no texto da mensagem, sem dependência nova.
 
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA (sem módulos)
-- [ ] **Passo 3: implementar** as funções e as mensagens (só as chaves que as tarefas 3 a 7 usam). O idioma principal sai da etiqueta BCP 47 pelo trecho antes do primeiro `-`, em minúsculas.
-- [ ] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app` · Esperado: PASSA
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA (sem módulos)
+- [x] **Passo 3: implementar** as funções e as mensagens (só as chaves que as tarefas 3 a 7 usam). O idioma principal sai da etiqueta BCP 47 pelo trecho antes do primeiro `-`, em minúsculas.
+- [x] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app` · Esperado: PASSA
+
+**Diferenças na execução (17/12/2026):**
+- **`app-config.ts` passa para a T4:** enquanto nenhum arquivo da app importa o `use-intl`, o `tsc` recusa o aumento do `AppConfig` (TS2664), mesmo resolvendo o pacote; com um arquivo que importa o `use-intl`, o erro some (conferido com um arquivo temporário). A T4 importa o `IntlProvider` e cria o `app-config.ts`.
+- **`tsconfig.app.json`:** o `include` ganhou `app/**/*.json`, para o `typecheck` aceitar o import das mensagens (TS6307).
+- **Mensagens:** só `language.label` nesta tarefa; cada tarefa acrescenta as chaves que usa, junto com os testes que fixam os textos (os da T6 fixam "IC 95%" e "k de N replicações").
+- **`readStoredLocale`** fica interno ao `locale.ts`: nenhuma tarefa o consome fora dele.
+- **Testes:** a mais, `RN-I18-001: opens in the browser language when nothing is stored` e `UC-I18-001: opens the storage the browser gives`; o caso do armazenamento bloqueado virou dois testes de um Act cada (`a blocked storage opens as no storage` e `with no storage, opens in the browser language`). O armazenamento falso é o auxiliar `app/tests/helpers/make-locale-storage.ts` (`makeLocaleStorage(entries)`), com spec, que a T4 reusa.
 
 **Commit sugerido:** `feat(takt-web-app): open in the browser language and keep the choice` · arquivos: os acima
 
@@ -269,15 +276,23 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
   - `useDocumentLanguage(locale: Locale): void` — Effect que põe `lang` no `<html>` (sincroniza com algo de fora do React, P2).
   - `UnexpectedErrorPage(): JSX.Element` — texto genérico nos dois idiomas, sem depender do `IntlProvider` (a raiz pode falhar antes dele).
 
-- [ ] **Passo 1: escrever os testes que falham**
+- [x] **Passo 1: escrever os testes que falham**
   - `app-store.spec.ts`: `starts idle with the given plant and language`; `runStarted marks the run as running`; `runFinished keeps the result`; `runFailed marks the run as failed`; `UC-I18-001: choosing a language keeps the run` (Arrange: store com execução terminada; Act: `localeChosen('en')`; Assert: `run` igual ao de antes e `locale` `en`).
   - `choose-locale.spec.ts`: `RN-I18-001: choosing a language changes it and stores it`.
   - `load-app-data.spec.ts`: `RN-I18-001: loads the stored language and the demo plant`; `UC-I18-001: a blocked storage loads the browser language with no storage`.
   - `language-select.browser.spec.tsx` (store da fábrica e `IntlProvider`): `UC-I18-001: choosing English shows the interface in English` (Act: escolher "English" no `select` pelo rótulo; Assert: o rótulo do seletor em inglês); `UC-I18-001: choosing a language sets the document language` (o `lang` do `<html>` vira `en`); `UC-I18-001: the language select works from the keyboard`.
   - `unexpected-error-page.browser.spec.tsx`: `UC-SIM-005: an unexpected error shows a message in both languages, with no message key`.
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
-- [ ] **Passo 3: implementar.** O `App` cria o store uma vez com os dados do `clientLoader` (o `storage` vai para o `LanguageSelect` pela página) e envolve a página no `AppStoreProvider` e no `IntlProvider` (`locale`, `MESSAGES[locale]`, `timeZone: 'UTC'`); `useDocumentLanguage` liga o `lang`. O `Layout` escreve `<html lang="pt-BR">`, que o Effect corrige no cliente. O `HydrateFallback` é um `<main aria-busy="true">` sem texto. O `ErrorBoundary` mostra a `UnexpectedErrorPage`.
-- [ ] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app` · Esperado: PASSA
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
+- [x] **Passo 3: implementar.** O `App` cria o store uma vez com os dados do `clientLoader` (o `storage` vai para o `LanguageSelect` pela página) e envolve a página no `AppStoreProvider` e no `IntlProvider` (`locale`, `MESSAGES[locale]`, `timeZone: 'UTC'`); `useDocumentLanguage` liga o `lang`. O `Layout` escreve `<html lang="pt-BR">`, que o Effect corrige no cliente. O `HydrateFallback` é um `<main aria-busy="true">` sem texto. O `ErrorBoundary` mostra a `UnexpectedErrorPage`.
+- [x] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app` · Esperado: PASSA
+
+**Diferenças na execução (17/12/2026):**
+- **`app/app-providers.tsx` no lugar de `app-store-provider.tsx`:** `AppProviders({ store, children })` entrega o store pelo contexto e envolve a árvore no `IntlProvider` (`locale`, `MESSAGES[locale]`, `timeZone: 'UTC'`) com o `useDocumentLanguage`. Assim os testes do `LanguageSelect` exercitam essa ligação, e o `root.tsx`, fora da cobertura, só cria o store e monta. O `AppStoreContext` fica em `app-store-context.ts`, com os Hooks.
+- **Lint:** em `**/*.ts`, `naming-convention` aceita `PascalCase` em constante global terminada em `Context`, porque o contexto é usado como componente (`<AppStoreContext value={store}>`); testes `accepts a React context in PascalCase`, `accepts a camelCase constant that ends in Context` e `rejects a PascalCase constant that is not a context` (aprovado pelo usuário em 17/12/2026). O guia ganha a linha na T9.
+- **`app-config.ts`** entra aqui (adiado da T3), e `isLocale` passa a ser exportado, para o `LanguageSelect` conferir o valor do `<select>`.
+- **Auxiliares de teste:** `DEMO_RUN_RESULT` (`app/tests/helpers/demo-run-result.ts`, a execução real do cenário `base`, cerca de 1,1 s no Node) e `makeAppStore(initial)` (store novo com a planta de exemplo em português), cada um com spec.
+- **Cobertura:** 98,8% de linhas e 92,9% de ramos; os dois ramos descobertos são guardas de defeito (valor do `<select>` que não é idioma; Hook fora do `AppProviders`).
+- **Falha não explicada:** na primeira rodada, os três testes do `LanguageSelect` falharam sem mensagem visível; nas seguintes, inclusive com o cache do Vitest apagado e três vezes pelo Nx, passaram. Palpite: recarga do Vite ao otimizar pela primeira vez o `use-intl` e o `zustand` no modo navegador. Se aparecer no CI, a correção é `optimizeDeps.include`.
 
 **Commit sugerido:** `feat(takt-web-app): add the app store and the root route` · arquivos: os acima
 
@@ -301,14 +316,23 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
   - `runScenario(store: AppStore, client: SimulationClient, scenarioId: string): Promise<void>` — não faz nada se já está rodando; senão `runStarted`, depois `runFinished` ou `runFailed`.
   - `simulation.worker.ts`: `self.onmessage = (event) => { handleSimulationMessage(event.data, (response) => { self.postMessage(response); }); }`. `create-browser-worker.ts`: `createBrowserWorker(): SimulationWorker` com `new Worker(new URL('./simulation.worker.ts', import.meta.url), { type: 'module' })`.
 
-- [ ] **Passo 1: escrever os testes que falham** (Node; Worker falso com `postMessage` que guarda o pedido e permite disparar `onmessage` e `onerror`)
+- [x] **Passo 1: escrever os testes que falham** (Node; Worker falso com `postMessage` que guarda o pedido e permite disparar `onmessage` e `onerror`)
   - `simulation-messages.spec.ts`: `accepts a run request`; `rejects a request without a plant`; `accepts a result response`; `rejects a worker message that is not a simulation response` (`null`, `{}`, `{ type: 'result' }` sem `result`, `{ type: 'other' }`).
   - `simulation-handler.spec.ts`: `answers a run request with the run result` (planta de exemplo, `base`; o `scenarioId` do resultado é `base` e há 30 replicações); `answers with unexpectedError when the run throws` (cenário `missing`); `answers an unknown request with unexpectedError`.
   - `simulation-client.spec.ts`: `resolves with the result the worker sends`; `rejects when the worker sends unexpectedError`; `rejects when the worker sends a malformed message`; `rejects when the worker fails to load` (`onerror`); `creates the worker once for two runs`; `creates a new worker after the worker fails`.
   - `run-scenario.spec.ts`: `marks the run as done with the result`; `marks the run as failed when the client rejects`; `does not start a second run while one is running`; `UC-SIM-005: runs again after a failed run`.
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
-- [ ] **Passo 3: implementar.** O `tsconfig.worker.json` cobre `simulation.worker.ts` com `lib` `webworker`; o resto da app não vê os tipos do Worker.
-- [ ] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app` e `pnpm nx build takt-web-app` (o *chunk* do Worker sai separado em `build/client/assets`) · Esperado: PASSA
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
+- [x] **Passo 3: implementar.** O `tsconfig.worker.json` cobre `simulation.worker.ts` com `lib` `webworker`; o resto da app não vê os tipos do Worker.
+- [x] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app` e `pnpm nx build takt-web-app` (o *chunk* do Worker sai separado em `build/client/assets`) · Esperado: PASSA
+
+**Diferenças na execução (17/12/2026):**
+- Arquivos além da lista: `tsconfig.worker.json` (passo 3), com a referência no `tsconfig.json`; as duas exclusões de cobertura do Worker no `vitest.config.mts` ("Metas" do plano de testes).
+- Testes a mais: `sends the plant and the scenario to the worker` (nada mais conferia o pedido que vai ao Worker); `runs the scenario on the plant of the store`; `accepts an unexpectedError response`; `rejects a request without a plant` virou a tabela `rejects a request that is not a run request` (sem `plant`, `plant` nulo, `scenarioId` não texto, outro `type`, `null`); a tabela das respostas ganhou `{ type: 'result', result: null }`.
+- As falhas do cliente conferem `rejects.toBeInstanceOf(Error)`, sem o texto da mensagem (regra dos testes: nunca conferir a mensagem).
+- O Worker falso são duas fábricas locais no `simulation-client.spec.ts` (`makeAnsweringWorker`, `makeFailingWorker`), que respondem dentro do `postMessage`; não foi para `tests/helpers` porque só esse arquivo o usa.
+- O vermelho do passo 2 foi visto duas vezes: módulo inexistente e, com os módulos só com a assinatura, falha de comportamento (os testes de recusa passam com o esboço que sempre recusa, como esperado).
+- O passo 4 não pôde ver o *chunk* do Worker no `pnpm nx build takt-web-app`: nada importa o `createBrowserWorker` até a T7, e o Vite não chega nele. Conferido por um build de sonda com a API do Vite e o `create-browser-worker.ts` como entrada (fora do repositório, apagado depois): sai `assets/simulation.worker-*.js` (47 KB, com o motor), separado, sem `blob:`. A conferência no build real fica para a T7 e o ponta a ponta da T8.
+- Cobertura da app: 99,1% das linhas e 95,9% dos ramos.
 
 **Commit sugerido:** `feat(takt-web-app): run the engine in a web worker` · arquivos: os acima
 
@@ -328,14 +352,25 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
   - `finalPartCounts(plant: Plant, finalState: FinalState): readonly { elementId: string; partCount: number }[]` — na ordem da planta, só fonte, estação, buffer e esteira.
   - `FinalPartCountList({ counts })` — lista com título "Peças na linha no fim da primeira replicação", uma linha por elemento (`id` e a contagem pelo plural com `=0`).
 
-- [ ] **Passo 1: escrever os testes que falham** (componentes com resultado e `Estimate` montados à mão; TDD da RN-SIM-003 e da RN-SIM-012)
+- [x] **Passo 1: escrever os testes que falham** (componentes com resultado e `Estimate` montados à mão; TDD da RN-SIM-003 e da RN-SIM-012)
   - `indicator-value.browser.spec.tsx`: `RN-SIM-003: shows the mean and the 95% interval` (`{ mean: 102.43, halfWidth: 1.5, count: 30 }` em português → "102,4" e "IC 95%: 100,9 a 103,9"); `RN-SIM-003: shows only the mean without a half width` (`halfWidth: null`); `RN-SIM-003: says how many replications have a value` (`count: 28` de 30 → "28 de 30 replicações"); `RN-SIM-003: shows no value when no replication has one` (`mean: null`); `UC-I18-001: formats the number in the interface language` (em inglês → "102.4"); `RN-SIM-001: exposes the exact mean as machine-readable data` (o `value` do `<data>` é `"102.43"`).
   - `run-panel.browser.spec.tsx`: `RN-SIM-012: the result shows its mode and the question it answers` (`it.each` sobre os três modos; turno → "Modo turno: desempenho deste turno, incluindo o enchimento da linha."); `UC-SIM-005: running disables the run button`; `UC-SIM-005: a failed run shows the generic message`; `UC-SIM-005: after a failed run the run button is enabled again`; `UC-SIM-005: the run button works from the keyboard` (foco no botão e Enter chama o cliente falso).
   - `final-part-counts.spec.ts`: `counts the parts each element holds at the end`; `leaves out the sink and the scrap`; `lists an element without parts with zero`.
   - `final-part-count-list.browser.spec.tsx`: `shows "nenhuma peça" for an element without parts`.
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
-- [ ] **Passo 3: implementar** os componentes e as mensagens. A pergunta vem de um ICU `select` sobre `RunResult.mode`, com os três modos: turno, do exemplo da RN-SIM-012 ("Modo turno: desempenho deste turno, incluindo o enchimento da linha." / "Shift mode: performance of this shift, including filling the line."); regime estável, do PDR-0020 ("Modo regime estável: a capacidade de longo prazo da linha." / "Steady-state mode: the long-run capacity of the line."); continuar, do exemplo da RN-SIM-011 ("Modo continuar: um turno que já começa com peças." / "Continue mode: a shift that starts with parts in the line."). O sub-plano 4 revê os textos com a explicação de cada modo.
-- [ ] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app --coverage` · Esperado: PASSA
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
+- [x] **Passo 3: implementar** os componentes e as mensagens. A pergunta vem de um ICU `select` sobre `RunResult.mode`, com os três modos: turno, do exemplo da RN-SIM-012 ("Modo turno: desempenho deste turno, incluindo o enchimento da linha." / "Shift mode: performance of this shift, including filling the line."); regime estável, do PDR-0020 ("Modo regime estável: a capacidade de longo prazo da linha." / "Steady-state mode: the long-run capacity of the line."); continuar, do exemplo da RN-SIM-011 ("Modo continuar: um turno que já começa com peças." / "Continue mode: a shift that starts with parts in the line."). O sub-plano 4 revê os textos com a explicação de cada modo.
+- [x] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app --coverage` · Esperado: PASSA
+
+**Diferenças na execução (17/12/2026):**
+- Testes a mais: `UC-SIM-005: the result shows the throughput, the average WIP and the parts in the line` (nenhum teste da lista conferia que o painel mostra os dois indicadores e a lista); `shows how many parts an element holds` (o plural fora do `=0`). `leaves out the sink and the scrap` virou `leaves out the sink and the scrap, in plant order`: confere a lista inteira, então prova também a ordem.
+- `UC-SIM-005: after a failed run the run button is enabled again`: o Act é renderizar com o store já em falha. Clicar com um cliente que rejeita seria vazio, porque o botão já está habilitado antes do clique.
+- O `IndicatorValue` renderiza `<div>` com `<dt>` e `<dd>`, para ir dentro de um `<dl>`. O intervalo e o "k de N" vão entre parênteses, separados por "; ", como no exemplo da RN-SIM-003; sem valor, "sem valor (0 de 30 replicações)".
+- Revisão (aprovada em 17/12/2026): o botão "Rodar" usa `aria-disabled` no lugar de `disabled`. Com `disabled`, o foco caía no `<body>` depois do Enter (conferido no Chromium); a segunda execução continua barrada pela guarda do `runScenario`. A área de situação diz "Simulação concluída." ao terminar. Os testes do botão conferem `aria-disabled`; entraram `the run button keeps the focus while running`, `a finished run says so` e `pressing the run button while running starts no second run`. Este último usa o teclado, porque o Playwright não clica num elemento com `aria-disabled`, e passa também com `disabled`: protege a guarda, agora que o botão não bloqueia mais.
+- O tipo `PartCount` é exportado do `final-part-counts.ts` (o plano tinha a forma solta).
+- Textos que o plano não fixava, do autor, revistos no sub-plano 4: "Rodar"; "Rodando a simulação…" e "Simulação concluída.", num `<p role="status">` sempre presente; "A simulação parou por um erro inesperado. Tente de novo.", num `role="alert"`; "Vazão" em "peças/h" e "WIP médio" em "peças" (glossário e exemplo da RN-SIM-011); "sem valor". O cenário `base` é uma constante do painel.
+- Fato achado: no modo navegador do Vitest 5, o `toHaveTextContent` compara o texto inteiro, por igualdade; o regex vira texto. Para trecho ou regex, o `toMatchTextContent`.
+- O vermelho do passo 2 foi visto com os módulos só com a assinatura: os 19 testes falharam por comportamento.
+- Cobertura da app: 99,3% das linhas e 97,0% dos ramos. O ramo descoberto no painel é a guarda do resultado sem replicações (o motor dá de 5 a 100, RN-SIM-003).
 
 **Commit sugerido:** `feat(takt-web-app): show the run result with its interval and mode` · arquivos: os acima
 
@@ -351,12 +386,22 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
 **Interfaces:**
 - Produz: `boxPosition(element: PlantElement): readonly [number, number, number]` — centro das células do elemento: `[pos[0] + size[0] / 2, 0.5, pos[1] + size[1] / 2]`, sem rotação (a rotação e a grade testadas são da RN-EDT-001, no sub-plano 3); `PlantBoxes({ plant }: { plant: Plant })` — um `<mesh>` com `boxGeometry` por elemento, `name` igual ao `id`; `PlantScene({ plant })` — `<Canvas>` com câmera fixa sobre o centro da grade (`cols / 2`, `rows / 2`) e luz ambiente. A cena desenha só a planta; nada por quadro. As malhas soltas são o substituto temporário do roteiro ("caixas simples"); o `InstancedMesh` por tipo do ADR-0012 (item 3) chega no sub-plano 3.
 
-- [ ] **Passo 1: escrever os testes que falham**
+- [x] **Passo 1: escrever os testes que falham**
   - `box-position.spec.ts`: `places a one-cell element at the center of its cell` (`pos [2, 4]`, `size [1, 1]` → `[2.5, 0.5, 4.5]`); `places a larger element at the center of its cells`.
   - `plant-boxes.spec.tsx`: `draws one box per element` (12 malhas para a planta de exemplo, com os `id`s); `places each box on its grid cell` (a posição da malha `m1` é a do `boxPosition`).
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
-- [ ] **Passo 3: implementar** a função, os componentes e a página. O `<Canvas>` fica na rota `home`, não no módulo da raiz, porque a raiz é renderizada no build (pesquisa, seção 3).
-- [ ] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app --coverage` e `pnpm nx build takt-web-app` · Esperado: PASSA
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx test takt-web-app` · Esperado: FALHA
+- [x] **Passo 3: implementar** a função, os componentes e a página. O `<Canvas>` fica na rota `home`, não no módulo da raiz, porque a raiz é renderizada no build (pesquisa, seção 3).
+- [x] **Passo 4: rodar e ver passar** · `pnpm nx test takt-web-app --coverage` e `pnpm nx build takt-web-app` · Esperado: PASSA
+
+**Diferenças na execução (17/12/2026):**
+- O `storage` saiu dos dados da raiz (decisão do usuário em 17/12/2026, entre três saídas). O `useRouteLoaderData` tipa os dados como serializados, e os métodos do `storage` viravam `undefined`, a menos que o `clientLoader` declarasse um parâmetro `ClientLoaderFunctionArgs` sem uso, que o lint recusa. A página abre o armazenamento ela mesma, uma vez, com o `openLocaleStorage(() => localStorage)`; o `loadAppData` (T4) devolve só o idioma e a planta, e o teste dele mudou junto. As saídas recusadas: os tipos gerados do React Router (`react-router typegen`, configuração no Nx e no CI; para quando houver rotas com parâmetros) e uma exceção de lint no `root.tsx`.
+- `boxPosition` recebe `{ pos, size }` com tuplas `readonly`, e não o `PlantElement`: só precisa da geometria, e os testes passam a posição sem montar um elemento.
+- A cena tem também uma luz direcional (só a ambiente deixava as caixas sem faces visíveis). As caixas ocupam 90% das células, para que os vizinhos não se colem.
+- O `plant-scene.tsx` entrou nas exclusões de cobertura do `vitest.config.mts`, como o plano de testes lista.
+- A conferência adiada da T5 fechou: o `pnpm nx build takt-web-app` gera `build/client/assets/simulation.worker-*.js` (47 KB), separado.
+- Conferência manual no build (`vite preview` e Chromium): a página abre em português, roda "Atual" no Worker e mostra o resultado, sem erro no console. As caixas aparecem pequenas no centro da cena; o enquadramento fica para o sub-plano 3.
+- Os testes da cena imprimem avisos de depreciação do `three` (`require("three")` e `THREE.Clock`), vindos do test-renderer e do R3F, não do código da app.
+- Cobertura da app: 99,4% das linhas e 97,1% dos ramos.
 
 **Commit sugerido:** `feat(takt-web-app): draw a box per element of the demo plant` · arquivos: os acima
 
@@ -372,14 +417,23 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
 - Consome: a página da T7.
 - Produz: `EXPECTED_DEMO_RUN = { engineVersion: '0.4.0', throughputPerHourMean: <número>, wipAverageMean: <número> }`, com os números tirados da primeira execução do teste no Node, como o *golden run* do motor; uma versão nova do motor faz o teste falhar e pede atualizar o arquivo.
 
-- [ ] **Passo 1: escrever os testes que falham**
+- [x] **Passo 1: escrever os testes que falham**
   - `expected-demo-run.spec.ts` (Node): `RN-SIM-001: the demo plant runs to the pinned indicators in Node` — `run(demo, 'base', { recordLog: false })` dá exatamente `EXPECTED_DEMO_RUN` (versão e as duas médias, comparadas com `toBe`).
   - `demo-run.e2e.ts`: `RN-SIM-001: the production build runs the demo plant to the same indicators as Node` — Act: clicar em "Rodar"; Assert: o `value` do `<data>` da vazão e do WIP, convertidos por `Number`, são `EXPECTED_DEMO_RUN` (a conversão de texto para número do JavaScript é exata nos dois sentidos).
   - `language.e2e.ts` (contexto com `locale: 'en-GB'`): `UC-I18-001: opens in the browser language` (texto em inglês); `UC-I18-001: switches the language without reloading` (Arrange: abrir e rodar; Act: escolher "Português"; Assert: o texto em português e o resultado ainda na tela); `UC-I18-001: opens in the chosen language on the next visit` (Arrange: abrir e escolher "Português"; Act: recarregar; Assert: português).
   - `webgl.e2e.ts`: `the CI browser has WebGL2` (um `canvas` da página dá contexto `webgl2`).
-- [ ] **Passo 2: rodar e ver falhar** · `pnpm nx e2e takt-web-app` · Esperado: FALHA (constantes vazias, sem configuração)
-- [ ] **Passo 3: configurar** o Playwright, preencher `EXPECTED_DEMO_RUN` com a saída do Node e mudar o CI. Se o `vite preview` com o plugin do React Router não servir o `build/client`, parar e perguntar (a pesquisa não conferiu).
-- [ ] **Passo 4: rodar e ver passar** · `pnpm nx e2e takt-web-app` e `pnpm nx run-many -t lint typecheck test --skip-nx-cache` · Esperado: PASSA
+- [x] **Passo 2: rodar e ver falhar** · `pnpm nx e2e takt-web-app` · Esperado: FALHA (constantes vazias, sem configuração)
+- [x] **Passo 3: configurar** o Playwright, preencher `EXPECTED_DEMO_RUN` com a saída do Node e mudar o CI. Se o `vite preview` com o plugin do React Router não servir o `build/client`, parar e perguntar (a pesquisa não conferiu).
+- [x] **Passo 4: rodar e ver passar** · `pnpm nx e2e takt-web-app` e `pnpm nx run-many -t lint typecheck test --skip-nx-cache` · Esperado: PASSA
+
+**Diferenças na execução (18/12/2026):**
+- O e2e compara o atributo `value` do `<data>` com `String(EXPECTED_DEMO_RUN...)` (`toHaveAttribute`), e não o `Number` do texto: equivalente, porque a conversão entre texto e número do JavaScript é exata nos dois sentidos, e a mensagem de falha mostra os dois valores.
+- O `playwright.config.ts` tem `outputDir: 'test-output/playwright'` (a pasta de saídas de teste que o repositório já ignora) e entrou no `include` do `tsconfig.spec.json`, para o lint e o typecheck o alcançarem.
+- A comparação foi provada: com a vazão esperada trocada por 0 só no arquivo de dados do teste, o e2e falhou mostrando "62.27916666666667"; o valor certo voltou em seguida.
+- O `describe` do `simulation-handler.spec.ts` (T5) e o do `expected-demo-run.spec.ts` ganharam `{ timeout: 30_000 }`, como os testes do motor (decisão do usuário em 18/12/2026). Os dois rodam o motor inteiro: sozinhos levam cerca de 0,7 s, mas o teste da T5 passou dos 5 s padrão no `run-many` com os três projetos em paralelo.
+- Estimativa: o CI instala só o `chromium-headless-shell` (`--only-shell`), e os testes de componente e o e2e devem usá-lo por rodarem sem janela. Não dá para conferir aqui, onde os dois binários existem; o CI do PR confirma.
+- As esperas pelo fim da simulação no e2e são de 20 s, abaixo dos 30 s que o Playwright dá ao teste inteiro; no teste da troca de idioma, a espera do Arrange é um `waitFor`, sem asserção.
+- Cobertura da app sem mudança: 99,4% das linhas e 97,1% dos ramos; o e2e passa 5 de 5.
 
 **Commit sugerido:** `test(takt-web-app): prove the bundled engine matches Node end to end` e `ci: run the web app tests in Chromium` · arquivos: os acima
 
@@ -392,8 +446,19 @@ Verificações deste passo, cada uma com o resultado anotado no PR; se uma falha
 - Modificar: `docs/architecture/code-style.md` (seção 9: as convenções P1 a P18 da pesquisa, com a verificação de cada uma; seção 4 e a tabela de lint: `PascalCase` em componentes e `export default` nos módulos de rota), `.claude/rules/web.md` (resumo das mesmas regras), `docs/architecture/workspace.md` (a app na tabela de projetos; o lint da app; o Vitest em modo navegador; o Playwright no CI e no noturno só com Chromium, fechando o "Em aberto" do ADR-0009; as novas ferramentas), `CLAUDE.md` (projetos e o comando `pnpm nx e2e takt-web-app`), `docs/product/glossary.md` ("Cena 3D" → `scene`), `docs/architecture/plant-schema.md` (o caminho `./examples/demo-line.json`, quem o usa e o teste `demo-line-export.spec.ts`), `docs/plans/2026-11-03-workspace-nx.md` não muda (histórico); `docs/plans/2026-12-16-roteiro-marco-2.md` (1a "Concluído", 1b "Concluído"; notas: a reprodução das contagens saiu do 1b para o 5, o painel mostra dois indicadores, e o teste "a app não importa a `takt-core-api`" espera a segunda app, no marco 4), `docs/plans/README.md` (status deste plano), `docs/product/references.md` (fontes novas: React Router SPA mode, `vitest-browser-react`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, se ainda não estiverem)
 - Testar: `pnpm exec prettier --check .`
 
-- [ ] **Passo 1:** escrever e atualizar os documentos; o status deste plano vira "Concluído" no cabeçalho e no índice.
-- [ ] **Passo 2:** `pnpm exec prettier --check .` e `pnpm nx run-many -t lint typecheck test --skip-nx-cache` · Esperado: PASSA
+- [x] **Passo 1:** escrever e atualizar os documentos; o status deste plano vira "Concluído" no cabeçalho e no índice.
+- [x] **Passo 2:** `pnpm exec prettier --check .` e `pnpm nx run-many -t lint typecheck test --skip-nx-cache` · Esperado: PASSA
+
+**Diferenças na execução (18/12/2026):**
+- Arquivos além da lista: `.claude/rules/tests.md` (a seção 10 do guia ganhou os arquivos de teste da app) e `docs/architecture/README.md` (o índice aponta para o `takt-web-app.md`). O guia ganhou também um item da app web no checklist de revisão (seção 11).
+- Seção 9 do guia, onde o texto difere da pesquisa:
+  - P1: o `<StrictMode>` vem da entrada padrão do cliente do `@react-router/dev` 8.5.4 (conferido no pacote); a app não tem `entry.client.tsx` próprio.
+  - P15: cita o `vitest-browser-react` e o `userEvent` de `vitest/browser`. Fica sem o `eslint-plugin-testing-library`, que não foi instalado.
+  - P16 e P17: ganharam o que as revisões das tarefas 6 e 8 aprovaram: no ponta a ponta, uma espera no Arrange é `waitFor`; um botão ocupado usa `aria-disabled`.
+- `references.md`: o React Router *SPA mode* já estava. Entraram a página do `eslint-plugin-react-hooks` no react.dev e o README do `eslint-plugin-react-refresh`, ambos citados na nota de convenções. O `vitest-browser-react` ficou na linha da página *Browser Mode* do Vitest, que é a fonte citada na nota.
+- O glossário mantém "Alerta de estado" como "a definir": é do sub-plano 3.
+- P6: ficou sem o trecho "uma funcionalidade não importa o interior de outra", que a pesquisa condicionava a um lint que o plano não adotou; a app importa direto o arquivo da outra funcionalidade, sem *barrel files*.
+- A cena da tarefa 7 não segue a P12 (uma malha por elemento) nem a P13 (`frameloop` padrão). Ficou no "Em aberto" do `takt-web-app.md`, para o sub-plano 3.
 
 **Commit sugerido:** `docs: document the web app and its conventions` · arquivos: os acima
 

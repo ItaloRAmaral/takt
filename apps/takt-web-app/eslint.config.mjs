@@ -65,6 +65,21 @@ export default defineConfig(
     },
   },
   {
+    files: ['**/*.ts'],
+    rules: {
+      [namingRule]: [
+        'error',
+        {
+          selector: 'variable',
+          modifiers: ['const', 'global'],
+          filter: { regex: 'Context$', match: true },
+          format: ['camelCase', 'PascalCase'],
+        },
+        ...rootNamingOptions,
+      ],
+    },
+  },
+  {
     files: ['**/*.tsx'],
     rules: {
       [namingRule]: [

@@ -9,6 +9,7 @@
   },
   "include": [
     "react-router.config.ts",
+    "playwright.config.ts",
     "vite.config.mts",
     "vitest.config.mts",
     "app/**/*.spec.ts",

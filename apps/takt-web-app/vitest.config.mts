@@ -18,6 +18,12 @@ export default defineConfig({
         'app/root.tsx',
         'app/routes.ts',
         'app/routes/home.tsx',
+        // Worker entry: v8 coverage does not count code run in a worker.
+        'app/simulation/simulation.worker.ts',
+        // One line that starts the browser worker; covered by the end-to-end tests.
+        'app/simulation/create-browser-worker.ts',
+        // The canvas, camera and lights only draw; the boxes are tested in PlantBoxes.
+        'app/scene/plant-scene.tsx',
       ],
       thresholds: { lines: 90, branches: 90 },
     },

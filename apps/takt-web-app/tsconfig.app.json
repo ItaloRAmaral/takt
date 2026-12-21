@@ -9,7 +9,7 @@
     "lib": ["ES2025", "DOM", "DOM.Iterable"],
     "types": ["vite/client"]
   },
-  "include": ["app/**/*.ts", "app/**/*.tsx"],
+  "include": ["app/**/*.ts", "app/**/*.tsx", "app/**/*.json"],
   "references": [
     {
       "path": "../../libs/sim-engine/tsconfig.lib.json"

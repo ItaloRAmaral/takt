@@ -1,0 +1,25 @@
+{
+  "language": {
+    "label": "Idioma"
+  },
+  "run": {
+    "start": "Rodar",
+    "running": "Rodando a simulação…",
+    "done": "Simulação concluída.",
+    "failed": "A simulação parou por um erro inesperado. Tente de novo.",
+    "question": "{mode, select, shift {Modo turno: desempenho deste turno, incluindo o enchimento da linha.} steadyState {Modo regime estável: a capacidade de longo prazo da linha.} continue {Modo continuar: um turno que já começa com peças.} other {}}",
+    "throughput": "Vazão",
+    "throughputUnit": "peças/h",
+    "wipAverage": "WIP médio",
+    "wipAverageUnit": "peças"
+  },
+  "indicator": {
+    "noValue": "sem valor",
+    "interval": "IC 95%: {low} a {high}",
+    "replications": "{count} de {total} replicações"
+  },
+  "partCounts": {
+    "title": "Peças na linha no fim da primeira replicação",
+    "item": "{elementId}: {count, plural, =0 {nenhuma peça} one {# peça} other {# peças}}"
+  }
+}
